@@ -34,7 +34,7 @@ def test_every_line_shown_reaches_the_checker(answer, needle):
 
 def test_code_and_rows_are_checked_at_level_1():
     issues = level1("Isolate [1]:\n```\nping 198.51.100.7\n```\n\n| Night | 085 777 8800 |\n|---|---|", [{"n": 1}], P)
-    assert {i["text"] for i in issues} == {"198.51.100.7", "085 777 8800"}
+    assert {"198.51.100.7", "085 777 8800", "ping"} <= {i["text"] for i in issues}
 
 
 @pytest.mark.parametrize("reply,flagged", [

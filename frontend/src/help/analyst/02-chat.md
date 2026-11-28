@@ -58,7 +58,7 @@ Under the answer, one line sums it up:
 - **N statements were not checked**: a very long answer has more statements than the check reads; verify those in the sources.
 - **No line at all**: the answer check is off for this customer; verify the sources yourself.
 
-A ⚠ can also say a value *belongs to another fact* of the source: the value is in the passage, but for something else (the P2 time given for P1, another person's phone). The right value is shown.
+A ⚠ can also say a value *belongs to another fact* of the source: the value is in the passage, but for something else (the P2 time given for P1, another person's phone). The right value is shown. The check also flags, with no AI model involved: a command line that is not in the source as written (an added flag or a different argument), a sentence saying the opposite of the source ("isolate" where it says "do not isolate"), a name under the wrong column of a table (primary and backup swapped), and a short order with no source ("Reboot the host.").
 
 For some customers an answer that does not match its sources is not shown at all: you get *Not found* with "did not match the sources". There an answer too long to be checked in full is not shown either, nor one that could not be checked ("could not be checked": the answer check was not available). A sentence saying what the documentation does not cover ("The documentation does not cover medium incidents") needs no citation.
 

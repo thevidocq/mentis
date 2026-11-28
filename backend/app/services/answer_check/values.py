@@ -410,8 +410,14 @@ def _binding(v: Value, statement_stems: set[str], pieces: list[tuple[str, set[st
     best = max((s for s, _, _ in scored), default=0)
     if best < 0.4:
         return None
-    holding = [s for s, _, vals in scored if any(_same(v, k) or _same_number(v, k) for k in vals)]
-    if not holding or max(holding) >= 0.6 * best:
+    holding = [(s, st) for (s, _, vals), (_, st, _) in zip(scored, pieces) if any(_same(v, k) or _same_number(v, k) for k in vals)]
+    if not holding or max(s for s, _ in holding) >= 0.6 * best:
+        return None
+    top_stems = next(st for (s, _, _), (_, st, _) in zip(scored, pieces) if s == best)
+    near = max(holding, key=lambda h: h[0])[1]
+    if (near - top_stems) & statement_stems:
+        # The statement also names what the value's own piece is about ("escalated within 4 hours"
+        # after "acknowledged within 1 hour" in the same sentence): the value is in its place.
         return None
     # Only when the piece the statement is about gives ANOTHER value of the same kind (15 minutes
     # there, 30 minutes taken from the next clause): then the answer took a value from elsewhere.

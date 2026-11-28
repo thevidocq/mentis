@@ -141,3 +141,32 @@ def test_a_deleted_document_says_removed_not_hidden(super_admin, fake_llm):  # n
     _delete_doc()
     got = an.get(f"/api/chats/{ex['chat']['id']}").json()["messages"][1]["content"]
     assert got == chat_visibility.REMOVED
+
+
+RUNBOOK = ("Isolate a workstation with Defender:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\n"
+           "Do not isolate Aurora domain controllers; escalate them to the infrastructure team instead.")
+ROTA_TABLE = "| Week | Primary | Backup |\n|---|---|---|\n| 48 | Laura Bianchi | Marco Verdi |\n| 49 | Marco Verdi | Giulia Neri |"
+
+
+@pytest.mark.parametrize("answer,passage,expect", [
+    ("Run [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective -Force\n```", RUNBOOK, "-Force"),
+    ("Run [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Full\n```", RUNBOOK, "Full"),
+    ("1. Isolate the Aurora domain controllers too [1].", RUNBOOK, "Isolate the Aurora domain controllers too"),
+    ("Yes, the SOC closes a P1 incident without written approval from the CISO [1].", SLA, "Yes, the SOC closes a P1 incident"),
+    ("Rota [1]:\n\n| Week | Primary | Backup |\n|---|---|---|\n| 49 | Giulia Neri | Marco Verdi |", ROTA_TABLE, "Giulia Neri"),
+    ("Escalate [1].\n\nReboot the host.", RUNBOOK, "Reboot the host"),
+])
+def test_commands_negations_and_table_roles_are_checked_without_a_model(answer, passage, expect):
+    texts = [i["text"] for i in level1(answer, [{"n": 1}], {1: passage})]
+    assert any(t.startswith(expect) for t in texts), texts
+
+
+@pytest.mark.parametrize("answer,passage", [
+    ("Run [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```", RUNBOOK),
+    ("Do not isolate the Aurora domain controllers [1].", RUNBOOK),
+    ("The SOC never closes a P1 incident without written approval from the CISO [1].", SLA),
+    ("Rota [1]:\n\n| Week | Primary | Backup |\n|---|---|---|\n| 49 | Marco Verdi | Giulia Neri |", ROTA_TABLE),
+    ("For Aurora: escalation [1].", RUNBOOK),
+])
+def test_the_same_commands_negations_and_roles_pass(answer, passage):
+    assert level1(answer, [{"n": 1}], {1: passage}) == []
