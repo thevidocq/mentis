@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   - Operations: a configuration import that names a checker as a customer's answer model (or the reverse) is refused, as in the panel; when the fallback answers, the first model's failure is logged (`chat.llm_failover`, system, warning); usage keeps a renamed provider's history and prices (events carry the provider id); questions that failed show as *none (error)*; the users list says who manages the General Knowledge Base.
   - Docs aligned: onboarding customers are usable in chat; deleting a customer deletes any user left with no customer; answers pause as soon as the embedding model changes; viewing document tabs is not audited; off mode, *Self-checked* and the *Unverified* + *Check not available* lines in the analyst help.
 
+### Changed
+- Roadmap: bulk approval of document versions (DESIGN, Next).
+
 ## [0.6.3] - 2026-11-28
 
 ### Security
