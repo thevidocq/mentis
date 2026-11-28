@@ -12,7 +12,11 @@ Off by default. When on, a newly uploaded version stays inactive until you appro
 
 ## Approval by another person
 
-Off by default. When on, a version waiting for approval must be approved by someone other than the person who uploaded it (that person can still reject it); for a document read from a link, the person who set the link counts as its uploader. It applies only when versions wait for approval: with **Approve new document versions before publishing** on, or always for the General Knowledge Base. Approving your own upload while it is off is allowed and recorded in the logs.
+Off by default. When on, a version waiting for approval must be approved by someone other than the person who uploaded it (that person can still reject it); for a document read from a link, the person who set the link counts as its uploader. It applies to every version waiting for approval: with **Approve new document versions before publishing** on, always for the General Knowledge Base, and to versions still waiting after that setting was turned off.
+
+## Read hidden Excel sheets
+
+Off by default: sheets hidden in a workbook (often last year's data) are left out of answers, and the document's read warnings name them. Turn it on to include them; documents already read change after **Reprocess** (super-admin) or a new upload. Approving your own upload while it is off is allowed and recorded in the logs.
 
 ## Suggested follow-up questions
 

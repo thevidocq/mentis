@@ -144,10 +144,11 @@ def _check_integrations(db: Session, tenant_id: uuid.UUID | None, ids: list[uuid
     return [str(i) for i in dict.fromkeys(ids)]
 
 
-def _msg(m: ChatMessage, hidden: bool = False) -> MessageOut:
-    """`hidden`: the answer used a customer no longer assigned to the user (see chat_visibility)."""
+def _msg(m: ChatMessage, hidden: bool | str | None = False) -> MessageOut:
+    """`hidden`: why the answer is not shown (see chat_visibility): "access" or "deleted"."""
     if hidden:
-        return MessageOut(id=m.id, role=m.role, content=chat_visibility.HIDDEN, status=m.status, citations=[],
+        text = chat_visibility.REMOVED if hidden == "deleted" else chat_visibility.HIDDEN
+        return MessageOut(id=m.id, role=m.role, content=text, status=m.status, citations=[],
                           followups=[], tenants=[], provider_name=m.provider_name, model=m.model,
                           latency_ms=m.latency_ms, feedback=m.feedback, created_at=m.created_at)
     return MessageOut(id=m.id, role=m.role, content=m.content, status=m.status, citations=m.citations or [],
@@ -237,9 +238,14 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
     # Metadata only: never the question or the answer.
     log_event(db, "chat.answered", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=client_ip(request),
               detail={"status": result.status, "provider": result.provider_name, "model": result.model,
+                      "provider_id": (result.used or {}).get("id") if isinstance(result.used, dict) else None,
                       "latency_ms": result.latency_ms, "passages": result.passages, "citations": len(result.citations),
                       "integration_calls": result.live_calls,
                       "input_tokens": result.input_tokens, "output_tokens": result.output_tokens})
+    failed = (result.used or {}).get("_failed") if isinstance(result.used, dict) else None
+    if failed:  # the answer came from the fallback: the first model's failure is an LLM error to see
+        log_event(db, "chat.llm_failover", kind="system", level="warning", tenant_id=chat.scope_tenant_id,
+                  target=str(chat.id), detail={"answered_by": result.provider_name, "errors": [str(e)[:200] for e in failed]})
     db.refresh(q)
     db.refresh(a)
     if later and background is not None:
@@ -317,7 +323,7 @@ def get_chat(chat_id: uuid.UUID, db: Session = Depends(get_db), user: User = Dep
     shared = db.scalar(select(ChatShare.id).where(ChatShare.chat_id == chat.id, ChatShare.revoked_at.is_(None),
                                                   ChatShare.expires_at > utcnow()).limit(1)) is not None
     return ChatOut(**s.model_dump(), scope_available=_scope_usable(db, chat, user), shared=shared,
-                   messages=[_msg(m, vis.hidden(chat, m)) for m in msgs])
+                   messages=[_msg(m, vis.reason(chat, m)) for m in msgs])
 
 
 @router.post("/{chat_id}/messages", response_model=Exchange)

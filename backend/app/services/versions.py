@@ -104,6 +104,8 @@ def reject(db: Session, version: DocumentVersion, reviewer_id) -> None:
 def restore(db: Session, version: DocumentVersion) -> None:
     if version.approval in (Approval.PENDING, Approval.REJECTED):
         raise VersionError("Approve this version first.")
+    if version.is_active:
+        raise VersionError("This version is already in use.")
     activate(db, version)
 
 
@@ -137,7 +139,9 @@ def duplicate_message(db: Session, tenant_id, sha256: str, document: Document | 
     same = [(v, d) for v, d in rows if document is not None and d.id == document.id]
     v, d = (same or rows)[0]
     if d.id != getattr(document, "id", None):
-        return f"This file is identical to {d.name} v{v.version}: it is already uploaded under that name."
+        state = (" (in use)" if v.is_active else " (still being processed)" if v.status != VersionStatus.READY
+                 else " (waiting for approval)" if v.approval == Approval.PENDING else " (an older version)")
+        return f"This file is identical to {d.name} v{v.version}{state}: it is already uploaded in that document."
     if v.is_active:
         return "This file is identical to the active version."
     if v.status != VersionStatus.READY:

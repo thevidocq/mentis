@@ -57,6 +57,15 @@ def _pages(db: Session, v: DocumentVersion) -> list[VersionPage]:
                            .order_by(VersionPage.index)))
 
 
+def _below(text: str) -> str:
+    """Headings of a page two levels down, under the page's own "##" heading (code untouched)."""
+    from app.ingestion.text import fenced_lines
+
+    rows = text.split("\n")
+    return "\n".join(r if code or not re.match(r"#{1,6}\s", r) else "#" * min(len(r) - len(r.lstrip("#")) + 2, 6) + r.lstrip("#")
+                     for r, code in zip(rows, fenced_lines(rows)))
+
+
 def markdown(db: Session, tenant: Tenant, doc: Document, v: DocumentVersion) -> str:
     lines = [f"# {doc.name}", "",
              f"- Customer: {_owner(tenant)}",
@@ -68,7 +77,7 @@ def markdown(db: Session, tenant: Tenant, doc: Document, v: DocumentVersion) -> 
     for p in _pages(db, v):
         how = f" (read with OCR, confidence {round(p.ocr_confidence * 100)}%)" if p.method == "ocr" and p.ocr_confidence is not None \
             else " (read with OCR)" if p.method == "ocr" else ""
-        lines += [f"## {p.label}{how}", "", (p.text or "").strip() or "_No text read on this page._", ""]
+        lines += [f"## {p.label}{how}", "", _below((p.text or "").strip()) or "_No text read on this page._", ""]
     return "\n".join(lines).rstrip() + "\n"
 
 

@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 from app.models import Chat, ChatMessage, Document, DocumentVersion, Tenant, User
 from app.services import access
 
-HIDDEN = ("This answer is hidden: it used documentation that was deleted, or of a customer that is no longer "
-          "assigned to you.")
+HIDDEN = "This answer is hidden: it used the documentation of a customer that is no longer assigned to you."
+REMOVED = "This answer was removed: documentation it used was deleted."  # = chat_redaction.REMOVED
 
 
 class Visibility:
@@ -65,8 +65,20 @@ class Visibility:
         return self._by_name.get(citation.get("tenant"))
 
     def hidden(self, chat: Chat, message: ChatMessage) -> bool:
+        return self.reason(chat, message) is not None
+
+    def reason(self, chat: Chat, message: ChatMessage) -> str | None:
+        """Why the answer is not shown: "access" (a customer not assigned to the reader) or
+        "deleted" (a document or version it used no longer exists); None when it is shown."""
         if message.role != "assistant":
-            return False
+            return None
+        if self._access(chat, message):
+            return "access"
+        if (message.check or {}).get("redacted") or self._gone(message):
+            return "deleted"
+        return None
+
+    def _access(self, chat: Chat, message: ChatMessage) -> bool:
         if chat.scope_tenant_id is not None and chat.scope_tenant_id not in self.visible:
             return True
         if message.searched is not None:  # every customer whose passages the model read, cited or not
@@ -78,6 +90,4 @@ class Visibility:
                     return True
             if not ids <= self.visible:
                 return True
-        if (message.check or {}).get("redacted") or self._gone(message):
-            return True  # a source of this answer was deleted
         return any(self._cited_tenant(c) not in self.visible for c in message.citations or [] if isinstance(c, dict))

@@ -13,7 +13,7 @@ Side calls have rows of their own, counted in tokens and cost but not as questio
 
 ## Cost
 
-The cost uses the prices you set on each provider in **AI providers** (**Price input** and **Price output**, in USD per million tokens). Leave them empty for internal models: the cost then shows **—**. Prices are not fetched automatically, so check your provider's price list.
+The cost uses the prices you set on each provider in **AI providers** (**Price input** and **Price output**, in USD per million tokens). Leave them empty for internal models: the cost then shows **—**. Prices are not fetched automatically, so check your provider's price list. A provider keeps its history and prices when it is renamed. Questions that failed because no model answered are listed as **none (error)**; those with no passage to answer from as **none (not found)**.
 
 ## Where the numbers come from
 

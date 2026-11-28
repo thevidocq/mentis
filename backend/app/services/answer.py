@@ -201,6 +201,10 @@ def _whose(scope_label: str) -> str:
     return "your customers'" if scope_label in ("All customers", "All my customers") else f"{scope_label}'s"
 
 
+_GREETING = re.compile(r"(?i)(?:hi|hello|hey|ciao|salve|buongiorno|buonasera|good (?:morning|afternoon|evening)|test|"
+                       r"thanks?|thank you|grazie|ok|okay)(?:[ ,]+(?:there|all|everyone|a tutti|mentis|again|buongiorno))?[ !.?]*")
+
+
 def not_found_text(scope_label: str) -> str:
     target = "the customers' documentation" if scope_label in ("All customers", "All my customers") else f"the documentation of {scope_label}"
     return f"Not found in {target}. No document in use covers this question."
@@ -226,10 +230,12 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
                                     limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
                                     variety=variety) if tenants else []
     passages = [*live.passages, *docs]
+    if _GREETING.fullmatch(question.strip()):
+        passages = []  # a greeting is answered with what to ask, never with passages it happened to match
     if not passages:
         # No LLM call: nothing to ground an answer on, so nothing can be invented.
         content = not_found_text(scope_label)
-        if len(question.split()) <= 2:  # "ciao", "hello", "test": explain what to ask instead
+        if len(question.split()) <= 2 or _GREETING.fullmatch(question.strip()):  # "ciao", "hi there": what to ask instead
             content = (f"I answer questions about {_whose(scope_label)} procedures from the documents in use, "
                        "for example: *Who do I call for a brute-force alert?* or *What is the SLA for a critical incident?*")
         return Answer(status="not_found", content=content, tenants=[scope_label],
@@ -278,7 +284,9 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         names.append(GENERAL_NAME)
     return Answer(
         status="not_found" if is_not_found else "ok",
-        content=text or not_found_text(scope_label),
+        # Not found: always the standard text naming the documentation searched (a model's own
+        # sentence would not say whose documentation, and could word it as a fact).
+        content=not_found_text(scope_label) if is_not_found else text,
         citations=[] if is_not_found else citations,
         followups=[] if is_not_found else followups,
         tenants=names or [scope_label],

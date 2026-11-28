@@ -24,7 +24,7 @@ from fastapi.responses import Response, StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -250,6 +250,17 @@ async def upload(
             raise HTTPException(422, f"A new version must be a {latest.file_type.upper()} file, like the previous ones.")
     else:
         doc = db.scalar(select(Document).where(Document.tenant_id == tenant.id, Document.name_key == name_key))
+    if doc is None:
+        # A name a document had before it was renamed: uploading it again would create a second
+        # document with the old content next to the renamed one, both used in answers.
+        renamed = db.scalar(select(Document).join(DocumentVersion, DocumentVersion.document_id == Document.id)
+                            .where(Document.tenant_id == tenant.id, func.lower(DocumentVersion.original_filename) == name_key)
+                            .limit(1))
+        if renamed is not None:
+            db.rollback()
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                f"A document had this name and was renamed to {renamed.name}. To update it, upload this file "
+                                f"as a new version of {renamed.name} (⋯ › Upload a new version); to keep both, rename the file first.")
     if doc is not None and doc.source_url:  # by id or by the same name: its versions come from its link
         raise HTTPException(422, "This document is read from a link: use Check now to read the page again.")
     # Same content already uploaded for this customer (any name, any version, any file type)?
@@ -282,7 +293,11 @@ async def upload(
               detail={"version": version.version, "size": checked.size, "sha256": checked.sha256})
     _enqueue(version)
     db.refresh(version)
-    return _vout(version)
+    out = _vout(version)
+    if version.status != "ready" and (tenant.is_global or (tenant.settings or {}).get("require_approval")):
+        # Not read yet, but it will wait for approval once read: say so now.
+        out = out.model_copy(update={"approval": "pending"})
+    return out
 
 
 @router.post("/link", response_model=VersionOut, status_code=status.HTTP_201_CREATED)
@@ -490,10 +505,12 @@ def _transition(action: str, tenant_id: uuid.UUID, version_id: uuid.UUID, reques
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, public_message(e)) from None
     db.commit()
     self_approved = action == "approve" and versions.author(db, v) == user.id
+    doc = db.get(Document, v.document_id)
+    # The document as the admin sees it now (it may have been renamed), the version's file in the detail.
     log_event(db, f"document.version_{action}d" if action != "reject" else "document.version_rejected", actor=user,
-              tenant_id=tenant.id, target=v.original_filename, ip=client_ip(request),
+              tenant_id=tenant.id, target=doc.name if doc else v.original_filename, ip=client_ip(request),
               level="warning" if self_approved else "info",
-              detail={"version": v.version, **({"self_approved": True} if self_approved else {})})
+              detail={"version": v.version, "file": v.original_filename, **({"self_approved": True} if self_approved else {})})
     return _vout(v)
 
 

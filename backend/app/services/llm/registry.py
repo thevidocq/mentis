@@ -39,7 +39,7 @@ def set_transport(transport: httpx.BaseTransport | None) -> None:
 
 def provider_config(p: LlmProvider) -> dict:
     return {
-        "name": p.name, "kind": p.kind, "base_url": p.base_url, "model": p.model,
+        "id": str(p.id), "name": p.name, "kind": p.kind, "base_url": p.base_url, "model": p.model,
         "api_key": crypto.decrypt(p.api_key_enc) if p.api_key_enc else None, "options": p.options or {},
     }
 
@@ -150,7 +150,8 @@ def call_with_failover(primary: dict | None, fallback: dict | None, system: str,
         t0 = time.perf_counter()
         try:
             reply = call_provider(cfg, system, turns)
-            return reply, cfg, round((time.perf_counter() - t0) * 1000)
+            # The models that failed before this one, for the logs (the answer still came).
+            return reply, {**cfg, "_failed": [f for f in errors]} if errors else cfg, round((time.perf_counter() - t0) * 1000)
         except LLMError as e:
             _log.warning("LLM %s failed: %s", cfg["name"], e)
             errors.append(str(e))

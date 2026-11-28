@@ -31,6 +31,7 @@ def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UU
         stmt = stmt.where(AuditEvent.tenant_id.in_(tenant_ids))
     names = {t.id: t.name for t in db.scalars(select(Tenant))}
     providers = {p.name: p for p in db.scalars(select(LlmProvider))}
+    by_id = {str(p.id): p for p in providers.values()}
     rows: dict[tuple, dict] = {}
     for e in db.scalars(stmt):
         d = e.detail or {}
@@ -39,10 +40,14 @@ def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UU
             continue  # level 1 only: no model was called
         customer = "All customers" if e.tenant_id is None else names.get(e.tenant_id, "Deleted customer")
         side = "integration lookups" if e.action == "integration.planned" else "answer check"
-        label = f"{d['provider']} · {side}" if check else (d.get("provider") or "—")
+        # The provider by id when the event has it: a renamed provider keeps its history and prices.
+        current = by_id.get(str(d.get("provider_id"))) if d.get("provider_id") else None
+        pname = current.name if current is not None else d.get("provider")
+        none = "— (error)" if d.get("status") == "error" else "—"
+        label = f"{pname} · {side}" if check else (pname or none)
         key = (customer, label)
         r = rows.setdefault(key, {"customer": customer, "tenant_id": str(e.tenant_id) if e.tenant_id else None,
-                                  "provider": label, "price_of": d.get("provider"), "check": check, "questions": 0, "answered": 0,
+                                  "provider": label, "price_of": pname, "check": check, "questions": 0, "answered": 0,
                                   "not_found": 0, "errors": 0, "input_tokens": 0, "output_tokens": 0,
                                   "latency_total": 0, "latency_n": 0})
         r["questions"] += 1

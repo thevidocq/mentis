@@ -12,7 +12,7 @@ from app.core.db import get_db
 from app.ingestion import ParseLimits
 from app.ingestion.isolated import parse_isolated
 from app.ingestion.chunking import chunk_pages
-from app.models import Chunk, DocumentVersion, VersionPage, VersionStatus
+from app.models import Chunk, DocumentVersion, Tenant, VersionPage, VersionStatus
 from app.models.base import utcnow
 from app.services import embeddings, indexing, storage, vector_index, versions
 from app.services.logs import log_event
@@ -49,7 +49,7 @@ def ingest_version(version_id: str) -> None:
         except Exception as e:  # noqa: BLE001 - the raw error carries the storage address and key
             raise StorageUnavailable("The stored file could not be read (document storage not reachable). Use Retry.") from e
         s = get_settings()
-        result = parse_isolated(data, version.file_type, ParseLimits(max_pages=s.max_pages),
+        result = parse_isolated(data, version.file_type, _limits(db, version.tenant_id),
                                 parser=os.getenv("MENTIS_PARSER", "standard"))
         if not result.pages:
             raise ValueError("No content could be read from this file.")
@@ -272,6 +272,12 @@ def reprocess_all() -> None:
         db.close()
 
 
+def _limits(db, tenant_id) -> ParseLimits:
+    tenant = db.get(Tenant, tenant_id)
+    return ParseLimits(max_pages=get_settings().max_pages,
+                       read_hidden_sheets=bool((tenant.settings or {}).get("read_hidden_sheets")) if tenant else False)
+
+
 class StalePoints(RuntimeError):
     """A version read again whose old index points could not be removed (the new reading is in use)."""
 
@@ -284,7 +290,7 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
         return
     store = storage.get_storage()
     s = get_settings()
-    result = parse_isolated(store.get(version.storage_key), version.file_type, ParseLimits(max_pages=s.max_pages),
+    result = parse_isolated(store.get(version.storage_key), version.file_type, _limits(db, version.tenant_id),
                    parser=os.getenv("MENTIS_PARSER", "standard"))
     if not result.pages or result.stats()["chars"] == 0:
         raise ValueError("no readable text")

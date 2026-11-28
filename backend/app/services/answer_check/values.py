@@ -34,6 +34,10 @@ _WORDS = {w: n for n, ws in {
 _WORD_RE = "|".join(sorted(map(re.escape, _WORDS), key=len, reverse=True))
 _TLD = ("com|net|org|io|info|biz|gov|edu|mil|int|co|uk|de|it|fr|es|nl|eu|ru|cn|ch|at|be|se|no|dk|fi|pl|pt|cz|"
         "us|ca|au|jp|in|br|xyz|top|online|site|app|dev|cloud|tech|local|corp|lan|internal|onion|arpa")
+# Domains in values: any top-level domain (IOCs use .shop, .live, .icu...), but not a file name.
+_FILE_EXT = ("pdf|docx?|xlsx?|pptx?|txt|md|csv|tsv|json|ya?ml|xml|html?|exe|dll|ps1|psm1|bat|cmd|sh|py|js|ts|log|"
+             "zip|rar|7z|gz|tgz|tar|iso|img|msi|jar|bin|cfg|conf|ini|sys|tmp|dat|bak|eml|msg|png|jpe?g|gif|svg|"
+             "evtx|pcap|vbs|lnk|hta|scr|rtf|odt|ods|key|pem|crt|cer|pfx|db|sqlite|vmdk|ova")
 _CODE_PREFIXES = r"INC|RITM|REQ|CHG|PRB|TASK|SCTASK|SIR|KB|CS|SR|TKT|WO"
 
 PATTERNS = [
@@ -48,15 +52,20 @@ PATTERNS = [
     ("ip", re.compile(r"(?<![\w:])(?:[0-9a-fA-F]{1,4}:){1,7}:?(?:[0-9a-fA-F]{1,4})?(?:/\d{1,3})?(?![\w:])")),
     ("code", re.compile(rf"\b(?:[A-Z]{{2,10}}(?:-\d{{2,}}){{1,3}}|(?i:cve|cwe|ghsa)-[\w-]{{4,}}|(?i:{_CODE_PREFIXES})\d{{5,}}"
                         r"|T\d{4}(?:\.\d{3})?)\b")),
-    ("domain", re.compile(rf"(?<![@\w.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{{0,61}}[A-Za-z0-9])?\.)+(?i:{_TLD})\b(?![.-]?\w)")),
+    ("domain", re.compile(rf"(?<![@\w.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{{0,61}}[A-Za-z0-9])?\.)+(?!(?i:{_FILE_EXT})\b)[a-z]{{2,24}}\b(?![.-]?\w)")),
     ("time", re.compile(r"(?<![\d.:])([01]?\d|2[0-3])[:.]([0-5]\d)(?::[0-5]\d)?(?:\s*([AaPp])\.?\s?[Mm]\.?(?![a-z]))?(?![.:]?\d)")),
     ("trange", re.compile(r"(?<![\d.:])(1[0-2]|0?[1-9])\s*[-–]\s*(1[0-2]|0?[1-9])\s*([AaPp])\.?\s?[Mm]\.?(?![a-z])")),
     ("time", re.compile(r"(?<![\d.:])(1[0-2]|0?[1-9])()\s*([AaPp])\.?\s?[Mm]\.?(?![a-z])")),
     ("date", re.compile(r"\b(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2})\b")),
+    # Business days are not days: "2 business days" never matches "2 days" or "48 hours".
+    ("bdays", re.compile(rf"(?<![\d.,])(\d+(?:[.,]\d+)?|\b(?:{_WORD_RE}))\s*(?:business|working)\s*days?\b"
+                         rf"|(?<![\d.,])(\d+(?:[.,]\d+)?|\b(?:{_WORD_RE}))\s*giorn[oi]\s*lavorativ[oi]\b", re.I)),
     ("range", re.compile(rf"(?:\b(?:between|tra|fra)\s+)?(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:-|to|and|a|e|fino a)\s*(\d+(?:[.,]\d+)?)\s*({_UNIT_RE})\b", re.I)),
     ("hm", re.compile(r"(?<![\d.,])(\d{1,3})\s*h\s*(\d{1,2})(?:\s*(?:m|min|minutes?|minuti))?\b", re.I)),
     ("duration", re.compile(rf"(?<![\d.,])(\d+(?:[.,]\d+)?|\b(?:{_WORD_RE}))(?:\s*|-)({_UNIT_RE})\b", re.I)),
     ("percent", re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)(?:\s?%|\s+(?:percent|per\s?cent[oi]?)\b)", re.I)),
+    # Priority and severity codes: "P1", "SEV-2", "Sev 3". A wrong one changes the whole procedure.
+    ("priority", re.compile(r"\b(?:P|SEV|Sev|sev)[- ]?([0-5])\b")),
     ("event", re.compile(r"\b(?:event\s*id|eventid|event\s*code|id\s+evento|evento)\s*[:#]?\s*(\d{1,6})\b", re.I)),
     ("port", re.compile(r"\b(?:port[ae]?|tcp|udp)\s*[:/#]?\s*(\d{1,5})\b", re.I)),
     ("extension", re.compile(r"\b(?:ext\.?|extension|interno|int\.)\s*[:#]?\s*(\d{2,6})\b", re.I)),
@@ -184,7 +193,7 @@ _JOIN = re.compile(r"\s*(?:,|and|e|ed)?\s*$", re.I)
 
 def _compound(text: str, out: list[Value]) -> list[Value]:
     """"1 hour 30 minutes" / "1 ora e 30 minuti" is one duration (90 minutes), so it matches "90 min"."""
-    durs = sorted((v for v in out if v.kind == "duration" and not v.key.startswith("R")), key=lambda v: v.start)
+    durs = sorted((v for v in out if v.kind == "duration" and not v.key.startswith(("R", "B"))), key=lambda v: v.start)
     merged, skip = [], set()
     for a, b in zip(durs, durs[1:]):
         if id(a) in skip:
@@ -243,6 +252,8 @@ def extract(text: str, passage: bool = False) -> list[Value]:
                 key = raw.lower()
             elif kind == "mac":
                 key = raw.lower().replace("-", ":")
+            elif kind == "priority":
+                key = ("p" if raw.strip()[0] in "Pp" and not raw.lower().startswith("sev") else "sev") + m.group(1)
             elif kind in ("event", "port", "extension"):
                 key = str(int(m.group(1)))
             elif kind == "number":
@@ -261,6 +272,10 @@ def extract(text: str, passage: bool = False) -> list[Value]:
                     bounds += [Value("duration", f"{lo:g}", raw, a), Value("duration", f"{hi:g}", raw, a)]
                 taken.append((a, b))
                 continue
+            elif kind == "bdays":
+                n = m.group(1) or m.group(2)
+                n = _WORDS[n.lower()] if n.lower() in _WORDS else float(n.replace(",", "."))
+                kind, key = "duration", f"B{n:g}"
             elif kind == "trange":  # "9-11 PM": two times, both with the half of the day
                 half = m.group(3).lower()
                 for h in (int(m.group(1)), int(m.group(2))):
@@ -347,25 +362,113 @@ def _host(v: Value) -> str | None:
     return None
 
 
-def check(answer: str, cited: dict[int, str], all_passages: list[str]) -> list[dict]:
-    """Issues for values of `answer` that are in none of the passages given to the model.
+_STOP = set("""the a an and or of to in on for with by at from is are be as this that it its into than then when
+who what which how where your you not no do does any all can will must should may per via via also only each
+il lo la gli le un una di da del della dei delle degli al alla ai alle e o per con su tra fra che chi cosa come
+quando dove non nel nella nei nelle sul sulla sono deve devono essere viene vengono entro within call chiama""".split())
+_WORD = re.compile(r"[^\W\d_]{3,}")
 
-    `cited`: passage number -> text, for the expected value ("the source says ...") only when the
-    sources leave one candidate of the same kind.
+
+def _stems(text: str) -> set[str]:
+    return {w[:6] for w in (x.lower() for x in _WORD.findall(text)) if w not in _STOP}
+
+
+def segments(text: str) -> list[str]:
+    """A passage cut into the pieces a value belongs to: table rows, then sentences, then clauses
+    ("acknowledge within 15 minutes, escalate within 30 minutes" is two)."""
+    out = []
+    for line in normalize(text).split("\n"):
+        if not line.strip():
+            continue
+        if line.count("|") >= 2:
+            out.append(line)
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", line):
+            parts: list[str] = []
+            for c in re.split(r";\s+|,\s+|\s+(?:and|but|while|e|ma|mentre|oppure|or)\s+", sentence):
+                # A piece with hardly any words of its own ("phone +39 085…") belongs to the one before.
+                if parts and len(_stems(c)) < 2:
+                    parts[-1] = f"{parts[-1]}, {c}"
+                elif c.strip():
+                    parts.append(c)
+            out += parts
+    return out
+
+
+def _binding(v: Value, statement_stems: set[str], pieces: list[tuple[str, set[str], list[Value]]]) -> Value | None:
+    """A value the passage gives for ANOTHER fact than the statement's: the value expected there, or
+    None when the value sits where the statement's own words are (or nothing can be told).
+
+    The passage piece most like the statement (shared words, without values) must be the one that
+    holds the value; a value found only in a piece about something else ("P2" from the P2 line when
+    the statement repeats the P1 line, Marco's phone given to Laura) is an issue."""
+    if len(statement_stems) < 2:
+        return None  # too few words of its own to tell where it belongs
+    def sim(stems):
+        return len(statement_stems & stems) / len(statement_stems)
+    scored = [(sim(st), text, vals) for text, st, vals in pieces]
+    best = max((s for s, _, _ in scored), default=0)
+    if best < 0.4:
+        return None
+    holding = [s for s, _, vals in scored if any(_same(v, k) or _same_number(v, k) for k in vals)]
+    if not holding or max(holding) >= 0.6 * best:
+        return None
+    # Only when the piece the statement is about gives ANOTHER value of the same kind (15 minutes
+    # there, 30 minutes taken from the next clause): then the answer took a value from elsewhere.
+    for s, _, vals in scored:
+        if s == best:
+            for k in vals:
+                if k.kind == v.kind and not k.key.startswith("R") and not _same(v, k):
+                    return k
+    return None
+
+
+def _same_number(v: Value, k: Value) -> bool:
+    return v.kind in ("number", "event", "port", "extension") and k.kind == "_token" and k.key == v.key
+
+
+def _piece_values(text: str) -> list[Value]:
+    return extract(text, passage=True) + [Value("_token", t, t, 0) for t in _tokens(text)]
+
+
+def _ip_port(v: Value, pieces) -> bool:
+    """"185.220.101.47:443" for a passage saying "185.220.101.47 on port 443"."""
+    if v.kind != "ip" or v.key.count(":") != 1 or v.key.count(".") != 3:
+        return False
+    host, port = v.key.split(":")
+    return any(any(k.kind == "ip" and k.key == host for k in vals) and str(int(port)) in _tokens(text)
+               for text, _, vals in pieces)
+
+
+def check(answer: str, cited: dict[int, str], all_passages: list[str]) -> list[dict]:
+    """Issues for values of `answer` that the passages do not give for what the statement says.
+
+    A value must be in the passages, and in the piece of them (row, sentence, clause) that the
+    statement is about. `cited`: passage number -> text, for the expected value ("the source says
+    ...") only when the sources leave one candidate of the same kind.
     """
     known = [v for p in all_passages for v in extract(p, passage=True)]
     numbers = set().union(*(_tokens(p) for p in all_passages)) if all_passages else set()
     hosts = {k.key for k in known if k.kind == "domain"} | {
         h for k in known for h in [_host(k)] if h}
+    pieces = [(s, _stems(s), _piece_values(s)) for p in all_passages for s in segments(p)]
     answer_values = extract(answer)
+    own = _stems(answer)
+    for v in answer_values:
+        own -= _stems(v.text)
     issues = []
     for v in answer_values:
-        if any(_same(v, k) for k in known):
+        found = (any(_same(v, k) for k in known)
+                 or (v.kind in ("number", "event", "port", "extension") and v.key in numbers)
+                 or (v.kind == "domain" and v.key in hosts)
+                 or _ip_port(v, pieces))
+        if found:
+            other = _binding(v, own, pieces)
+            if other is None:
+                continue
+            issues.append({"level": [1], "kind": "value", "text": v.text, "value_kind": v.kind,
+                           "expected": other.text, "elsewhere": True})
             continue
-        if v.kind in ("number", "event", "port", "extension") and v.key in numbers:
-            continue  # the same number, written another way in the passage (a date, "10.0.0.5:3389")
-        if v.kind == "domain" and v.key in hosts:
-            continue  # the host of an address or e-mail of the passage
         source_values = [k for t in cited.values() for k in extract(t) if k.kind == v.kind and not k.key.startswith("R")]
         unused = [k for k in source_values if not any(_same(k, a) for a in answer_values)]
         keys = {k.key for k in unused}

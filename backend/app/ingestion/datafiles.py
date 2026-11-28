@@ -83,7 +83,7 @@ def parse_table(data: bytes, file_type: str, limits: ParseLimits) -> ParseResult
     warnings = []
     if truncated:
         page.flags.append("truncated")
-        warnings.append(f"Only the first {limits.max_sheet_rows} rows were read.")
+        warnings.append(f"Only the first {limits.max_sheet_rows} rows (the header included) were read.")
     return ParseResult([page.finalize()], warnings)
 
 
