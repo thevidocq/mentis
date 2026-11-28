@@ -5,11 +5,12 @@ import { useCurrentTenant } from "../../auth/currentTenant";
 import { PageHead } from "../../layouts/AdminShell";
 import { IntegrationModeForm } from "../integrations/IntegrationModeForm";
 
-type Flag = "include_general" | "require_approval" | "approval_by_another" | "suggested_followups";
+type Flag = "include_general" | "require_approval" | "approval_by_another" | "read_hidden_sheets" | "suggested_followups";
 
 const OPTIONS: { key: Flag; label: string; help: string }[] = [
   { key: "include_general", label: "Include the General Knowledge Base", help: "Answers also use the general knowledge shared by all customers. Your own procedures win on conflict." },
   { key: "require_approval", label: "Approve new document versions before publishing", help: "A new version stays inactive until an admin approves it in the preview." },
+  { key: "read_hidden_sheets", label: "Read hidden Excel sheets", help: "Off: sheets hidden in a workbook (often old data) are left out of answers, and the document says so. Applies to documents read from now on; use Reprocess for the others." },
   { key: "approval_by_another", label: "Approval by another person", help: "A version waiting for approval is approved by someone other than the person who uploaded it (they can still reject it)." },
   { key: "suggested_followups", label: "Suggested follow-up questions", help: "Show 2–3 clickable questions under each answer." },
 ];

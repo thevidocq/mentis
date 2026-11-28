@@ -15,7 +15,7 @@ from app.api.deps import client_ip, require_roles
 from app.api.schemas import Name, TenantRef, UserOut
 from app.core.db import get_db
 from app.models import Chat, ChatMessage, Role, User, user_tenants
-from app.services import sessions
+from app.services import access, sessions
 from app.services import users as rules
 from app.services.logs import log_event
 
@@ -43,7 +43,7 @@ def _out(u: User) -> UserAdminOut:
         id=u.id, email=u.email, full_name=u.full_name, role=u.role,
         tenants=[TenantRef(id=t.id, name=t.name, is_general=t.is_global) for t in u.tenants], all_tenants=u.all_tenants,
         totp_enabled=u.totp_enabled, preferences=u.preferences or {}, is_active=u.is_active,
-        locked=sessions.is_locked(u), manageable=True,
+        locked=sessions.is_locked(u), manageable=True, can_manage_general=access.manages_general(u),
     )
 
 

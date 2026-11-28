@@ -8,6 +8,7 @@ class ParseLimits:
     max_pages: int = 1000
     max_sheet_rows: int = 5000
     ocr_languages: str = "eng+ita"
+    read_hidden_sheets: bool = False  # tenant setting: hidden Excel sheets are left out unless turned on
 
 
 @dataclass
@@ -39,7 +40,9 @@ class ParseResult:
     def stats(self) -> dict:
         return {
             "pages": len(self.pages),
-            "ocr_pages": sum(p.method == "ocr" for p in self.pages),
+            # Pages whose text was read, wholly or partly, with OCR (a slide or page with a picture
+            # of text counts; an empty page does not).
+            "ocr_pages": sum(bool(p.text.strip()) and (p.method == "ocr" or p.ocr_confidence is not None) for p in self.pages),
             "tables": sum(p.tables for p in self.pages),
             "empty_pages": sum("empty" in p.flags for p in self.pages),
             "low_confidence_pages": sum("low_confidence" in p.flags for p in self.pages),

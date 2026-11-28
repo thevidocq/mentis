@@ -248,6 +248,8 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
         db.flush()
     # Providers this import adds count as existing for the plan too, so the dry run matches the apply.
     known = set(existing) | {p["name"] for p in data.get("llm_providers", [])}
+    roles = {n: getattr(p, "role", "answers") or "answers" for n, p in existing.items()}
+    roles.update({p["name"]: p.get("role", "answers") for p in data.get("llm_providers", [])})
     # One default per role (answers; answer check). Files exported before 0.3.6 have no role: answers.
     for role in ("answers", "checker"):
         default = next((p["name"] for p in data.get("llm_providers", []) if p.get("is_default") and p.get("role", "answers") == role), None)
@@ -287,6 +289,10 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
             if key not in t:  # files exported before 0.3.6 have no checker: keep the current choice
                 continue
             ref = t.get(key)
+            want = "checker" if key == "checker" else "answers"
+            if ref and ref in known and roles.get(ref) != want:
+                # As in the panel: a checker never answers, an answers model is not chosen as checker.
+                raise ImportError_(f"Tenant {name}: {ref} is not a model for {'checking answers' if want == 'checker' else 'answers'}.")
             if ref and ref not in known:
                 plan.append(f"Tenant {name}: AI provider {ref} not found, keeping the current choice")
             elif ref and apply:

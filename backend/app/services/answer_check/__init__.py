@@ -15,7 +15,10 @@ Issues: {"level": [1] | [2] | [1, 2], "kind": "value" | "statement" | "uncited" 
 "level2" is "ok" only when the checker read at least one statement ("unavailable" otherwise).
 """
 
+import re
+
 from app.services.answer_check import judge as judge_mod
+from app.services.answer_check import structure
 from app.services.answer_check import units as units_mod
 from app.services.answer_check import values
 
@@ -35,6 +38,22 @@ def _in(statement: str, issues: list[dict]) -> list[dict]:
     return [{**i, "statement": statement} for i in issues]
 
 
+# The sentence the answer rules ask for in a partial answer ("The documentation does not cover medium
+# incidents."): it states what is missing, not a fact, so it needs no citation (level 2 still reads it).
+_NOT_COVERED = re.compile(
+    r"\b(?:documentation|documents?|passages?|sources?|runbooks?|documentazione|documenti|fonti|passaggi)\b.{0,40}?"
+    r"\b(?:does|do|did|is|are)?\s*(?:not|n't|no longer)\s+(?:cover|covered|say|state|mention|specify|contain|include|describe|give|list|provide)"
+    r"|\b(?:non|nessun[ao]?)\b.{0,30}?\b(?:copr\w*|indic\w*|riport\w*|dic\w*|specific\w*|contien\w*|menzion\w*|descriv\w*|cit\w*)"
+    r"|\bnot (?:covered|stated|specified|mentioned|documented) (?:in|by) the\b", re.I)
+
+
+def _all_words_cited(text: str, cited: list[str]) -> bool:
+    """A short uncited sentence whose every word is in a passage the answer cites ("Call Mario Rossi."
+    before "His phone is ... [1]"): level 2 judges it; an order no passage has ("Reboot the host.") is an issue."""
+    own = values._stems(text)
+    return bool(own) and any(own <= values._stems(p) for p in cited)
+
+
 def level1(content: str, citations: list[dict], passages: dict[int, str]) -> list[dict]:
     """Values and citations, no model.
 
@@ -42,7 +61,11 @@ def level1(content: str, citations: list[dict], passages: dict[int, str]) -> lis
       statement** cites (a value found only in another passage, e.g. an attacker's ticket or another
       customer's document, does not count). An uncited heading over cited items: its values must be in
       the passages its items cite.
-    - A statement with a value, or of at least six words, and no citation is an issue ("uncited").
+    - Code blocks line by line (an invented flag or argument), table cells under their column (a
+      role swap), and a statement saying the opposite of the passage piece it repeats (negation):
+      see structure.py.
+    - A statement with a value, or of at least three words (six for a label line with ":"), and no
+      citation is an issue ("uncited"), except the sentence saying what the documentation does not cover.
       Every uncited statement also goes to level 2, which accepts it only if it states no fact of its
       own (so "Wipe DC01." cannot pass for being short).
     - An answer with no citation at all is one issue ("no_citations").
@@ -53,13 +76,25 @@ def level1(content: str, citations: list[dict], passages: dict[int, str]) -> lis
         issues.append({"level": [1], "kind": "no_citations", "text": ""})
         return issues
     issues: list[dict] = []
+    cited_texts = [passages[int(c["n"])] for c in citations if isinstance(c, dict) and int(c.get("n", 0)) in passages]
     for u in units_mod.split(content):
         statement = u.text or u.raw
         nums = u.cites or u.scope
         if nums:
             own = {n: passages[n] for n in nums if n in passages}
-            issues += _in(statement, values.check(u.plain, own, list(own.values())))
-        elif values.extract(u.plain) or (not u.intro and u.block != "row" and len(u.plain.split()) >= 6):
+            texts = list(own.values())
+            issues += _in(statement, values.check(u.plain, own, texts))
+            if u.block == "code":
+                issues += _in(statement, structure.code(u.raw, texts))
+            elif u.block == "row" and not u.intro:
+                issues += _in(statement, structure.row(u.plain, texts))
+            elif not u.intro:
+                issues += _in(statement, structure.negation(u.plain, texts))
+        elif _NOT_COVERED.search(u.plain):
+            continue  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
+        elif values.extract(u.plain) or (not u.intro and u.block != "row"
+                                         and (len(u.plain.split()) >= 6 or (len(u.plain.split()) >= 3 and ":" not in u.plain
+                                                                            and not _all_words_cited(u.plain, cited_texts)))):
             issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
     out, seen = [], set()
     for i in issues:
@@ -114,7 +149,13 @@ def public(check: dict | None, created_at=None) -> dict | None:
 def history_note(check: dict | None) -> str:
     """Added to a flagged answer when it goes back to the LLM as history, so the error does not spread."""
     issues = (check or {}).get("issues") or []
-    if not issues or (check or {}).get("hidden"):  # a hidden answer is already replaced by a plain note
+    if (check or {}).get("hidden"):  # a hidden answer is already replaced by a plain note
+        return ""
+    if not issues:
+        if (check or {}).get("level2") in ("pending", "unavailable"):
+            # Not (yet) checked: the model must not take it as verified when it answers the follow-up.
+            return ("\n\n[Automatic check: this answer has not been checked against the sources. "
+                    "Do not rely on it; answer only from the passages.]")
         return ""
     parts = [i["text"] for i in issues if i.get("text")][:5]  # values, unsupported and uncited statements
     what = "; ".join(f'"{p[:120]}"' for p in parts) or "statements without a source"

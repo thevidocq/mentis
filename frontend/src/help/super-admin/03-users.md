@@ -39,7 +39,7 @@ Tenant admins also invite and edit tenant admins and analysts, but only with cus
 
 In the tenant area a **customer selector** at the top of the menu chooses which customer the pages show. In the chat, `@` lists only the user's customers, plus **All my customers**.
 
-When a customer is deleted, its users lose it; a tenant admin left with no customer is deleted.
+When a customer is deleted, its users lose it; a user left with no customer (tenant admin or analyst) is deleted.
 
 ## Pending invitations
 

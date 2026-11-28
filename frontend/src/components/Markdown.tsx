@@ -95,13 +95,18 @@ function withMarks(source: string, marks: Mark[]): string {
     if (within && within.trim().length > 1) {
       // The statement first (markers already placed in it are skipped by comparing without them).
       const plain = s.replace(/[\uE000\uE001]|\uE002[^\uE003]*\uE003/g, "");
-      const sAt = plain.indexOf(within);
+      // The check joins the lines of a paragraph or a ">" note with a space: match any line break
+      // (and the "> " of note lines) where the statement has a space.
+      const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const found = new RegExp(within.split(/\s+/).map(esc).join("(?:[ \\t]+|[ \\t]*\\n>?[ \\t]*)")).exec(plain);
+      const sAt = found ? found.index : -1;
+      const sLen = found ? found[0].length : 0;
       if (sAt >= 0) {
         // Map the statement's span back to `s` (which may hold markers).
         let i = 0, j = 0, start = -1, end = -1;
         while (i <= s.length) {
           if (j === sAt && start < 0) start = i;
-          if (j === sAt + within.length) { end = i; break; }
+          if (j === sAt + sLen) { end = i; break; }
           if (i === s.length) break;
           const c = s[i];
           if (c === OPEN || c === CLOSE) { i++; continue; }
@@ -120,7 +125,12 @@ function withMarks(source: string, marks: Mark[]): string {
     if (at < 0 || !balanced(s, at)) continue; // not found, or inside another
     if (s.slice(at, at + m.length).includes(OPEN) || s.slice(at, at + m.length).includes(CLOSE)) continue;
     const end = at + m.length;
-    const after = stmtEnd > end && balanced(s, stmtEnd) ? stmtEnd : end;
+    // In a table row the flag stays in the value's cell: after the row's closing "|" the line would
+    // no longer be a table row and the table would break.
+    const lineStart = s.lastIndexOf("\n", at) + 1;
+    const lineEnd = s.indexOf("\n", at) < 0 ? s.length : s.indexOf("\n", at);
+    const inRow = isTableRow(s.slice(lineStart, lineEnd).replace(/[\uE000\uE001]|\uE002[^\uE003]*\uE003/g, ""));
+    const after = !inRow && stmtEnd > end && balanced(s, stmtEnd) ? stmtEnd : end;
     const tail = /^(?:\*\*|\*|`)?((?:[ \t]*\[\d{1,3}\])*)/.exec(s.slice(after))!; // after a closing **, * or `; same line only
     const cites = [...tail[1].matchAll(/\d{1,3}/g)].map((x) => x[0]).join(",");
     const flagAt = after + tail[0].length + 2; // +2: OPEN and CLOSE are inserted before it

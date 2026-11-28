@@ -17,6 +17,8 @@ _log = logging.getLogger("mentis.answer_check")
 
 HIDDEN_TEXT = ("Not found in {target}. An answer was written but did not match the sources, so it is not shown. "
                "Check the documents or ask in another way.")
+UNCHECKED_TEXT = ("Not found in {target}. An answer was written but could not be checked (the answer check is not "
+                  "available), so it is not shown. Try again later, or ask your admin about the answer check.")
 
 
 def _tenant(db: Session, chat: Chat) -> Tenant | None:
@@ -100,6 +102,7 @@ def _log_check(db: Session, chat: Chat, check: dict, cfg: dict | None, verdict, 
               tenant_id=chat.scope_tenant_id, target=str(chat.id),
               detail={"mode": mode, "level2": check["level2"], "issues": len(check["issues"]), "found_by": levels,
                       "hidden": check.get("hidden", False), "provider": cfg["name"] if cfg and verdict else None,
+                      "provider_id": cfg.get("id") if cfg and verdict else None,
                       "model": cfg["model"] if cfg and verdict else None,
                       "input_tokens": getattr(verdict, "input_tokens", 0), "output_tokens": getattr(verdict, "output_tokens", 0),
                       "latency_ms": getattr(verdict, "latency_ms", None)}, commit=commit)
@@ -121,8 +124,11 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         return result, {"level2": "pending", "issues": l1, "checker": _checker_ref(cfg)}, True
 
     # "hide": check now; a failing answer is written again once, then hidden. Statements the checker
-    # could not read (a very long answer) count as a failure: hide mode shows only checked answers.
+    # could not read (a very long answer) count as a failure, and so does a checker that is not
+    # available: hide mode shows only checked answers, it never fails open.
     l2, state, verdict = _run_level2(cfg, result)
+    if state == "unavailable":
+        return (*_hide(db, chat, tenant, result, l1, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
     issues = answer_check.merge(l1, l2) + _too_long(verdict)
     if issues:
         problems = "; ".join(_problem(i) for i in issues)[:900]
@@ -134,6 +140,8 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         if second is not None and second.status == "ok":
             l1b = _run_level1(second)
             l2b, state, verdict = _run_level2(cfg, second)
+            if state == "unavailable":
+                return (*_hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
             issues_b = answer_check.merge(l1b, l2b) + _too_long(verdict)
             if not issues_b:
                 check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), "rewritten": True, **_unchecked(verdict)}
@@ -141,18 +149,23 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
                 return second, check, False
             issues = issues_b
             result = second
-        hidden = result.content
-        target = "the documentation of " + (tenant.name if tenant else "your customers")
-        result.status, result.content = "not_found", HIDDEN_TEXT.format(target=target)
-        result.citations, result.followups = [], []
-        result.title = None  # the hidden draft must not name the chat either (the question does)
-        check = {"level2": state, "issues": [{k: v for k, v in i.items() if k in ("level", "kind")} for i in issues],
-                 "checker": _checker_ref(cfg), "hidden": True, "hidden_answer": hidden}
-        _log_check(db, chat, check, cfg, verdict, mode, commit=False)
-        return result, check, False
+        return (*_hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, HIDDEN_TEXT), False)
     check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), **_unchecked(verdict)}
     _log_check(db, chat, check, cfg, verdict, mode, commit=False)
     return result, check, False
+
+
+def _hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, text):
+    """The answer replaced by a "Not found" note; its text kept for audit only."""
+    hidden = result.content
+    target = "the documentation of " + (tenant.name if tenant else "your customers")
+    result.status, result.content = "not_found", text.format(target=target)
+    result.citations, result.followups = [], []
+    result.title = None  # the hidden draft must not name the chat either (the question does)
+    check = {"level2": state, "issues": [{k: v for k, v in i.items() if k in ("level", "kind")} for i in issues],
+             "checker": _checker_ref(cfg), "hidden": True, "hidden_answer": hidden}
+    _log_check(db, chat, check, cfg, verdict, mode, commit=False)
+    return result, check
 
 
 def after_save(message_id: uuid.UUID, chat_id: uuid.UUID, result) -> None:

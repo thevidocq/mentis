@@ -184,7 +184,8 @@ def test_approve_and_restore_with_the_index_down_change_nothing(super_admin, mon
     v2 = super_admin.get(f"{base}/versions/{v2['id']}").json()
     assert v2["approval"] == "pending" and v2["is_active"] is False
     assert super_admin.get(base).json()[0]["active"]["id"] == v1["id"]
-    assert super_admin.post(f"{base}/versions/{v1['id']}/restore").status_code == 503
+    r = super_admin.post(f"{base}/versions/{v1['id']}/restore")  # the version in use: nothing to do
+    assert r.status_code == 409 and "already in use" in r.text
 
 
 def test_duplicate_ingest_job_keeps_an_approved_version_in_use(super_admin):

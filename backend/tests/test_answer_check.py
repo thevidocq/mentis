@@ -318,9 +318,11 @@ def test_a_broken_check_never_breaks_the_chat(super_admin, fake_llm, monkeypatch
     monkeypatch.setattr(answer_check, "level1", boom)
     ex, msg = _ask(an, alfa["id"])
     assert ex["answer"]["status"] == "ok" and msg["check"]["level2"] == "unavailable"
+    # Hide mode shows only checked answers: the chat still works, the unchecked answer is not shown.
     _mode(super_admin, alfa["id"], "hide")
     ex, msg = _ask(an, alfa["id"])
-    assert ex["answer"]["status"] == "ok" and msg["check"]["level2"] == "unavailable"
+    assert ex["answer"]["status"] == "not_found" and msg["check"]["level2"] == "unavailable" and msg["check"]["hidden"]
+    assert "could not be checked" in ex["answer"]["content"]
 
 
 def test_a_crash_around_the_check_keeps_the_answer(super_admin, fake_llm, monkeypatch):
@@ -346,7 +348,9 @@ def test_sections_do_not_lend_citations_code_and_tables_are_checked():
     assert [u.cites for u in units.split(a)] == [[1], [1], [1]]  # a sub-heading still hangs from its section (and is checked)
     # Code is what analysts copy: its values are checked against the lead line's passages.
     issues = level1("Steps [1]:\n```\n# list sessions\nquser /server:10.0.0.1\n```", [{"n": 1}], passages)
-    assert [(i["kind"], i["text"]) for i in issues] == [("value", "10.0.0.1")]
+    # ... and every line must be in them as written: a command the passages do not have is flagged.
+    assert ("value", "10.0.0.1") in [(i["kind"], i["text"]) for i in issues]
+    assert ("value", "quser") in [(i["kind"], i["text"]) for i in issues]
     issues = level1("| SOC | 06 9999 0000 |\n|---|---|\nThe answer above [1].", [{"n": 1}], passages)
     assert [(i["kind"], i["text"]) for i in issues] == [("value", "06 9999 0000")]
 

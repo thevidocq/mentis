@@ -44,7 +44,8 @@ export function UsageTable({ rows, showCustomer = true, showCost = true }: { row
           {rows.map((r) => (
             <tr key={`${r.customer}|${r.provider}`}>
               {showCustomer && <td><strong>{r.customer}</strong></td>}
-              <td>{r.provider === "—" ? <span className="muted">none (not found)</span> : r.provider}</td>
+              <td>{r.provider === "—" ? <span className="muted">none (not found)</span>
+                : r.provider === "— (error)" ? <span className="muted">none (error)</span> : r.provider}</td>
               <td>{n(r.questions)}</td><td>{n(r.answered)}</td><td>{n(r.not_found)}</td>
               <td>{r.errors ? <span className="pill danger">{r.errors}</span> : 0}</td>
               <td>{n(r.input_tokens)}</td><td>{n(r.output_tokens)}</td>

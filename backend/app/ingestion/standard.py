@@ -552,6 +552,12 @@ def parse_xlsx(data: bytes, limits: ParseLimits) -> ParseResult:
         page = ExtractedPage(index=i + 1, kind="sheet", label=f"Sheet {ws.title}"[:120], text="")
         if ws.sheet_state != "visible":
             page.flags.append("hidden_sheet")
+            if not limits.read_hidden_sheets:
+                # Hidden sheets often hold old data (last year's rota): left out, and said so.
+                warnings.append(f"Sheet {ws.title} is hidden and was not read (a customer setting can include hidden sheets).")
+                page.text = ""
+                pages.append(page.finalize())
+                continue
         merged = list(ws.merged_cells.ranges)
         rows = []
         for r, row in enumerate(ws.iter_rows()):
@@ -578,11 +584,15 @@ def parse_xlsx(data: bytes, limits: ParseLimits) -> ParseResult:
                     if cc < len(rows[rr]) and (rr, cc) != (top, left):
                         rows[rr][cc] = value
         filled = lambda row: sum(1 for c in row if c not in (None, ""))  # noqa: E731
-        if not caption and len(rows) > 1 and filled(rows[0]) == 1 and filled(rows[1]) >= 2:
-            # A lone title above a wider table ("Primary SOC hotline" over Name | Phone), merged or not.
+        # A lone title above a wider table ("Primary SOC hotline" over Name | Phone), merged or not,
+        # also with blank rows between them (the usual layout).
+        below = next((k for k in range(1, min(len(rows), 4)) if filled(rows[k])), None)
+        if not caption and below is not None and filled(rows[0]) == 1 and filled(rows[below]) >= 2:
             caption = str(next(c for c in rows[0] if c not in (None, "")))
         if caption:
             rows = rows[1:]
+            while rows and not filled(rows[0]):
+                rows = rows[1:]
         md = markdown_table(rows)
         page.text = normalize_text((f"## {caption}\n\n" if caption else "") + md)
         page.tables = 1 if md else 0

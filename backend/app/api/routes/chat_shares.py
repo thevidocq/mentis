@@ -112,16 +112,20 @@ def view_shared(token: str, request: Request, db: Session = Depends(get_db), use
     msgs = db.scalars(select(ChatMessage).where(ChatMessage.chat_id == chat.id)
                       .order_by(ChatMessage.created_at, ChatMessage.role.desc())).all()
     vis = chat_visibility.Visibility(db, user)  # what the VIEWER may read
-    out, hidden = [], 0
+    out, hidden, first_hidden = [], 0, False
     for i, m in enumerate(msgs):
         if m.role == "user":
             answer = msgs[i + 1] if i + 1 < len(msgs) and msgs[i + 1].role == "assistant" else None
-            if answer is not None and vis.hidden(chat, answer):
+            if answer is not None and vis.reason(chat, answer) == "access":
                 hidden += 1
+                first_hidden = first_hidden or not out
                 continue  # the question could reveal the other customer too
             out.append(_msg(m))
-        elif not vis.hidden(chat, m):
-            out.append(_msg(m).model_copy(update={"feedback": None}))  # the owner's rating stays private
+        elif vis.reason(chat, m) != "access":
+            # A removed answer (deleted documentation) stays, with its note: nothing about access.
+            out.append(_msg(m, vis.reason(chat, m)).model_copy(update={"feedback": None}))  # the owner's rating stays private
     log_event(db, "chat.share_viewed", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=client_ip(request),
               detail={"owner": owner.email})
-    return SharedChat(title=chat.title, scope_name=_scope_name(db, chat), owner_name=owner.full_name, messages=out, hidden=hidden)
+    # The title is the first question: not shown when that exchange is hidden from the viewer.
+    title = chat.title if not first_hidden or chat.title_locked else "Shared chat"
+    return SharedChat(title=title, scope_name=_scope_name(db, chat), owner_name=owner.full_name, messages=out, hidden=hidden)

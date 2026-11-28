@@ -41,6 +41,22 @@ Five parallel reviews of v0.6.2 (ingestion; embedding, index and retrieval; LLM 
 | L-5 | Low | A lone surrogate in the model's reply lost the answer with an error blaming the question. | Replaced before storing. |
 | T-1 | Info | 28 tests failed in a fresh environment since 0.4.1 (mock answers already read when built; stale tests; PyYAML 6.0.4 message); one was a real effect: a chunk's own heading embedded twice (0.6.1). | Mocks stream like a real server; heading embedded once (run **Reprocess all documents**). |
 
+## Usage campaign on 0.6.3
+
+Four simulated roles worked in a lab running the real backend (SQLite, Qdrant local mode, real ingestion and OCR, simulated LLMs including one that makes realistic mistakes): about 240 questions, 0 cross-customer leaks; permissions, versions, sharing and deletion behaved as documented. Fixed:
+
+| ID | Severity | Finding |
+|---|---|---|
+| U-1 | High | A right value given for another fact of the same passage (P2 for P1, the escalation time as the acknowledge time, another person's phone) passed level 1; "2 business days" matched "2 hours". |
+| U-2 | High | IOC domains outside a fixed top-level-domain list were never compared. |
+| U-3 | High | Hide mode showed answers whose check was not available. |
+| U-4 | Medium | A ⚠ broke a table; in a multi-line paragraph it marked another occurrence of the value. |
+| U-5 | Medium | Hidden Excel sheets were used in answers (obsolete data shown as verified). |
+| U-6 | Medium | Uploading under the old name of a renamed document created a second live document. |
+| U-7 | Medium | A partial answer was flagged (hidden in hide mode) for the sentence the prompt requires. |
+| U-8 | Medium | Import accepted a checker as answer model; a failed primary model left no log when the fallback answered; renaming a provider lost its costs. |
+| U-9 | Low | Deleted-document answers said "hidden"; a shared chat's title revealed a hidden question; model-worded "not found"; greetings sent to the model; OCR page count; duplicate and restore messages; audit names; and documentation mismatches. |
+
 ## Accepted
 
 - **The super-admin can read every customer's documents through the embedding service** (point it at an address of their own and reindex). The move now drops the stored key and is logged as a warning; to remove the possibility, pin the addresses in `MENTIS_EMBEDDING_ALLOWED_URLS`. Same trust level as the accepted account takeover of v0.6.1.
