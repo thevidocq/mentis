@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-11-28
+
 ### Fixed
 - **Usage campaign on 0.6.3** (four simulated roles in a lab with the real backend: super-admin, tenant admins, analysts, accuracy runs with engines that make realistic mistakes; `docs/security/review-v0.6.2.md`, U-1..U-20).
   - **A right value given for the wrong fact passed the check.** Level 1 now ties each value to the part of the cited passage (row, sentence, clause) the statement is about: "P2" taken from the P2 line while the statement repeats the P1 line, the escalation time given as the acknowledge time, Marco's phone given to Laura are flagged, with the right value ("belongs to another fact"). Priority and severity codes (P1, SEV-2) are values; "N business/working days" ("giorni lavorativi") is its own unit; domains are compared whatever their top-level domain (.shop, .live…), file names excepted; "IP:port" matches "IP on port N".
