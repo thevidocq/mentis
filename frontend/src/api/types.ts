@@ -10,6 +10,7 @@ export interface User {
   can_manage_general?: boolean; // tenant admins who manage the General Knowledge Base
   all_tenants: boolean; // every customer, also future ones
   totp_enabled: boolean;
+  mfa_required?: boolean; // false: signs in with the password only (set by an admin)
   preferences: { theme?: Theme };
 }
 

@@ -34,7 +34,7 @@ from app.core.security import (
     totp_uri,
     verify_password,
 )
-from app.models import User
+from app.models import Role, User
 from app.models.base import utcnow
 from app.services import access, sessions
 from app.services.logs import log_event
@@ -47,7 +47,7 @@ def user_out(db: Session, user: User) -> UserOut:
     return UserOut(id=user.id, email=user.email, full_name=user.full_name, role=user.role,
                    tenants=[TenantRef(id=t.id, name=t.name, is_general=t.is_global) for t in access.tenants(db, user)],
                    all_tenants=user.all_tenants, can_manage_general=access.manages_general(user),
-                   totp_enabled=user.totp_enabled, preferences=user.preferences or {})
+                   totp_enabled=user.totp_enabled, mfa_required=user.mfa_required, preferences=user.preferences or {})
 
 PURPOSE_MFA = "mfa"
 PURPOSE_ENROLL = "enroll"
@@ -80,7 +80,7 @@ def _user_from_challenge(db: Session, challenge: str, purposes: set[str]) -> tup
 
 
 @router.post("/login", response_model=LoginResponse, dependencies=[Depends(auth_rate_limit)])
-def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> LoginResponse:
+def login(body: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> LoginResponse:
     ip = client_ip(request)
     email = body.email.lower()
     user = db.scalar(select(User).where(User.email == email))
@@ -98,6 +98,13 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -
         sessions.register_failed_login(db, user)
         log_event(db, "auth.login.failed", level="warning", actor=user, ip=ip, detail={"reason": "bad_password"})
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, INVALID)
+
+    if not user.mfa_required and user.role != Role.SUPER_ADMIN.value:
+        # Set by an admin: this user signs in with the password only.
+        token = sessions.create_session(db, user, ip, request.headers.get("user-agent"))
+        _set_session_cookie(response, token)
+        log_event(db, "auth.login.success", actor=user, ip=ip, detail={"mfa": "not_required"})
+        return LoginResponse(next_step="done", user=user_out(db, user))
 
     s = get_settings()
     purpose = PURPOSE_MFA if user.totp_enabled else PURPOSE_ENROLL

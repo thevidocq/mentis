@@ -30,6 +30,10 @@ class UserAdminOut(UserOut):
     manageable: bool = True
 
 
+class MfaUpdate(BaseModel):
+    required: bool
+
+
 class UserUpdate(BaseModel):
     full_name: Name | None = None
     role: str | None = None
@@ -42,7 +46,7 @@ def _out(u: User) -> UserAdminOut:
     return UserAdminOut(
         id=u.id, email=u.email, full_name=u.full_name, role=u.role,
         tenants=[TenantRef(id=t.id, name=t.name, is_general=t.is_global) for t in u.tenants], all_tenants=u.all_tenants,
-        totp_enabled=u.totp_enabled, preferences=u.preferences or {}, is_active=u.is_active,
+        totp_enabled=u.totp_enabled, mfa_required=u.mfa_required, preferences=u.preferences or {}, is_active=u.is_active,
         locked=sessions.is_locked(u), manageable=True, can_manage_general=access.manages_general(u),
     )
 
@@ -92,6 +96,10 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, db: Sess
         if new_all != target.all_tenants:
             changes["all_tenants"] = [target.all_tenants, new_all]
         target.role, target.tenants, target.all_tenants = new_role, tenants, new_all
+        if "role" in changes and not target.mfa_required:
+            # A new role starts with the authenticator again (set up at next sign-in).
+            target.mfa_required = True
+            changes["mfa_required"] = True
 
     if body.full_name is not None:
         changes["full_name"] = [target.full_name, body.full_name.strip()]
@@ -140,12 +148,41 @@ def unlock(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), 
     log_event(db, "user.unlocked", actor=actor, tenant_id=rules.single_tenant(target), target=target.email, ip=client_ip(request))
 
 
-@router.post("/{user_id}/reset-2fa", status_code=status.HTTP_204_NO_CONTENT)
-def reset_2fa(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), actor: User = Depends(super_admin)) -> None:
+def _authenticator_target(db: Session, actor: User, user_id: uuid.UUID) -> User:
+    """Super-admins act on anyone but themselves; a tenant admin only on the analysts it manages."""
     target = _target(db, actor, user_id)
     if target.id == actor.id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot reset your own 2FA: ask another super-admin.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot change your own authenticator: ask another administrator.")
+    if actor.role != Role.SUPER_ADMIN.value and target.role != Role.ANALYST.value:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super-admin can change the authenticator of an administrator.")
+    return target
+
+
+@router.post("/{user_id}/reset-2fa", status_code=status.HTTP_204_NO_CONTENT)
+def reset_2fa(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), actor: User = Depends(admins)) -> None:
+    """Remove the authenticator: the user sets it up again at next sign-in."""
+    target = _authenticator_target(db, actor, user_id)
     target.totp_secret_enc, target.totp_enabled, target.totp_last_step = None, False, None
     db.commit()
     sessions.revoke_all_sessions(db, target)
     log_event(db, "user.mfa_reset", actor=actor, tenant_id=rules.single_tenant(target), target=target.email, ip=client_ip(request))
+
+
+@router.put("/{user_id}/mfa", response_model=UserAdminOut)
+def set_mfa(user_id: uuid.UUID, body: MfaUpdate, request: Request, db: Session = Depends(get_db),
+            actor: User = Depends(admins)) -> UserAdminOut:
+    """Require the authenticator, or let the user sign in with the password only. Never for a super-admin."""
+    target = _authenticator_target(db, actor, user_id)
+    if not body.required and target.role == Role.SUPER_ADMIN.value:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "A super-admin always signs in with the authenticator.")
+    if body.required == target.mfa_required:
+        return _out(target)
+    target.mfa_required = body.required
+    # Either way the user starts from scratch: no stored authenticator, signed out everywhere.
+    target.totp_secret_enc, target.totp_enabled, target.totp_last_step = None, False, None
+    db.commit()
+    sessions.revoke_all_sessions(db, target)
+    log_event(db, "user.mfa_required" if body.required else "user.mfa_disabled", actor=actor,
+              level="info" if body.required else "warning", tenant_id=rules.single_tenant(target),
+              target=target.email, ip=client_ip(request))
+    return _out(target)
