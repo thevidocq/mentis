@@ -32,6 +32,13 @@
 .doc-badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .doc-badge.run { color: var(--accent-text); background: color-mix(in srgb, var(--accent-text) 10%, transparent); }
 .doc-empty { padding: 12px 20px; margin: 0; }
+.doc-row { position: relative; }
+.doc-row.pickable .doc-item { padding-left: 42px; }
+.doc-pick { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 1; accent-color: var(--accent); }
+.doc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 20px 8px 18px; font-size: 12.5px; }
+.doc-bulk-all { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
+.doc-bulk-all input { margin: 0; accent-color: var(--accent); }
+.doc-bulk-actions { display: flex; gap: 6px; margin-left: auto; }
 .doc-drop-hint { flex: 0 0 auto; padding: 10px 20px 12px; border-top: 1px solid var(--border-soft); font-size: 11.5px; }
 .doc-uploads { margin: 12px 20px 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .doc-upload { display: flex; align-items: center; gap: 6px; min-width: 0; }

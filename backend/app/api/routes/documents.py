@@ -529,6 +529,44 @@ def _transition(action: str, tenant_id: uuid.UUID, version_id: uuid.UUID, reques
     return _vout(v)
 
 
+class BulkIn(BaseModel):
+    action: str = Field(pattern="^(approve|reject)$")
+    version_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+
+
+class BulkFailure(BaseModel):
+    version_id: uuid.UUID
+    document: str | None = None
+    version: int | None = None
+    error: str
+
+
+class BulkOut(BaseModel):
+    done: list[uuid.UUID]
+    failed: list[BulkFailure]
+
+
+@router.post("/versions/bulk", response_model=BulkOut)
+def bulk_versions(tenant_id: uuid.UUID, body: BulkIn, request: Request, db: Session = Depends(get_db),
+                  user: User = Depends(admins)) -> BulkOut:
+    """Approve or reject several waiting versions at once. Each one goes through the same path as
+    one at a time (permissions, Approval by another person, a newer version in use), is committed
+    and logged on its own; one that cannot be done is reported with its reason, the others go on."""
+    _tenant(db, user, tenant_id)
+    done, failed = [], []
+    for vid in dict.fromkeys(body.version_ids):
+        try:
+            _transition(body.action, tenant_id, vid, request, db, user)
+            done.append(vid)
+        except HTTPException as e:
+            db.rollback()
+            v = db.get(DocumentVersion, vid)
+            doc = db.get(Document, v.document_id) if v is not None and v.tenant_id == tenant_id else None
+            failed.append(BulkFailure(version_id=vid, document=doc.name if doc else None,
+                                      version=v.version if doc else None, error=str(e.detail)))
+    return BulkOut(done=done, failed=failed)
+
+
 @router.post("/versions/{version_id}/approve", response_model=VersionOut)
 def approve_version(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(admins)) -> VersionOut:
     return _transition("approve", tenant_id, version_id, request, db, user)
