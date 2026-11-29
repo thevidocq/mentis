@@ -31,6 +31,7 @@ class UserOut(BaseModel):
     all_tenants: bool = False      # every customer, including future ones
     can_manage_general: bool = False  # tenant admins who manage the General Knowledge Base
     totp_enabled: bool
+    mfa_required: bool = True  # False: signs in with the password only (set by an admin)
     preferences: dict = {}
 
 
@@ -59,9 +60,11 @@ class LoginRequest(BaseModel):
 
 
 class LoginResponse(BaseModel):
-    # "mfa_required": enter the TOTP code; "mfa_enrollment": set up the authenticator first.
+    # "mfa_required": enter the TOTP code; "mfa_enrollment": set up the authenticator first;
+    # "done": signed in with the password only (the session cookie is set, `user` is filled).
     next_step: str
-    challenge: str
+    challenge: str = ""
+    user: UserOut | None = None
 
 
 class EnrollRequest(BaseModel):

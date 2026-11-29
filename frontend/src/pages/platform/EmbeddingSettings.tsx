@@ -144,22 +144,8 @@ export function EmbeddingSettings() {
               <div><div className="muted small">Collections</div>{state.index ? state.index.collections : "Qdrant not reachable"}</div>
               <div><div className="muted small">Vectors</div>{state.index ? state.index.points : "—"}</div>
             </div>
-            {r && (
-              <div className="small">
-                Last reindex: <strong>{r.status}</strong>
-                {r.total != null && ` · ${r.done ?? 0} of ${r.total} versions`}
-                {r.finished_at && ` · finished ${new Date(r.finished_at).toLocaleString()}`}
-                {r.error && <div className="error">{r.error}</div>}
-              </div>
-            )}
-            {state.reprocess && (
-              <div className="small">
-                Last reprocessing: <strong>{state.reprocess.status}</strong>
-                {state.reprocess.total != null && ` · ${state.reprocess.done ?? 0} of ${state.reprocess.total} versions`}
-                {state.reprocess.finished_at && ` · finished ${new Date(state.reprocess.finished_at).toLocaleString()}`}
-                {state.reprocess.error && <div className="error">{state.reprocess.error}</div>}
-              </div>
-            )}
+            {r && <JobLine label="Last reindex" job={r} />}
+            {state.reprocess && <JobLine label="Last reprocessing" job={state.reprocess} />}
             <span className="muted small">
               <strong>Reindex everything</strong> rebuilds every collection from the stored text (after an embedding model change); answers pause until it finishes, so none comes from a half-built index.{" "}
               <strong>Reprocess all documents</strong> reads every document again from its original file with the current readers (after an upgrade that improves them); documents stay in answers meanwhile and approvals do not change.
@@ -168,5 +154,30 @@ export function EmbeddingSettings() {
         </section>
       </div>
     </>
+  );
+}
+
+
+/** One background job (reindex or reprocessing): a spinner and a progress bar while it runs. */
+function JobLine({ label, job }: { label: string; job: Reindex }) {
+  const active = job.status === "queued" || job.status === "running";
+  const pct = job.total ? Math.round(((job.done ?? 0) / job.total) * 100) : 0;
+  return (
+    <div className="small job-line" aria-live="polite">
+      <div className="job-head">
+        {active && <span className="spinner" aria-hidden="true" />}
+        <span>{label}: <strong>{active ? (job.status === "queued" ? "waiting to start" : "running") : job.status}</strong>
+          {job.total != null && ` · ${job.done ?? 0} of ${job.total} versions`}
+          {active && job.total ? ` (${pct}%)` : ""}
+          {job.finished_at && !active && ` · finished ${new Date(job.finished_at).toLocaleString()}`}
+        </span>
+      </div>
+      {active && job.total != null && job.total > 0 && (
+        <div className="job-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <div style={{ width: `${Math.max(pct, 2)}%` }} />
+        </div>
+      )}
+      {job.error && <div className="error">{job.error}</div>}
+    </div>
   );
 }

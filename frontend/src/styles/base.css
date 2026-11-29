@@ -278,3 +278,12 @@ tr.clickable:hover td { background: var(--raised); }
 .provider-table td.mono { overflow-wrap: anywhere; }
 .provider-table .actions { justify-content: flex-end; flex-wrap: wrap; }
 .notice-warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); background: color-mix(in srgb, var(--warn) 8%, var(--surface-2)); }
+
+/* Background job progress (Platform > Embedding) */
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-text) 25%, transparent); border-top-color: var(--accent-text); animation: spinner-turn 0.9s linear infinite; flex-shrink: 0; display: inline-block; }
+@keyframes spinner-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.5s; } }
+.job-line { display: flex; flex-direction: column; gap: 6px; }
+.job-head { display: flex; align-items: center; gap: 8px; }
+.job-bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent-text) 15%, transparent); overflow: hidden; }
+.job-bar > div { height: 100%; background: var(--accent-text); border-radius: 2px; transition: width 0.6s ease; }

@@ -20,6 +20,7 @@ export function Users() {
   const [deleting, setDeleting] = useState<AdminUser | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resetLink, setResetLink] = useState<{ email: string; url: string; hours: number } | null>(null);
+  const [mfaChange, setMfaChange] = useState<AdminUser | null>(null);
 
   const { current } = useCurrentTenant();
   // Tenant admins: the users of the customer chosen in the selector. Super-admins: everyone.
@@ -45,6 +46,19 @@ export function Users() {
       setNotice(`2FA reset for ${u.email}. They will set up the authenticator again at next sign-in.`);
       load();
     } catch (e) { setError(errorText(e)); }
+  }
+
+  // Authenticator actions: super-admins on everyone but themselves, tenant admins on analysts only.
+  const canAuth = (u: AdminUser) => u.id !== me?.id && (isSuper || u.role === "analyst");
+  const passwordOnly = (u: AdminUser) => u.mfa_required === false;
+
+  async function setMfa(u: AdminUser, required: boolean) {
+    try {
+      await api(`/users/${u.id}/mfa`, { method: "PUT", body: { required } });
+      setNotice(required ? `${u.email} must set up the authenticator at next sign-in.` : `${u.email} now signs in with the password only.`);
+      load();
+    } catch (e) { setError(errorText(e)); }
+    setMfaChange(null);
   }
 
   async function unlock(u: AdminUser) {
@@ -88,6 +102,7 @@ export function Users() {
                   <td>
                     {!u.is_active ? <span className="pill danger">Disabled</span>
                       : u.locked ? <span className="pill warn">Locked</span>
+                      : passwordOnly(u) ? <span className="pill warn" title="Signs in without the authenticator">Password only</span>
                       : u.totp_enabled ? <span className="pill ok">Active</span>
                       : <span className="pill">2FA not set up</span>}
                   </td>
@@ -96,7 +111,13 @@ export function Users() {
                       <button className="icon-btn" aria-label={`Edit ${u.email}`} onClick={() => setEditing(u)}><Icon name="pencil" /></button>
                       {u.locked && u.id !== me?.id && <button className="icon-btn" aria-label={`Unlock ${u.email}`} title="Unlock" onClick={() => unlock(u)}><Icon name="unlock" /></button>}
                       {u.id !== me?.id && u.is_active && <button className="icon-btn" aria-label={`Password reset link for ${u.email}`} title="Password reset link" onClick={() => passwordLink(u)}><Icon name="mail" /></button>}
-                      {isSuper && u.id !== me?.id && <button className="icon-btn" aria-label={`Reset 2FA for ${u.email}`} title="Reset 2FA" onClick={() => resetTwoFactor(u)}><Icon name="key" /></button>}
+                      {canAuth(u) && !passwordOnly(u) && <button className="icon-btn" aria-label={`Reset 2FA for ${u.email}`} title="Reset 2FA" onClick={() => resetTwoFactor(u)}><Icon name="key" /></button>}
+                      {canAuth(u) && u.role !== "super_admin" && (
+                        <button className="icon-btn" aria-label={passwordOnly(u) ? `Require the authenticator for ${u.email}` : `Password-only sign-in for ${u.email}`}
+                          title={passwordOnly(u) ? "Require the authenticator" : "Password-only sign-in"} onClick={() => setMfaChange(u)}>
+                          <Icon name="lock" />
+                        </button>
+                      )}
                       <button className="icon-btn danger" aria-label={`Delete ${u.email}`} disabled={u.id === me?.id} onClick={() => setDeleting(u)}><Icon name="trash" /></button>
                     </div>
                   </td>
@@ -131,9 +152,19 @@ export function Users() {
       {resetLink && (
         <Modal title="Password reset link" onClose={() => setResetLink(null)}
           footer={<button className="btn btn-primary" onClick={() => setResetLink(null)}>Done</button>}>
-          <p style={{ margin: 0 }}>Email is not configured: send this link to <strong>{resetLink.email}</strong> yourself. It works once, for {resetLink.hours} hours. Their authenticator app is still required to sign in.</p>
+          <p style={{ margin: 0 }}>Email is not configured: send this link to <strong>{resetLink.email}</strong> yourself. It works once, for {resetLink.hours} hours.{users.find((x) => x.email === resetLink.email)?.mfa_required === false ? "" : " Their authenticator app is still required to sign in."}</p>
           <div className="notice mono">{resetLink.url}</div>
           <button className="btn" onClick={() => navigator.clipboard?.writeText(resetLink.url).catch(() => undefined)}>Copy link</button>
+        </Modal>
+      )}
+      {mfaChange && (
+        <Modal danger={!passwordOnly(mfaChange)} title={passwordOnly(mfaChange) ? "Require the authenticator?" : "Password-only sign-in?"} onClose={() => setMfaChange(null)}
+          footer={<><button className="btn" onClick={() => setMfaChange(null)}>Cancel</button>
+            <button className={passwordOnly(mfaChange) ? "btn btn-primary" : "btn btn-danger"} onClick={() => void setMfa(mfaChange, passwordOnly(mfaChange))}>
+              {passwordOnly(mfaChange) ? "Require the authenticator" : "Allow password only"}</button></>}>
+          {passwordOnly(mfaChange)
+            ? <p style={{ margin: 0 }}><strong>{mfaChange.email}</strong> is signed out and sets up the authenticator app at next sign-in.</p>
+            : <p style={{ margin: 0 }}><strong>{mfaChange.email}</strong> will sign in with the password only: anyone who learns it can get in. Their authenticator is removed and they are signed out now. You can require it again at any time.</p>}
         </Modal>
       )}
       {deleting && (

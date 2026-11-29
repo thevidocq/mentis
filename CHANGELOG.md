@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-11-29
+
+### Added
+- **Password-only sign-in, set by an administrator.** `PUT /users/{id}/mfa {"required": false|true}`: the user signs in with the password only (login answers `next_step: "done"` with the session cookie and the user) or must set up the authenticator again at next sign-in. Either way the stored authenticator is removed and the user is signed out everywhere; audit `user.mfa_disabled` (warning) / `user.mfa_required`. Never for a super-admin; a role change brings the authenticator back. Users page: closed padlock icon with confirmation, status **Password only**. Column `users.mfa_required` (migration 0018, default true).
+
+### Changed
+- **Reset 2FA by tenant admins** for the analysts they manage (was super-admins only). Tenant admins never act on administrators; nobody on their own account.
+- Platform > Embedding: a running reindex or reprocessing shows a spinner, a progress bar and the percentage; reprocessing saves its progress after every version (was every 5, so it could stay at "0 of N" for minutes with OCR).
+
 ## [0.6.6] - 2026-11-29
 
 ### Added

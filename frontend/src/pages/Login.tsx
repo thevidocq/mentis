@@ -35,12 +35,21 @@ export function Login() {
       .catch((e) => setError(errorText(e)));
   }, [step, challenge]);
 
+  function finish(user: User) {
+    setUser(user);
+    const from = (location.state as { from?: string } | null)?.from;
+    // Only a path of this app ("/x", never "//host" or "/\host"): no redirect off-site after sign-in.
+    const safe = !!from && /^\/(?![/\\])/.test(from) && from !== "/login";
+    navigate(safe ? from : homePath(user), { replace: true });
+  }
+
   async function submitCredentials(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ next_step: string; challenge: string }>("/auth/login", { method: "POST", body: { email, password } });
+      const r = await api<{ next_step: string; challenge: string; user?: User | null }>("/auth/login", { method: "POST", body: { email, password } });
+      if (r.next_step === "done" && r.user) { finish(r.user); return; }  // password-only account
       setChallenge(r.challenge);
       setStep(r.next_step === "mfa_enrollment" ? "enroll" : "code");
     } catch (err) {
@@ -55,12 +64,7 @@ export function Login() {
     setBusy(true);
     setError(null);
     try {
-      const user = await api<User>("/auth/totp/verify", { method: "POST", body: { challenge, code } });
-      setUser(user);
-      const from = (location.state as { from?: string } | null)?.from;
-      // Only a path of this app ("/x", never "//host" or "/\host"): no redirect off-site after sign-in.
-      const safe = !!from && /^\/(?![/\\])/.test(from) && from !== "/login";
-      navigate(safe ? from : homePath(user), { replace: true });
+      finish(await api<User>("/auth/totp/verify", { method: "POST", body: { challenge, code } }));
     } catch (err) {
       setError(errorText(err));
       if (errorText(err).includes("expired")) setStep("credentials");

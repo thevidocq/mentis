@@ -426,6 +426,12 @@ def _reset_link_status(a: str, target: str):
     return 200
 
 
+def _authenticator_status(a: str, target: str):
+    if a == target:
+        return 400
+    return 403 if target in TAS else ALLOW
+
+
 def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     t, A = w.t, "/api"
     missing = {"challenge": "x" * 20, "code": "123456"}
@@ -476,9 +482,16 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     add("PATCH", "/users/{user_id}", user_route(w, "PATCH", A + "/users/{user}", {"json": {"full_name": "Same Name"}}))
     add("DELETE", "/users/{user_id}", user_route(w, "DELETE", A + "/users/{user}", skip_allowed="would delete a user of the world"))
     add("POST", "/users/{user_id}/password-reset", user_route(w, "POST", A + "/users/{user}/password-reset", allowed=_reset_link_status))
-    reset2fa = [p for p in user_route(w, "POST", A + "/users/{user}/reset-2fa", super_route=True) if p.actor != "sa"]
-    reset2fa.append(Probe("sa", "POST", f"{A}/users/{uuid.uuid4()}/reset-2fa", 404))  # allowed: would sign a world user out
+    # Authenticator: a tenant admin only on the analysts it manages; never on itself. Allowed calls
+    # would sign a world user out: super-admin probes use an unknown id, the others are skipped.
+    reset2fa = [p for p in user_route(w, "POST", A + "/users/{user}/reset-2fa", allowed=_authenticator_status,
+                                      skip_allowed="would sign a world user out") if p.actor != "sa"]
+    reset2fa.append(Probe("sa", "POST", f"{A}/users/{uuid.uuid4()}/reset-2fa", 404))
     add("POST", "/users/{user_id}/reset-2fa", reset2fa)
+    mfa = [p for p in user_route(w, "PUT", A + "/users/{user}/mfa", {"json": {"required": False}}, allowed=_authenticator_status,
+                                 skip_allowed="would sign a world user out") if p.actor != "sa"]
+    mfa.append(Probe("sa", "PUT", f"{A}/users/{uuid.uuid4()}/mfa", 404, {"json": {"required": False}}))
+    add("PUT", "/users/{user_id}/mfa", mfa)
     add("POST", "/users/{user_id}/unlock", user_route(w, "POST", A + "/users/{user}/unlock", allowed=lambda a, t: 409))  # nobody is locked
 
     # Invitations

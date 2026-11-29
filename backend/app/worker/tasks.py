@@ -259,8 +259,8 @@ def reprocess_all() -> None:
                     doc = db.get(Document, v.document_id)
                     failed.append(f"{doc.name if doc else v.original_filename} v{v.version}")
                 _log.exception("reprocess: version %s failed", vid)
-            if i % 5 == 0 or i == len(todo):
-                state(status="running", done=i, total=len(todo), error=None)
+            # After every version: reading one can take minutes (OCR), and the page shows the progress.
+            state(status="running", done=i, total=len(todo), error=None)
         error = f"{len(failed)} version(s) kept their previous reading: {', '.join(failed[:10])}" if failed else None
         if stale:
             note = (f"{len(stale)} version(s) were read again but old index entries remain: {', '.join(stale[:10])}. "

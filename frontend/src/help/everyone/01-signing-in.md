@@ -1,6 +1,6 @@
 # Signing in and two-factor authentication
 
-Mentis always asks for two things: your password and a 6-digit code from an authenticator app.
+Mentis asks for two things: your password and a 6-digit code from an authenticator app. If an administrator set your account to sign in with the password only, the code is not asked.
 
 ## First sign-in
 

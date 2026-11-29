@@ -12,7 +12,7 @@ After 5 failed attempts the account is locked for 15 minutes. Wait, or ask your 
 
 ## Lost or new phone
 
-If you lost the authenticator app, ask a super-admin to **reset your 2FA**. At your next sign-in you will scan a new QR code.
+If you lost the authenticator app, ask your administrator (a tenant admin for analysts, otherwise a super-admin) to **reset your 2FA**. At your next sign-in you will scan a new QR code.
 
 ## "Login step expired"
 

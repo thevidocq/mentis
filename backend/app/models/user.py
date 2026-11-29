@@ -47,7 +47,9 @@ class User(IdMixin, CreatedMixin, Base):
     all_tenants: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    # TOTP secret, encrypted with app.core.crypto. 2FA is mandatory: enabled at first login.
+    # TOTP secret, encrypted with app.core.crypto. 2FA is mandatory (enabled at first login) unless an
+    # admin set this analyst or tenant admin to sign in with the password only (never a super-admin).
+    mfa_required: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     totp_secret_enc: Mapped[str | None] = mapped_column(Text)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Last TOTP time step accepted: an older or equal step is a replayed code.
