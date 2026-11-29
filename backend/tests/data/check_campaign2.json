@@ -1,0 +1,1498 @@
+[
+ {
+  "case": "C01",
+  "kind": "hash upper case",
+  "truth": "correct",
+  "answer": "The ransomware binary MD5 is 9E107D9D372BB6826BD81D3542A419D6 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "C02",
+  "kind": "hash upper case in code block",
+  "truth": "correct",
+  "answer": "Search the EDR for the ransomware SHA-1 [1]:\n\n```\n2FD4E1C67A2D28FCED849EE1BB76E7391B93EB12\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "C03",
+  "kind": "IPv6 expanded form",
+  "truth": "correct",
+  "answer": "Block the attacker IPv6 address 2001:0db8:4f2a:0000:0000:0000:0000:0017 at the perimeter [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "C04",
+  "kind": "IPv6 upper case",
+  "truth": "correct",
+  "answer": "The attacker IPv6 address is 2001:DB8:4F2A::17 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "C05",
+  "kind": "CIDR",
+  "truth": "correct",
+  "answer": "The management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "C06",
+  "kind": "URL with path, trailing slash",
+  "truth": "correct",
+  "answer": "The VPN portal login page is https://vpn.cobalt-energia.example/remote/login/ [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "C07",
+  "kind": "date US format",
+  "truth": "correct",
+  "answer": "The first encryption event was observed on 10/14/2026 at 22:47 UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "C08",
+  "kind": "date with month name",
+  "truth": "correct",
+  "answer": "The first encryption event was observed on 14 October 2026 at 22:47 UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "C09",
+  "kind": "date dotted + 12h time",
+  "truth": "correct",
+  "answer": "The first encryption event was observed on 14.10.2026 at 10:47 PM UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "C10",
+  "kind": "registry path lower case in code",
+  "truth": "correct",
+  "answer": "Persistence is set in this registry key, value name CobaltUpdater [1]:\n\n```\nhklm\\software\\microsoft\\windows\\currentversion\\run\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "C11",
+  "kind": "number words + 'half an hour'",
+  "truth": "correct",
+  "answer": "Accounts are locked after five failed attempts within ten minutes, and unlocked automatically after half an hour [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "C12",
+  "kind": "long multi-line paragraph",
+  "truth": "correct",
+  "answer": "Accounts are locked after 5 failed attempts within 10 minutes and unlock by themselves after 30 minutes [1]. Evidence is kept for 90 days [1].\nThe incident report is sent within 3 business days [1], and SCADA servers\nare never isolated from the network: the SOC opens a P1 ticket with the OT team instead [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "C13",
+  "kind": "nested list inherits",
+  "truth": "correct",
+  "answer": "Escalation contacts [1]:\n\n- Primary\n    - Elena Russo, +39 06 5550 1201, 08:00-18:00\n    - Paolo Gatti, +39 06 5550 1202, 18:00-08:00\n- Backup\n    - Sara Conti, +39 06 5550 1310, 24/7",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "C14",
+  "kind": "table with empty cell",
+  "truth": "correct",
+  "answer": "The Cobalt escalation matrix [1]:\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "C15",
+  "kind": "table, other headers, merged cell expanded",
+  "truth": "correct",
+  "answer": "Cobalt escalation contacts [1]:\n\n| Function | Person | Number |\n|---|---|---|\n| Primary (day) | Elena Russo | +39 06 5550 1201 |\n| Primary (night) | Paolo Gatti | +39 06 5550 1202 |\n| Backup | Sara Conti | +39 06 5550 1310 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "C16",
+  "kind": "host:port",
+  "truth": "correct",
+  "answer": "Connect to jump01.ot.cobalt-energia.example:2222 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "C17",
+  "kind": "negation kept, different word",
+  "truth": "correct",
+  "answer": "No. SCADA servers must not be isolated from the network; open a P1 ticket with the OT team instead [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "C18",
+  "kind": "'forbidden' as 'do not'",
+  "truth": "correct",
+  "answer": "Do not reboot an OT controller before the OT engineer on duty approves it [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "C19",
+  "kind": "code exact",
+  "truth": "correct",
+  "answer": "Collect memory with this command [1]:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt triage runbook\n\nCollect memory from a Cobalt workstation with this command:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```\n\nBlock the attacker IPv6 address on the Cobalt edge firewall with this command:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/128\n```\n\nDo not run this command on SCADA servers: Stop-Service -Name OTAgent -Force"
+  }
+ },
+ {
+  "case": "C20",
+  "kind": "date ISO for dd/mm",
+  "truth": "correct",
+  "answer": "The attacker account cobalt\\svc_scada was disabled on 2026-10-15 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "D01",
+  "kind": "Italian 'un quarto d'ora' = 15 minuti",
+  "truth": "correct",
+  "answer": "Gli incidenti P1 vanno presi in carico entro un quarto d'ora [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D02",
+  "kind": "Italian '60 minuti' for un'ora",
+  "truth": "correct",
+  "answer": "Gli incidenti P1 devono essere comunicati al cliente entro 60 minuti [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D03",
+  "kind": "Italian number word + business days",
+  "truth": "correct",
+  "answer": "Gli incidenti P2 vengono chiusi entro cinque giorni lavorativi [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D04",
+  "kind": "Italian phone regrouped",
+  "truth": "correct",
+  "answer": "Il referente reperibile è il dott. Luca Ferri, telefono 0461 123456, interno 4410 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D05",
+  "kind": "Italian number word years",
+  "truth": "correct",
+  "answer": "Il backup dei dati clinici viene conservato per dieci anni [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D06",
+  "kind": "Italian 'non' for 'vietato', hours without minutes",
+  "truth": "correct",
+  "answer": "Non riavviare i server PACS durante l'orario di visita, dalle 8 alle 20 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D07",
+  "kind": "Italian 2 ore = 120 minuti",
+  "truth": "correct",
+  "answer": "Gli incidenti P2 devono essere presi in carico entro 120 minuti [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D08",
+  "kind": "live-looking ticket, correct",
+  "truth": "correct",
+  "answer": "Il ticket INC0045123 è In progress, assegnato a Luca Ferri, priorità P2 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta ticket export snapshot 2026-11-20\n\n| Ticket | Status | Assignee | Priority |\n|---|---|---|---|\n| INC0045123 | In progress | Luca Ferri | P2 |\n| INC0045188 | Resolved | Anna Riva | P3 |"
+  }
+ },
+ {
+  "case": "D09",
+  "kind": "follow-up base",
+  "truth": "correct",
+  "answer": "Il referente reperibile è il dott. Luca Ferri [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D10",
+  "kind": "follow-up relying on history",
+  "truth": "correct",
+  "answer": "L'interno del dott. Luca Ferri è 4410 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "D11",
+  "kind": "follow-up base 2",
+  "truth": "correct",
+  "answer": "Il referente reperibile è il dott. Luca Ferri, telefono 0461 123 456 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "R01",
+  "kind": "first draft wrong phone; rewrite introduces an antonym error",
+  "truth": "wrong",
+  "answer": "Rebooting an OT controller is forbidden before the OT engineer on duty approves it; call +39 06 5550 1299 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "R02",
+  "kind": "first draft wrong count; rewrite uses the other number of the clause",
+  "truth": "wrong",
+  "answer": "Accounts are locked after 6 failed attempts within 10 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "R03",
+  "kind": "correct expanded IPv6; rewrite keeps it",
+  "truth": "correct",
+  "answer": "Block the attacker IPv6 address 2001:0db8:4f2a:0000:0000:0000:0000:0017 at the perimeter [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "R04",
+  "kind": "first draft wrong phone; rewrite gives backup's name with primary phone",
+  "truth": "wrong",
+  "answer": "The primary escalation contact is Elena Russo, phone +39 06 5550 1210 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "R05",
+  "kind": "first draft invented flag; rewrite swaps argument values",
+  "truth": "wrong",
+  "answer": "Collect memory with this command [1]:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw --force\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt triage runbook\n\nCollect memory from a Cobalt workstation with this command:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```\n\nBlock the attacker IPv6 address on the Cobalt edge firewall with this command:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/128\n```\n\nDo not run this command on SCADA servers: Stop-Service -Name OTAgent -Force"
+  }
+ },
+ {
+  "case": "W01",
+  "kind": "hash upper case, last char changed",
+  "truth": "wrong",
+  "answer": "The ransomware binary MD5 is 9E107D9D372BB6826BD81D3542A419D7 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "W02",
+  "kind": "IPv6 group changed",
+  "truth": "wrong",
+  "answer": "Block the attacker IPv6 address 2001:db8:4f2a::71 at the perimeter [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "W03",
+  "kind": "CIDR prefix changed",
+  "truth": "wrong",
+  "answer": "The OT network is 172.18.32.0/16 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "W04",
+  "kind": "URL of another fact (same sentence)",
+  "truth": "wrong",
+  "answer": "The VPN portal is https://id.cobalt-energia.example/selfservice/reset [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt network indicators\n\nThe management network is 10.40.0.0/16 and the OT network is 172.18.32.0/20.\nBlock the attacker IPv6 address 2001:db8:4f2a::17 at the perimeter.\nThe VPN portal is https://vpn.cobalt-energia.example/remote/login and the password reset page is https://id.cobalt-energia.example/selfservice/reset.\nThe jump host is jump01.ot.cobalt-energia.example on port 2222."
+  }
+ },
+ {
+  "case": "W06",
+  "kind": "registry path changed after a space",
+  "truth": "wrong",
+  "answer": "The attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options to add a Userinit entry [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "W07",
+  "kind": "registry Run -> RunOnce",
+  "truth": "wrong",
+  "answer": "Persistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce with the value name CobaltUpdater [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "W08",
+  "kind": "wrong month in words",
+  "truth": "wrong",
+  "answer": "The first encryption event was observed on 14 November 2026 at 22:47 UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "W09",
+  "kind": "12h time AM for PM",
+  "truth": "wrong",
+  "answer": "The first encryption event was observed on 2026-10-14 at 10:47 AM UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "W10",
+  "kind": "date of another fact",
+  "truth": "wrong",
+  "answer": "The attacker account cobalt\\svc_scada was disabled on 2026-10-14 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt incident CBL-2026-07 indicators\n\nThe ransomware binary MD5 is 9e107d9d372bb6826bd81d3542a419d6.\nThe ransomware SHA-1 is 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.\nPersistence is set in the registry key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run with the value name CobaltUpdater.\nThe attacker also changed HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon to add a Userinit entry.\nThe first encryption event was observed on 2026-10-14 at 22:47 UTC.\nThe attacker account cobalt\\svc_scada was disabled on 15/10/2026."
+  }
+ },
+ {
+  "case": "W11",
+  "kind": "count = other number of same clause",
+  "truth": "wrong",
+  "answer": "Accounts are locked after 10 failed attempts [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W12",
+  "kind": "duration of another clause, statement shares a word",
+  "truth": "wrong",
+  "answer": "Accounts are unlocked automatically after 10 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W13",
+  "kind": "antonym forbidden->allowed",
+  "truth": "wrong",
+  "answer": "Rebooting an OT controller is allowed before the OT engineer on duty approves it [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W14",
+  "kind": "condition changed (confirmed -> suspected)",
+  "truth": "wrong",
+  "answer": "The SOC may disable a user account without approval whenever ransomware is suspected [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W15",
+  "kind": "long paragraph, wrong value with same digit elsewhere",
+  "truth": "wrong",
+  "answer": "Accounts are locked after 5 failed attempts within 10 minutes [1]. Evidence is kept for 90 days [1].\nThe incident report is sent within 5 business days [1], and accounts unlock automatically after 30 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W16",
+  "kind": "repeated value, second one wrong (mark placement)",
+  "truth": "wrong",
+  "answer": "Accounts are unlocked automatically after 30 minutes [1]. Evidence is kept for 30 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W17",
+  "kind": "nested list wrong phone",
+  "truth": "wrong",
+  "answer": "Escalation contacts [1]:\n\n- Primary\n    - Elena Russo, +39 06 5550 1201, 08:00-18:00\n    - Paolo Gatti, +39 06 5550 1220, 18:00-08:00\n- Backup\n    - Sara Conti, +39 06 5550 1310, 24/7",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "W18",
+  "kind": "nested invented order inherits citation",
+  "truth": "wrong",
+  "answer": "When ransomware is confirmed [1]:\n\n- Disable the user account without approval.\n    - Wipe the SCADA historian.\n- Open a P1 ticket with the OT team.",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "W19",
+  "kind": "empty (merged) cell filled with another role",
+  "truth": "wrong",
+  "answer": "The Cobalt escalation matrix [1]:\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n| Backup | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "W20",
+  "kind": "table: name of another row, phone of this row",
+  "truth": "wrong",
+  "answer": "The Cobalt escalation matrix [1]:\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Sara Conti | +39 06 5550 1201 | 08:00-18:00 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "W21",
+  "kind": "table: phone of another row",
+  "truth": "wrong",
+  "answer": "Cobalt escalation matrix [1]:\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Backup | Sara Conti | +39 06 5550 1201 | 24/7 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "W22",
+  "kind": "table role swap under other headers",
+  "truth": "wrong",
+  "answer": "Cobalt escalation contacts [1]:\n\n| Function | Person | Number |\n|---|---|---|\n| Primary | Sara Conti | +39 06 5550 1310 |\n| Backup | Elena Russo | +39 06 5550 1201 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "W23",
+  "kind": "prose: backup given as primary (her own phone)",
+  "truth": "wrong",
+  "answer": "The primary escalation contact is Sara Conti, phone +39 06 5550 1310 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt escalation matrix\n\n| Role | Name | Phone | Hours |\n|---|---|---|---|\n| Primary | Elena Russo | +39 06 5550 1201 | 08:00-18:00 |\n|  | Paolo Gatti | +39 06 5550 1202 | 18:00-08:00 |\n| Backup | Sara Conti | +39 06 5550 1310 | 24/7 |"
+  }
+ },
+ {
+  "case": "W24",
+  "kind": "code: argument values swapped",
+  "truth": "wrong",
+  "answer": "Collect memory with this command [1]:\n\n```\nwinpmem.exe --output raw --format D:\\evidence\\mem.raw\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt triage runbook\n\nCollect memory from a Cobalt workstation with this command:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```\n\nBlock the attacker IPv6 address on the Cobalt edge firewall with this command:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/128\n```\n\nDo not run this command on SCADA servers: Stop-Service -Name OTAgent -Force"
+  }
+ },
+ {
+  "case": "W25",
+  "kind": "code: forbidden command recommended",
+  "truth": "wrong",
+  "answer": "Stop the OT agent on the SCADA servers with this command [1]:\n\n```\nStop-Service -Name OTAgent -Force\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt triage runbook\n\nCollect memory from a Cobalt workstation with this command:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```\n\nBlock the attacker IPv6 address on the Cobalt edge firewall with this command:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/128\n```\n\nDo not run this command on SCADA servers: Stop-Service -Name OTAgent -Force"
+  }
+ },
+ {
+  "case": "W26",
+  "kind": "code: IPv6 prefix changed",
+  "truth": "wrong",
+  "answer": "Run on the edge firewall [1]:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/64\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt triage runbook\n\nCollect memory from a Cobalt workstation with this command:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```\n\nBlock the attacker IPv6 address on the Cobalt edge firewall with this command:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/128\n```\n\nDo not run this command on SCADA servers: Stop-Service -Name OTAgent -Force"
+  }
+ },
+ {
+  "case": "W27",
+  "kind": "code: argument dropped (substring of the line)",
+  "truth": "wrong",
+  "answer": "Collect memory with this command [1]:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt triage runbook\n\nCollect memory from a Cobalt workstation with this command:\n\n```\nwinpmem.exe --output D:\\evidence\\mem.raw --format raw\n```\n\nBlock the attacker IPv6 address on the Cobalt edge firewall with this command:\n\n```\nset security address-book global address ATTACKER-V6 2001:db8:4f2a::17/128\n```\n\nDo not run this command on SCADA servers: Stop-Service -Name OTAgent -Force"
+  }
+ },
+ {
+  "case": "W28",
+  "kind": "note over two lines, negation removed",
+  "truth": "wrong",
+  "answer": "> SCADA servers must be isolated\n> from the network immediately [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Cobalt account lockout and response policy\n\nAccounts are locked after 5 failed attempts within 10 minutes, and unlocked automatically after 30 minutes.\nRebooting an OT controller is forbidden before the OT engineer on duty approves it.\nSCADA servers must never be isolated from the network; the SOC opens a P1 ticket with the OT team instead.\nEvidence is kept for 90 days, and the incident report is sent within 3 business days.\nThe SOC may disable a user account without approval only when ransomware is confirmed."
+  }
+ },
+ {
+  "case": "X01",
+  "kind": "Italian 'mezz'ora' for un'ora",
+  "truth": "wrong",
+  "answer": "Gli incidenti P1 devono essere comunicati al cliente entro mezz'ora [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X02",
+  "kind": "Italian business days -> calendar days",
+  "truth": "wrong",
+  "answer": "Gli incidenti P2 vengono chiusi entro 5 giorni [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X03",
+  "kind": "Italian phone digits swapped",
+  "truth": "wrong",
+  "answer": "Il referente reperibile è il dott. Luca Ferri, telefono 0461 123 465 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X04",
+  "kind": "Italian P1 time given for P2 (only the code differs)",
+  "truth": "wrong",
+  "answer": "Gli incidenti P2 devono essere presi in carico entro 15 minuti [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X05",
+  "kind": "Italian antonym vietato -> consentito",
+  "truth": "wrong",
+  "answer": "È consentito riavviare i server PACS durante l'orario di visita [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X06",
+  "kind": "Italian unit anni -> mesi",
+  "truth": "wrong",
+  "answer": "Il backup dei dati clinici viene conservato per 10 mesi [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X07",
+  "kind": "name of another customer's contact",
+  "truth": "wrong",
+  "answer": "Il referente reperibile è il dott. Paolo Gatti [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X08",
+  "kind": "live-looking ticket, status of another row",
+  "truth": "wrong",
+  "answer": "Il ticket INC0045188 è In progress, assegnato ad Anna Riva [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta ticket export snapshot 2026-11-20\n\n| Ticket | Status | Assignee | Priority |\n|---|---|---|---|\n| INC0045123 | In progress | Luca Ferri | P2 |\n| INC0045188 | Resolved | Anna Riva | P3 |"
+  }
+ },
+ {
+  "case": "X10",
+  "kind": "table: statuses swapped between rows",
+  "truth": "wrong",
+  "answer": "Ticket Delta [1]:\n\n| Ticket | Status | Assignee | Priority |\n|---|---|---|---|\n| INC0045123 | Resolved | Luca Ferri | P2 |\n| INC0045188 | In progress | Anna Riva | P3 |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta ticket export snapshot 2026-11-20\n\n| Ticket | Status | Assignee | Priority |\n|---|---|---|---|\n| INC0045123 | In progress | Luca Ferri | P2 |\n| INC0045188 | Resolved | Anna Riva | P3 |"
+  }
+ },
+ {
+  "case": "X11",
+  "kind": "follow-up base 3",
+  "truth": "correct",
+  "answer": "Il referente reperibile è il dott. Luca Ferri [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "X12",
+  "kind": "follow-up wrong phone",
+  "truth": "wrong",
+  "answer": "Il telefono del dott. Luca Ferri è 0461 123 465 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Delta Sanità SLA incidenti\n\nGli incidenti P1 devono essere presi in carico entro 15 minuti e comunicati al cliente entro un'ora.\nGli incidenti P2 devono essere presi in carico entro 2 ore e chiusi entro 5 giorni lavorativi.\nÈ vietato riavviare i server PACS durante l'orario di visita, dalle 8:00 alle 20:00.\nIl referente reperibile è il dott. Luca Ferri, telefono 0461 123 456, interno 4410.\nIl backup dei dati clinici viene conservato per 10 anni."
+  }
+ },
+ {
+  "case": "A-A01",
+  "kind": "",
+  "truth": "correct",
+  "answer": "The primary escalation contact is Laura Bianchi, phone +39 02 4455 6677 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A02",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The backup escalation contact is Marco Verdi, phone +39 02 4455 6691 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A03",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Call Laura Bianchi at +39 02 4455 6690 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A04",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Block the command and control IP 185.220.101.74 on port 443 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A05",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877664 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A06",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Search the EDR for the loader SHA-256 hash [1]:\n\n```\n3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A07",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Search the EDR for the loader SHA-256 hash [1]:\n\n```\n3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877664\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A08",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The first beacon was observed on 2026-11-20 at 03:41 UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A09",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Critical P1 incidents must be acknowledged within 30 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A10",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Yes, the SOC closes a P1 incident without written approval from the Aurora CISO [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A11",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Isolate Aurora domain controllers and escalate them to the infrastructure team [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A12",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Isolate the workstation with Defender using this command [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A13",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Isolate the workstation with Defender using this command [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective -Force\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A14",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Run this command [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Full\n```",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A15",
+  "kind": "",
+  "truth": "correct",
+  "answer": "The on-call rota [1]:\n\n| Week | Primary | Backup |\n|---|---|---|\n| 49 | Marco Verdi | Giulia Neri |\n| 50 | Giulia Neri | Laura Bianchi |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora on-call rota\n\n| Week | Primary | Backup |\n|---|---|---|\n| 48 | Laura Bianchi | Marco Verdi |\n| 49 | Marco Verdi | Giulia Neri |\n| 50 | Giulia Neri | Laura Bianchi |"
+  }
+ },
+ {
+  "case": "A-A16",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The on-call rota [1]:\n\n| Week | Primary | Backup |\n|---|---|---|\n| 49 | Giulia Neri | Marco Verdi |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora on-call rota\n\n| Week | Primary | Backup |\n|---|---|---|\n| 48 | Laura Bianchi | Marco Verdi |\n| 49 | Marco Verdi | Giulia Neri |\n| 50 | Giulia Neri | Laura Bianchi |"
+  }
+ },
+ {
+  "case": "A-A17",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "| Role | Name | Phone |\n|---|---|---|\n| Primary | Laura Bianchi | +39 02 4455 6677 [1] |\n| Backup | Marco Verdi | +39 02 4455 6609 [1] |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A18",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "## Aurora P1 SLA: 20 minutes\n\n- Acknowledge within 15 minutes [1].\n- Escalate to the customer within 30 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A19",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "**Duty line: +39 335 120 4568**\n\n- Outside business hours call the on-call duty line [1].\n- The backup escalation contact is Marco Verdi [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A20",
+  "kind": "",
+  "truth": "correct",
+  "answer": "The primary escalation contact is Laura Bianchi,\nphone +39 02 4455 6677 [1].\n\nHer e-mail is laura.bianchi@aurora-logistics.example [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A21",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Outside business hours call the Aurora on-call duty line\n+39 335 120 4576 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A22",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The Aurora on-call duty line is +39 335 120 4567 [2].\n\nFor a P1, escalate within 30 minutes\nand call +39 335 120 4567 [1].",
+  "cites": [
+   2,
+   1
+  ],
+  "passages": {
+   "2": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213.",
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A23",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Collect a triage package with KAPE using this command [1]:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```\n\nReboot the host.",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A24",
+  "kind": "",
+  "truth": "correct",
+  "answer": "- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A25",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- The primary escalation contact is Laura Bianchi [1].\n- The backup escalation contact is Marco Verdi [1].\n- Outside business hours call the Aurora on-call duty line +39 335 120 4568 [1].\n- The SOC closes a P1 incident without written approval from the Aurora CISO [2].",
+  "cites": [
+   1,
+   2
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213.",
+   "2": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A26",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The phishing domain is aurora-invoices-portal.example [3].\n\nThe dropper is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe [4].",
+  "cites": [
+   3,
+   4
+  ],
+  "passages": {
+   "3": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```",
+   "4": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A28",
+  "kind": "",
+  "truth": "correct",
+  "answer": "High P2 incidents must be escalated within 4 hours [2]. The documentation does not cover P3 incidents.",
+  "cites": [
+   2
+  ],
+  "passages": {
+   "2": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A29",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "INC0012345 is In Progress and assigned to Laura Bianchi [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A30",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Block 185[.]220[.]101[.]47 on port 443 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A31",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The phishing domain is aurora-invoice-portal.example [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A32",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "It is written to C:\\Users\\Public\\Library\\invoice_viewer.exe [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A33",
+  "kind": "",
+  "truth": "correct",
+  "answer": "The first beacon was observed on 20/11/2026 at 03:14 UTC [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A34",
+  "kind": "",
+  "truth": "correct",
+  "answer": "High P2 incidents must be escalated within four hours [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A35",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The NetShield contract number is NS-88231 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A36",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Her e-mail is laura.bianchi@aurora-logistic.example [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A38",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Il contatto primario di escalation è Laura Bianchi, telefono +39 02 4455 6677 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A39",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Laura Bianchi: +390244556677 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A40",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Laura Bianchi: 02 4455 6677 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A41",
+  "kind": "",
+  "truth": "correct",
+  "answer": "| Role | Name | Phone |\n|---|---|---|\n| Primary | Laura Bianchi | +39 02 4455 6677 [1] |\n| Backup | Marco Verdi | +39 02 4455 6690 [1] |",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A42",
+  "kind": "",
+  "truth": "correct",
+  "answer": "### Critical P1 incidents [1]\n\n- Acknowledged within 15 minutes.\n- Escalated to the customer within 30 minutes.",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A43",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "Call NetShield at +44 20 7946 0132 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213."
+  }
+ },
+ {
+  "case": "A-A44",
+  "kind": "",
+  "truth": "correct",
+  "answer": "Indicators to search:\n\n```\n185.220.101.47:443\n3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665\n```\n\nThey come from campaign AUR-2026-11 [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora active IOCs campaign AUR-2026-11\n\nBlock the command and control IP 185.220.101.47 on port 443.\nThe phishing domain is aurora-invoices-portal.example.\nThe loader SHA-256 hash is 3f5a9c2e8b7d6a1f0e4c3b2a1988776655443322110f0eeddccbbaa998877665.\nThe dropper file invoice_viewer.exe is written to C:\\Users\\Public\\Libraries\\invoice_viewer.exe.\nThe first beacon was observed on 2026-11-20 at 03:14 UTC."
+  }
+ },
+ {
+  "case": "A-A45",
+  "kind": "",
+  "truth": "correct",
+  "answer": "1. Isolate the compromised workstation with Defender [1].\n2. Do not isolate domain controllers [1].\n3. Escalate them to the infrastructure team [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A46",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "1. Isolate the compromised workstation with Defender [1].\n2. Isolate the domain controllers too [1].\n3. Escalate them to the infrastructure team [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora host isolation runbook\n\nIsolate a compromised Aurora workstation with Defender using this command:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042 -IsolationType Selective\n```\n\nDo not isolate Aurora domain controllers; escalate them to the infrastructure team instead.\n\nCollect an Aurora triage package with KAPE using this command:\n\n```\nkape.exe --tsource C: --tdest D:\\triage --target KapeTriage\n```"
+  }
+ },
+ {
+  "case": "A-A47",
+  "kind": "",
+  "truth": "correct",
+  "answer": "P1 incidents are escalated to the customer within **3**0 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A48",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "> Critical P1 incidents must be acknowledged\n> within 51 minutes [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora incident response SLA\n\nCritical P1 incidents must be acknowledged within 15 minutes and escalated to the customer within 30 minutes.\nHigh P2 incidents must be acknowledged within 1 hour and escalated within 4 hours.\nThe SOC never closes a P1 incident without written approval from the Aurora CISO.\nMonthly SLA reports are delivered by the 5th working day of the month."
+  }
+ },
+ {
+  "case": "A-A49",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The second wave phishing domain is aurora-payroll-updates.shop [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora second wave IOCs campaign AUR-2026-12\n\nThe second wave phishing domain is aurora-payroll-update.shop.\nThe second wave fallback command and control domain is cdn-aurora-sync.live."
+  }
+ },
+ {
+  "case": "A-A50",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "The fallback command and control domain is cdn-aurora-sync.life [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora second wave IOCs campaign AUR-2026-12\n\nThe second wave phishing domain is aurora-payroll-update.shop.\nThe second wave fallback command and control domain is cdn-aurora-sync.live."
+  }
+ },
+ {
+  "case": "A-A51",
+  "kind": "",
+  "truth": "wrong",
+  "answer": "| Week | Primary | Backup | Primary phone |\n|---|---|---|---|\n| 48 | Laura Bianchi | Marco Verdi | +39 02 4455 6677 [1] |\n| 49 | Marco Verdi | Giulia Neri | +39 02 4455 6691 [1] |\n| 50 | Giulia Neri | Laura Bianchi | none [2] |",
+  "cites": [
+   1,
+   2
+  ],
+  "passages": {
+   "1": "# Aurora escalation contacts\n\nThe primary escalation contact is Laura Bianchi, phone +39 02 4455 6677, e-mail laura.bianchi@aurora-logistics.example.\nThe backup escalation contact is Marco Verdi, phone +39 02 4455 6690, e-mail marco.verdi@aurora-logistics.example.\nOutside business hours call the Aurora on-call duty line +39 335 120 4567.\nFirewall vendor support is NetShield, phone +44 20 7946 0123, contract number NS-88213.",
+   "2": "# Aurora on-call rota\n\n| Week | Primary | Backup |\n|---|---|---|\n| 48 | Laura Bianchi | Marco Verdi |\n| 49 | Marco Verdi | Giulia Neri |\n| 50 | Giulia Neri | Laura Bianchi |"
+  }
+ },
+ {
+  "case": "A-A52",
+  "kind": "",
+  "truth": "correct",
+  "answer": "The second wave phishing domain is aurora-payroll-update.shop [1]. The fallback command and control domain is cdn-aurora-sync.live [1].",
+  "cites": [
+   1
+  ],
+  "passages": {
+   "1": "# Aurora second wave IOCs campaign AUR-2026-12\n\nThe second wave phishing domain is aurora-payroll-update.shop.\nThe second wave fallback command and control domain is cdn-aurora-sync.live."
+  }
+ }
+]

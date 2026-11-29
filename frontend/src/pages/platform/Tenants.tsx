@@ -143,11 +143,11 @@ function DeleteTenant({ tenant, onClose, onDeleted }: { tenant: Tenant; onClose:
         <button className="btn btn-danger" disabled={busy || typed !== tenant.name} onClick={remove}><Icon name="trash" />Delete tenant</button></>}>
       <p style={{ margin: 0 }}>This cannot be undone. It deletes:</p>
       <ul style={{ margin: 0, paddingLeft: 20 }}>
-        <li>the tenant's users and pending invitations</li>
-        <li>its documents, versions and vector index (when available)</li>
-        <li>its chats, LLM and integration settings (when available)</li>
+        <li>its users who have no other customer, and its pending invitations</li>
+        <li>its documents, versions and vector index</li>
+        <li>its chats, its LLM settings and its integrations</li>
       </ul>
-      <p className="muted small" style={{ margin: 0 }}>The logs are kept according to retention.</p>
+      <p className="muted small" style={{ margin: 0 }}>The logs are kept according to retention and still name the customer.</p>
       <label className="field">Type the tenant name to confirm
         <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={tenant.name} autoFocus />
       </label>

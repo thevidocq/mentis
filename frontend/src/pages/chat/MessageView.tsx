@@ -51,16 +51,16 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
   const issues = markedIssues(m.check);
   const marks = checkMarks(m.check);
   const flag = (k: number, cites: number[], key: string) =>
-    issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={cites} onPassage={(n) => toggle(n)} /> : null;
+    issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
 
   return (
     <div className="msg-assistant answer-card">
       <div className="answer-meta">
         <span className="answer-dot" aria-hidden="true" />
         <span>{m.tenants.join(" · ")}</span>
-        {m.status === "not_found" && <span className="answer-flag">Not found</span>}
+        {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
       </div>
-      <div className={m.status === "not_found" ? "answer not-found" : "answer"}>
+      <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>
         <Markdown source={m.content} cite={cite} marks={marks} flag={flag} links={recordUrls(m.citations)} />
       </div>
       {m.citations.length > 0 && (

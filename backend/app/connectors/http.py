@@ -205,6 +205,8 @@ class SafeHttp:
             raise ConnectorError(f"{self.product} not reachable: {e.__class__.__name__}", public=True) from None
         except (httpx.InvalidURL, ValueError):
             raise self._fail("invalid address") from None
+        except (httpx.StreamError, OSError) as e:  # a broken transport is a failed call, never a 500
+            raise ConnectorError(f"{self.product} not reachable: {e.__class__.__name__}", public=True) from None
 
     def _read(self, r: httpx.Response) -> bytes:
         """The body, inflated here in bounded steps: the size cap holds after decompression."""

@@ -52,6 +52,7 @@ def format_event(e: AuditEvent, app_name: str = "mentis", hostname: str | None =
     pri = _FACILITY.get(e.kind, 1) * 8 + _SEVERITY.get(e.level, 6)
     ts = e.ts.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     params = {"kind": e.kind, "level": e.level, "actor": e.actor_email or "-", "tenant": e.tenant_id or "-",
+              "tenant_name": getattr(e, "tenant_name", None) or "-",
               "target": e.target or "-", "ip": e.ip or "-"}
     sd = "[mentis@32473 " + " ".join(f'{k}="{_sd(v)}"' for k, v in params.items()) + "]"
     host = (hostname or socket.gethostname())[:255]

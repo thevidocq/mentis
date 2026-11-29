@@ -5,6 +5,8 @@ import { PageHead } from "../../layouts/AdminShell";
 export interface UsageRow {
   customer: string;
   provider: string;
+  tenant_id?: string | null;
+  check?: boolean; // a side call (answer check, integration lookups): counted in tokens and cost, not as a question
   questions: number;
   answered: number;
   not_found: number;
@@ -20,17 +22,17 @@ export interface UsageData { rows: UsageRow[]; totals: Omit<UsageRow, "customer"
 const n = (v: number) => v.toLocaleString();
 export const usd = (v: number | null) => (v == null ? "—" : `$${v < 1 ? v.toFixed(4) : v.toFixed(2)}`);
 
-export function useUsage(days: number) {
+export function useUsage(days: number, tenantId?: string) {
   const [data, setData] = useState<UsageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     // Switching period quickly: a slower answer for the previous period must not replace this one.
     let stale = false;
-    api<UsageData>(`/usage?days=${days}`)
+    api<UsageData>(`/usage?days=${days}${tenantId ? `&tenant_id=${tenantId}` : ""}`)
       .then((d) => { if (!stale) { setData(d); setError(null); } })
       .catch((e) => { if (!stale) setError(errorText(e)); });
     return () => { stale = true; };
-  }, [days]);
+  }, [days, tenantId]);
   return { data, error };
 }
 
@@ -46,7 +48,9 @@ export function UsageTable({ rows, showCustomer = true, showCost = true }: { row
               {showCustomer && <td><strong>{r.customer}</strong></td>}
               <td>{r.provider === "—" ? <span className="muted">none (not found)</span>
                 : r.provider === "— (error)" ? <span className="muted">none (error)</span> : r.provider}</td>
-              <td>{n(r.questions)}</td><td>{n(r.answered)}</td><td>{n(r.not_found)}</td>
+              {r.check
+                ? <><td className="muted" title="Side calls are counted in tokens and cost, not as questions">—</td><td className="muted">—</td><td className="muted">—</td></>
+                : <><td>{n(r.questions)}</td><td>{n(r.answered)}</td><td>{n(r.not_found)}</td></>}
               <td>{r.errors ? <span className="pill danger">{r.errors}</span> : 0}</td>
               <td>{n(r.input_tokens)}</td><td>{n(r.output_tokens)}</td>
               <td>{r.avg_latency_ms != null ? `${(r.avg_latency_ms / 1000).toFixed(1)} s` : "—"}</td>

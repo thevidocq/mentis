@@ -14,15 +14,15 @@ from sqlalchemy.orm import Session
 from app.models import (
     Approval,
     AuditEvent,
-    DocumentVersion,
-    VersionStatus,
     AuthSession,
     Chat,
     ChatMessage,
     ChatShare,
+    DocumentVersion,
     Invitation,
     PasswordReset,
     PlatformSetting,
+    VersionStatus,
 )
 from app.models.base import utcnow
 from app.services import storage_sweep, versions

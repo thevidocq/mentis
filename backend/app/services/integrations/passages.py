@@ -26,6 +26,7 @@ class IntegrationPassage:
     source: str = "integration"
     score: float = 1.0
     heading: str | None = None
+    more: bool = False     # the last record of a list cut by the plugin or the core
 
     # Names used by the prompt and the citations of document passages.
     @property
@@ -53,7 +54,7 @@ def record_text(r: Record) -> str:
 def to_passages(tenant: Tenant, inst: Integration, c: Connector, records: list[Record]) -> list[IntegrationPassage]:
     return [IntegrationPassage(tenant_id=tenant.id, tenant_name=tenant.name, integration_id=inst.id, integration_name=inst.name,
                                product=c.manifest.label, record_kind=r.kind, record_id=r.id, url=r.url, text=record_text(r),
-                               links=dict(r.links))
+                               links=dict(r.links), more=bool(getattr(r, "more", False)))
             for r in records]
 
 

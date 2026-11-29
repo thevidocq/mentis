@@ -35,11 +35,11 @@ function topicsOf(folder: string): Topic[] {
     }));
 }
 
-// Each profile sees its own guide plus the common topics. Super-admins also see the
-// other guides, so they can support their users.
+// Each profile sees its own guide plus the common topics; tenant admins also the analyst guide
+// (they use the chat). Super-admins see every guide, so they can support their users.
 const AUDIENCES: Record<Role, string[]> = {
   analyst: ["analyst", "everyone"],
-  tenant_admin: ["tenant-admin", "everyone"],
+  tenant_admin: ["tenant-admin", "analyst", "everyone"], // tenant admins chat too: "Using the chat" is theirs as well
   super_admin: ["super-admin", "everyone", "tenant-admin", "analyst"],
 };
 

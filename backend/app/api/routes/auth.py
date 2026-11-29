@@ -22,6 +22,7 @@ from app.api.schemas import (
 from app.core import crypto
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.names import clean_name
 from app.core.ratelimit import auth_rate_limit
 from app.core.security import (
     hash_password,
@@ -164,9 +165,10 @@ def me(db: Session = Depends(get_db), user: User = Depends(current_user)) -> Use
 @router.patch("/me", response_model=UserOut)
 def update_profile(body: ProfileUpdate, db: Session = Depends(get_db), user: User = Depends(current_user)) -> UserOut:
     if body.full_name is not None:
-        if not body.full_name.strip():
+        name = clean_name(body.full_name)
+        if not name:
             raise HTTPException(422, "The name cannot be empty.")
-        user.full_name = body.full_name.strip()
+        user.full_name = name[:120]
     if body.theme is not None:
         if body.theme not in THEMES:
             raise HTTPException(422, f"Theme must be one of: {', '.join(THEMES)}.")

@@ -28,11 +28,17 @@ from sqlalchemy.orm import Session
 from app.connectors.contract import ConnectorError
 from app.connectors.http import SafeHttp
 from app.core.config import get_settings
-from app.models import Document, DocumentVersion, Tenant, VersionStatus
+from app.models import Document, DocumentVersion, Tenant
 from app.models.base import utcnow
 from app.services import jobs, versions
 from app.services.logs import log_event
-from app.services.uploads import MIME, UploadError, check_upload, file_type_of, safe_filename
+from app.services.uploads import (
+    MIME,
+    UploadError,
+    check_upload,
+    file_type_of,
+    safe_filename,
+)
 
 _log = logging.getLogger("mentis.links")
 

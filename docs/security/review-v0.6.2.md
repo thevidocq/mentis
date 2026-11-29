@@ -57,6 +57,24 @@ Four simulated roles worked in a lab running the real backend (SQLite, Qdrant lo
 | U-8 | Medium | Import accepted a checker as answer model; a failed primary model left no log when the fallback answered; renaming a provider lost its costs. |
 | U-9 | Low | Deleted-document answers said "hidden"; a shared chat's title revealed a hidden question; model-worded "not found"; greetings sent to the model; OCR page count; duplicate and restore messages; audit names; and documentation mismatches. |
 
+## Usage campaign on 0.6.4
+
+Six simulated agents worked in a fresh lab (every role and every function, the six real integration plugins behind vendor emulators, about 280 questions and 77 new accuracy cases, checkers that accept everything, a word-matching one, a strict one and a dead one). Tenant isolation and read-only integrations held everywhere. With a checker that accepts everything, 21 of 43 new wrong answers were still shown as matching: level 1 now catches 42 of them (the last, an invented closure "today", is level 2's), and none of the correct ones. Fixed:
+
+| ID | Severity | Finding |
+|---|---|---|
+| W-1 | High | Level 1 missed a value of another fact in the same sentence (10 attempts for 5), a value of another priority (the P1 time given for P2), dates with month names, "un'ora"/"mezz'ora", paths with spaces, a name from another customer, "allowed" for "forbidden", "suspected" for "confirmed", a dropped "only", a command cut short or with swapped arguments, a command the source says not to run, table cells of another row (merged cells too) and prose naming a row with another row's value. It flagged IPv6 in long form, US dates, "do not" for "forbidden", "60 minuti" for "un'ora" and sentences cut at "dott.". |
+| W-2 | High | "All customers" chats ignored each customer's check mode and checker, and sent the documentation of a customer with its own AI model to the platform model. |
+| W-3 | High | Service status shared one database session between 8 threads: HTTP 500 most of the time with integrations, the API process crashed once. |
+| W-4 | High | Entra ID sign-ins were dropped as a duplicate of the user record (the help's own example); Trend Vision One answered "nothing found" for alerts beyond the first page; lists cut at 5 by the plugins said nothing. |
+| W-5 | Medium | Approving an old waiting version put older content back over a newer one; a tenant admin could not get hidden sheets read; a PDF library error reached the admin raw. |
+| W-6 | Medium | Two admins saving settings at once lost one change; the LLM form overwrote a newer save silently. |
+| W-7 | Medium | Hide mode hid an answer with no citations as "check not available" and never rewrote it; the "belongs to another fact" detail was shown as "not in the passage"; the warning count counted issues; marks missed one-character values, multi-line notes and table rows rejected by level 2. |
+| W-8 | Medium | A deleted customer's answers were "hidden" instead of "removed"; logs lost the deleted customer's name; chat search missed answers of "All customers" chats; sharing worked for a chat on a customer the owner lost; "All customers" links kept showing a disabled customer. |
+| W-9 | Low | No unlock in the panel (the help said there was); a super-admin could reset their own 2FA or demote themselves; invisible right-to-left and zero-width characters in names; misleading 403 texts; the Users page and the usage table ignored the selected customer; a General Knowledge Base manager could not invite another one; the knowledge base accepted customer-only settings; the SMTP sender could not be cleared; private IP addresses were saved for integrations; an import left a moved integration enabled without credentials; switching an integration's sign-in method was impossible from the form; failure notes did not name the integration; host names read as Jira keys added notes; the planner dropped valid lookups after invalid ones; Defender read "cafe" as an IPv6 address; greetings shown as "Not found"; export names; and documentation mismatches. |
+
+Not changed, documented: a sign-in lockout does not end open sessions (ending them would let anyone sign a user out by guessing); answers keep the records of a deleted integration (the records are still in the customer's system); the customer-over-knowledge-base rule is enforced by the prompt and now flagged by level 1, not blocked.
+
 ## Accepted
 
 - **The super-admin can read every customer's documents through the embedding service** (point it at an address of their own and reindex). The move now drops the stored key and is logged as a warning; to remove the possibility, pin the addresses in `MENTIS_EMBEDDING_ALLOWED_URLS`. Same trust level as the accepted account takeover of v0.6.1.

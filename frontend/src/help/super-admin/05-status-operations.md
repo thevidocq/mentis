@@ -2,7 +2,7 @@
 
 ## Service status
 
-Shows each service with its state, latency and detail, refreshed every 60 seconds: API, PostgreSQL, MinIO (stored documents), Redis (job queue, with the number of waiting jobs), the ingestion worker, Qdrant (vector index) and the embedding service. If the worker is **Down**, uploads stay **Queued** until it is back. If embeddings are **Down**, new versions fail with "Indexing failed" and can be retried. Each AI provider has its own line (**LLM: name**): the check lists the provider's models, so it verifies address and API key without spending tokens. **AI provider: Down** means none is configured. When syslog forwarding is on, a **Syslog forwarding** line shows events sent and dropped and the last error. Integrations are added as they ship.
+Shows each service with its state, latency and detail, refreshed every 60 seconds: API, PostgreSQL, MinIO (stored documents), Redis (job queue, with the number of waiting jobs), the ingestion worker, Qdrant (vector index) and the embedding service. If the worker is **Down**, uploads stay **Queued** until it is back. If embeddings are **Down**, new versions fail with "Indexing failed" and can be retried. Each AI provider has its own line (**LLM: name**): the check lists the provider's models, so it verifies address and API key without spending tokens. **AI provider: Down** means none is configured. When syslog forwarding is on, a **Syslog forwarding** line shows events sent and dropped and the last error. Each active integration of an enabled type has a line too (its **Test**, with a short timeout; the first 25).
 
 ## Commands on the server
 
@@ -14,7 +14,7 @@ Check that everything is up (after install or upgrade):
 ./check.sh
 ```
 
-Create the first super-admin, reset a user's 2FA or unlock an account without the interface:
+Create the first super-admin, reset a user's 2FA or unlock an account from the command line (the **Users** page has unlock and 2FA reset too):
 
 ```
 docker compose exec api python -m app.cli create-admin

@@ -61,10 +61,13 @@ def test_list_items_take_the_citation_of_their_heading():
     assert by["Triage (rule 'Apache"].intro and not by["Triage (rule 'Apache"].cites
     assert by["Immediately: isolate"].cites == [2] and by["Immediately: isolate"].inherited
     assert by["Within 30 minutes: e"].cites == [2]
-    assert answer_check.level1(text, [{"n": 1}, {"n": 2}], {1: "Rule Apache 2.4.49 flaw CVE-2021-41773: check the log", 2: "Isolate the entity; within 30 minutes export 72 hours of logs"}) == []
+    assert answer_check.level1(text, [{"n": 1}, {"n": 2}], {1: "Rule Apache 2.4.49 flaw CVE-2021-41773: check the log", 2: "Immediately isolate the entity, block the anomalous access, revoke tokens and sessions; within 30 minutes export 72 hours of logs"}) == []
+    # An item that borrows the citation of its heading but whose words are not in that passage is an
+    # order of its own: flagged as uncited.
+    assert [i["kind"] for i in answer_check.level1(text, [{"n": 1}, {"n": 2}], {1: "Rule Apache 2.4.49 flaw CVE-2021-41773: check the log", 2: "Isolate the entity; within 30 minutes export 72 hours of logs"})] == ["uncited"]
     # The heading's values are checked against the passages of its items: an invented one is caught.
     bad = text.replace("CVE-2021-41773", "CVE-2099-00001")
-    assert [(i["kind"], i["text"]) for i in answer_check.level1(bad, [{"n": 1}, {"n": 2}], {1: "Rule Apache 2.4.49 flaw CVE-2021-41773", 2: "Isolate the entity; within 30 minutes export 72 hours of logs"})] \
+    assert [(i["kind"], i["text"]) for i in answer_check.level1(bad, [{"n": 1}, {"n": 2}], {1: "Rule Apache 2.4.49 flaw CVE-2021-41773", 2: "Immediately isolate the entity, block the anomalous access, revoke tokens and sessions; within 30 minutes export 72 hours of logs"})] \
         == [("value", "CVE-2099-00001")]
 
 

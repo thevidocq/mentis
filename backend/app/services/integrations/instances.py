@@ -19,7 +19,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.connectors import registry
-from app.connectors.contract import Connector, ConnectorError, Context, Operation, Record
+from app.connectors.contract import (
+    Connector,
+    ConnectorError,
+    Context,
+    Operation,
+    Record,
+)
 from app.connectors.http import SafeHttp
 from app.core import crypto
 from app.models import Chat, Integration, PlatformSetting, Tenant, User
@@ -196,9 +202,11 @@ def _clean(records: list[Record]) -> list[Record]:
                           text=text[:MAX_TEXT] + ("…" if len(text) > MAX_TEXT else "") if text else None,
                           url=r.url if _web(r.url) else None, links=links,
                           updated=str(r.updated)[:40] if r.updated else None))
-    if len(records) > MAX_RECORDS and out:  # the model must not count a capped list as complete
+    more = len(records) > MAX_RECORDS or any(getattr(r, "more", False) for r in records[:MAX_RECORDS])
+    if more and out:  # the model must not count a cut list as complete, nor the analyst
         last = out[-1]
-        last.text = (last.text or "") + f"\n(Only the first {MAX_RECORDS} results were read; there are more.)"
+        last.more = True
+        last.text = (last.text or "") + f"\n(Only the first {len(out)} results were read; there are more.)"
     return out
 
 
@@ -208,9 +216,14 @@ def _web(url) -> bool:
             and not any(ch in url for ch in " \t\r\n<>()[]\"'`\\"))
 
 
-def _public(e: Exception, label: str) -> str:
+def _public(e: Exception, label: str, product: str = "") -> str:
     if isinstance(e, ConnectorError) and e.public:
-        return str(e)
+        text = str(e)
+        # "CrowdStrike timed out" → "CrowdStrike (EU) timed out": with two instances of a product the
+        # analyst must know which one failed.
+        if product and text.startswith(product) and not text.startswith(label):
+            return label + text[len(product):]
+        return text if text.startswith(label) else f"{label}: {text}"
     return f"{label} could not be read right now"
 
 
@@ -244,7 +257,7 @@ def run(db: Session, inst: Integration, c: Connector, operation: str, args: dict
         log_event(db, "integration.called", kind="audit", level="error", actor=actor, tenant_id=inst.tenant_id,
                   target=str(inst.id), detail={**detail, "ok": False, "cause": cause, "requests": http.requests if http else 0,
                                                "latency_ms": round((time.perf_counter() - t0) * 1000)}, commit=False)
-        raise IntegrationFailed(_public(e, label), cause) from None
+        raise IntegrationFailed(_public(e, label, c.manifest.label), cause) from None
     finally:
         _slots.release()
     log_event(db, "integration.called", actor=actor, tenant_id=inst.tenant_id, target=str(inst.id),
@@ -255,8 +268,13 @@ def run(db: Session, inst: Integration, c: Connector, operation: str, args: dict
 
 def test(db: Session, inst: Integration, c: Connector, timeout: float = 15) -> tuple[bool, str]:
     """(ok, detail) for the admin: a public message on failure, never secrets or reply bodies."""
+    return test_loaded(inst, c, allow_private(db), timeout)
+
+
+def test_loaded(inst: Integration, c: Connector, private: bool, timeout: float = 15) -> tuple[bool, str]:
+    """The Test without any database access, so it can run in a worker thread: a SQLAlchemy session
+    must never be shared between threads."""
     secrets = secrets_of(inst)
-    private = allow_private(db)
     if not _slots.acquire(timeout=SLOT_WAIT):
         return False, f"{c.manifest.label}: too many lookups running, try again in a moment"
     try:

@@ -9,8 +9,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Chat, ChatMessage, Role, Tenant, User
-from app.services import access, answer_check, chat_visibility, diversity, llm, prompts, retrieval
+from app.models import Chat, ChatMessage, Tenant, User
+from app.services import (
+    access,
+    all_customers,
+    answer_check,
+    chat_visibility,
+    diversity,
+    llm,
+    prompts,
+    retrieval,
+)
 from app.services.integrations import live as integrations_live
 from app.services.llm import adapters as llm_adapters
 from app.services.llm_config import providers_for
@@ -39,6 +48,7 @@ class Answer:
     read_documents: list[str] = field(default_factory=list)  # documents whose passages the model read (deletion)
     # For the answer check (not stored): the passages given to the model, and the model that answered.
     passage_texts: dict[int, str] = field(default_factory=dict)
+    general_passages: set[int] = field(default_factory=set)  # numbers of General Knowledge Base passages
     used: dict | None = None
     # Integrations (#): public notes on lookups that failed or found nothing, shown under the answer.
     live_notes: list[str] = field(default_factory=list)
@@ -47,6 +57,9 @@ class Answer:
     live_links: list[tuple[str, str]] = field(default_factory=list)
     cut: bool = False        # cut at the provider's token limit (Max answer tokens)
     live: object | None = None  # the integration data used (not stored): a rewrite reuses it, no second lookup
+
+
+GUIDE_START = "I answer questions about"  # the reply to a greeting (shown as a guide, not as "not found")
 
 
 def all_label(user: User | None) -> str:
@@ -219,10 +232,21 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     s = get_settings()
 
     primary, fallback = providers_for(db, scope_tenant)
+    left_note = None
+    if scope_tenant is None and tenants:
+        # "All customers": a customer that chose its own AI model is searched only when that model answers.
+        pol = all_customers.answering(db, tenants)
+        primary, fallback = pol.primary, pol.fallback
+        tenants = [t for t in tenants if t not in pol.left_out]
+        left_note = all_customers.left_out_note(pol.left_out)
+        if not [t for t in tenants if not t.is_global]:
+            tenants = []  # the General Knowledge Base alone is not "All customers"
     # Live data from the chat's # integrations first: the question is usually about that object.
     if live is None:
         live = integrations_live.gather(db, chat, question, _context_text(history), primary, fallback) \
             if tenants and scope_tenant is not None else integrations_live.Live()
+    if left_note:
+        live.notes = [*live.notes, left_note]
     # Passages per answer and their variety: the customer's own settings, else the platform defaults.
     tset = (scope_tenant.settings or {}) if scope_tenant else {}
     variety = tset.get("passage_variety") if tset.get("passage_variety") in diversity.LEVELS else diversity.DEFAULT
@@ -236,7 +260,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         # No LLM call: nothing to ground an answer on, so nothing can be invented.
         content = not_found_text(scope_label)
         if len(question.split()) <= 2 or _GREETING.fullmatch(question.strip()):  # "ciao", "hi there": what to ask instead
-            content = (f"I answer questions about {_whose(scope_label)} procedures from the documents in use, "
+            content = (f"{GUIDE_START} {_whose(scope_label)} procedures from the documents in use, "
                        "for example: *Who do I call for a brute-force alert?* or *What is the SLA for a critical incident?*")
         return Answer(status="not_found", content=content, tenants=[scope_label],
                       title=question[:60] if first else None, live_notes=live.notes, live_calls=live.calls, live=live)
@@ -293,6 +317,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         title=(title or question)[:60] if first else None,
         provider_name=used["name"], model=used["model"], latency_ms=latency,
         passage_texts={i: p.text for i, p in enumerate(passages, start=1)}, used=used,
+        general_passages={i for i, p in enumerate(passages, start=1) if getattr(p, "is_general", False)},
         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
         passages=len(passages), searched=[str(t) for t in dict.fromkeys(p.tenant_id for p in passages)],
         read_documents=[str(d) for d in dict.fromkeys(getattr(p, "document_id", None) for p in passages) if d],
@@ -306,7 +331,9 @@ _MD_LINK = re.compile(r"\[([^\]\n]{1,300})\]\((\S{1,1000}?)\)")
 # Any address written as text: http(s):// (also with one or three slashes), scheme-relative //host,
 # www.host, or a lowercase host name with a known top-level domain and a path ("evil.example/login";
 # not "ASP.NET/IIS"), inside brackets too.
-from app.services.answer_check.values import _TLD as _values_tld  # noqa: E402 - host names with a path
+from app.services.answer_check.values import (
+    _TLD as _values_tld,  # noqa: E402 - host names with a path
+)
 
 _BARE_URL = re.compile(r"\bhttps?:/{1,3}[^\s)\]>\"']+|(?<![\w/:])//[\w-][^\s)\]>\"']*|\bwww\.[\w-]+\.[^\s)\]>\"']+"
                        rf"|(?<![\w@./-])(?-i:(?:[a-z0-9](?:[a-z0-9-]{{0,61}}[a-z0-9])?\.)+(?:{_values_tld}|example|test|invalid))/[^\s)\]>\"']*",
@@ -346,7 +373,13 @@ def _safe_links(text: str, allowed: set[str], sources: list[str]) -> str:
     answer never offers a link the sources do not contain.
     """
     def known(url: str) -> bool:
-        return url in allowed or any(url in src for src in sources)
+        # The whole address as a passage writes it ("…/login/" for "…/login" is the same page), never
+        # the start of a longer one ("…/remote" taken from "…/remote/login" is another page).
+        core = url.rstrip("/")
+        if url in allowed or core in {a.rstrip("/") for a in allowed}:
+            return True
+        edge = re.compile(re.escape(core) + r"/?(?![\w/\-%?=&#~+]|\.[\w/])")
+        return any(edge.search(src) for src in sources)
 
     def link(m: re.Match) -> str:
         label, url = m.group(1), m.group(2)

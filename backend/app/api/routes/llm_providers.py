@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, current_user, require_roles
+from app.api.schemas import name_type
 from app.core import crypto
 from app.core.db import get_db
 from app.models import LlmProvider, Role, Tenant, User
@@ -20,7 +21,7 @@ super_admin = require_roles(Role.SUPER_ADMIN)
 
 
 class ProviderIn(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
+    name: name_type(1, 80)
     kind: str
     base_url: str = Field(min_length=8, max_length=500)
     model: str = Field(min_length=1, max_length=200)
@@ -61,6 +62,18 @@ class TenantLlmIn(BaseModel):
     answer_check: str | None = Field(default=None, pattern="^(warn|hide|off)$")  # None = unchanged
     # Token limit of each level-2 check call; null = default. Changed only when sent.
     check_max_tokens: int | None = Field(default=None, ge=500, le=16000)
+    # The "version" read with the form: refused (409) when someone saved other values meanwhile.
+    version: str | None = Field(default=None, max_length=64)
+
+
+_LLM_KEYS = ("llm_provider_id", "llm_fallback_id", "checker_provider_id", "answer_check", "check_max_tokens", "admin_can_set_llm")
+
+
+def _llm_version(s: dict) -> str:
+    import hashlib
+    import json
+
+    return hashlib.sha256(json.dumps([s.get(k) for k in _LLM_KEYS], default=str).encode()).hexdigest()[:16]
 
 
 def _out(p: LlmProvider) -> ProviderOut:
@@ -267,13 +280,17 @@ def get_tenant_llm(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: Us
     return {"provider_id": s.get("llm_provider_id"), "fallback_id": s.get("llm_fallback_id"), "editable": _editable(user, t),
             "admin_can_set_llm": bool(s.get("admin_can_set_llm", True)),
             "checker_id": s.get("checker_provider_id"), "answer_check": answer_check.mode_of(s),
-            "check_max_tokens": s.get("check_max_tokens"), "check_max_tokens_default": judge.DEFAULT_MAX_TOKENS}
+            "check_max_tokens": s.get("check_max_tokens"), "check_max_tokens_default": judge.DEFAULT_MAX_TOKENS,
+            "version": _llm_version(s)}
 
 
 @router.put("/tenants/{tenant_id}/llm")
 def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     t = _tenant_for(db, user, tenant_id)
+    db.refresh(t, with_for_update=True)  # locked until the commit: two saves never interleave
     s = t.settings or {}
+    if body.version is not None and body.version != _llm_version(s):
+        raise HTTPException(409, "Someone else changed these settings meanwhile: reload the page and choose again.")
     same_models = (str(body.provider_id) if body.provider_id else None, str(body.fallback_id) if body.fallback_id else None,
                    str(body.checker_id) if body.checker_id else None) == (s.get("llm_provider_id"), s.get("llm_fallback_id"), s.get("checker_provider_id"))
     # When the super-admin chooses the models, the tenant admin can still set what the answer check does.

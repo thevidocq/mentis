@@ -18,6 +18,18 @@ def _only_tenant(actor: User | None) -> uuid.UUID | None:
     return next(iter(ids)) if len(ids) == 1 else None
 
 
+def _tenant_name(db: Session, tenant_id: uuid.UUID | None) -> str | None:
+    if tenant_id is None:
+        return None
+    from app.models import Tenant
+
+    try:
+        t = db.get(Tenant, tenant_id)
+    except Exception:  # noqa: BLE001 - a log line never fails the action it records
+        return None
+    return t.name if t is not None else None
+
+
 def log_event(
     db: Session,
     action: str,
@@ -31,7 +43,9 @@ def log_event(
     ip: str | None = None,
     detail: dict | None = None,
     commit: bool = True,
+    tenant_name: str | None = None,
 ) -> AuditEvent:
+    tid = tenant_id if tenant_id is not None else _only_tenant(actor)
     event = AuditEvent(
         ts=utcnow(),
         kind=kind,
@@ -39,7 +53,8 @@ def log_event(
         action=action,
         actor_user_id=actor.id if actor else None,
         actor_email=actor.email if actor else actor_email,
-        tenant_id=tenant_id if tenant_id is not None else _only_tenant(actor),
+        tenant_id=tid,
+        tenant_name=tenant_name or _tenant_name(db, tid),
         target=target,
         ip=ip,
         detail=detail or {},

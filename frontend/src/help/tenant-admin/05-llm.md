@@ -29,7 +29,7 @@ When a check cannot run, Mentis tries once more; the reason is written in the lo
 
 ## Usage
 
-Below the choice, **Usage, last 30 days** shows the questions about your customers and the tokens used, per model.
+Below the choice, **Usage, last 30 days** shows the questions about the customer chosen in the selector and the tokens used, per model.
 
 ## Test what analysts get
 

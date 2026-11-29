@@ -109,7 +109,9 @@ def by_model(question: str, context: str, items: list[tuple[Integration, Connect
     reply, used, latency = llm.call_with_failover(primary, fallback, PLANNER_RULES, [llm.Turn("user", message)])
     calls: list[Call] = []
     seen: set[tuple] = {(c.integration.id, c.operation.name, json.dumps(c.args, sort_keys=True)) for c in done}
-    for item in _parse(reply.text)[:MAX_CALLS - len(done)]:
+    for item in _parse(reply.text)[:3 * MAX_CALLS]:  # invalid proposals do not use up the valid ones after them
+        if len(calls) >= MAX_CALLS - len(done):
+            break
         if not isinstance(item, dict) or item.get("tool") not in index:
             continue
         inst, c, op = index[item["tool"]]

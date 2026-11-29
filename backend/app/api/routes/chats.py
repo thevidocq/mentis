@@ -8,26 +8,40 @@ Log events carry metadata only, never questions or answers.
 import logging
 import uuid
 from datetime import datetime
-from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field, StringConstraints
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    status,
+)
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, require_roles
-from app.core.ratelimit import user_rate_limit
+from app.api.schemas import name_type
 from app.core.db import get_db
+from app.core.ratelimit import user_rate_limit
 from app.models import Chat, ChatMessage, ChatShare, Role, Tenant, User
 from app.models.base import utcnow
-from app.services import access, answer_check, chat_redaction, chat_visibility, integrations
-from app.services.answer_check import runner as check_runner
+from app.services import (
+    access,
+    answer_check,
+    chat_redaction,
+    chat_visibility,
+    integrations,
+)
 from app.services import answer as answering
+from app.services.answer_check import runner as check_runner
 from app.services.embeddings import EmbeddingError
 from app.services.llm import LLMError
-from app.services.vector_index import VectorIndexError
 from app.services.logs import log_event
 from app.services.public_errors import public_message
+from app.services.vector_index import VectorIndexError
 
 _log = logging.getLogger("mentis.chats")
 router = APIRouter(prefix="/chats", tags=["chats"])
@@ -53,6 +67,7 @@ class MessageOut(BaseModel):
     feedback: int | None
     created_at: datetime
     check: dict | None = None  # answer check result (see services/answer_check)
+    guide: bool = False        # the reply to a greeting: what can be asked, not a "not found"
 
 
 class ChatSummary(BaseModel):
@@ -83,7 +98,7 @@ class NewMessage(BaseModel):
 
 
 class Rename(BaseModel):
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)] | None = None
+    title: name_type(1, 120) | None = None
     use_general: bool | None = None
     integration_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
 
@@ -154,7 +169,8 @@ def _msg(m: ChatMessage, hidden: bool | str | None = False) -> MessageOut:
     return MessageOut(id=m.id, role=m.role, content=m.content, status=m.status, citations=m.citations or [],
                       followups=m.followups or [], tenants=m.tenants or [], provider_name=m.provider_name,
                       model=m.model, latency_ms=m.latency_ms, feedback=m.feedback, created_at=m.created_at,
-                      check=answer_check.public(m.check, m.created_at) if m.role == "assistant" else None)
+                      check=answer_check.public(m.check, m.created_at) if m.role == "assistant" else None,
+                      guide=m.role == "assistant" and m.status == "not_found" and (m.content or "").startswith(answering.GUIDE_START))
 
 
 def _own_chat(db: Session, user: User, chat_id: uuid.UUID) -> Chat:
@@ -291,12 +307,18 @@ def list_chats(q: str | None = Query(None, max_length=200), limit: int = Query(1
         in_questions = select(ChatMessage.chat_id).where(ChatMessage.role == "user", ChatMessage.content.ilike(like))
         in_answers = (select(ChatMessage.chat_id).join(Chat, Chat.id == ChatMessage.chat_id)
                       .where(ChatMessage.role == "assistant", ChatMessage.content.ilike(like), Chat.scope_tenant_id.in_(visible)))
-        stmt = stmt.where(Chat.title.ilike(like) | Chat.id.in_(in_questions) | Chat.id.in_(in_answers))
+        # "All customers" chats: an answer counts only if the user may still read it (every customer it read).
+        vis = chat_visibility.Visibility(db, user)
+        wide = db.execute(select(Chat, ChatMessage).join(ChatMessage, ChatMessage.chat_id == Chat.id)
+                          .where(Chat.user_id == user.id, Chat.scope_tenant_id.is_(None), ChatMessage.role == "assistant",
+                                 ChatMessage.content.ilike(like)).limit(2000)).all()
+        in_wide = {c.id for c, m in wide if not vis.hidden(c, m)}
+        stmt = stmt.where(Chat.title.ilike(like) | Chat.id.in_(in_questions) | Chat.id.in_(in_answers) | Chat.id.in_(in_wide))
     chats = db.scalars(stmt.order_by(Chat.updated_at.desc()).limit(limit)).all()
     names = {t.id: t.name for t in db.scalars(select(Tenant))}
     every = answering.all_label(user)
     return [ChatSummary(id=c.id, title=c.title, scope_tenant_id=c.scope_tenant_id, updated_at=c.updated_at, use_general=c.use_general,
-                        integration_ids=[uuid.UUID(i) for i in (c.integration_ids or [])],
+                        integration_ids=_chat_integrations(db, c) if c.integration_ids else [],
                         scope_name=every if c.scope_tenant_id is None else names.get(c.scope_tenant_id, "Deleted customer"))
             for c in chats]
 

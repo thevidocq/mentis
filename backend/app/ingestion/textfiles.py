@@ -126,7 +126,7 @@ def _label(item, n: int) -> str:
     return f"Item {n}"
 
 
-_FLAGS = {"low_confidence", "merged_cells", "truncated"}  # "empty" is recomputed
+_FLAGS = {"low_confidence", "merged_cells", "truncated", "hidden_sheet"}  # "empty" is recomputed
 
 
 def _exported_page(p: dict, index: int) -> ExtractedPage:

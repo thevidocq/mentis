@@ -24,10 +24,10 @@ Click **Syslog forwarding**:
 2. Choose **UDP** (514), **TCP** (514) or **TCP + TLS** (6514). With TLS, keep **Verify the collector's certificate** on unless the collector uses a self-signed certificate.
 3. Click **Save and send test**. With TCP and TLS a failed connection is reported; UDP gives no confirmation, so check that the collector received the event.
 
-Format: RFC 5424, with TCP framing by octet counting (RFC 6587). Facility *log audit* for audit events and *user* for system events; severity from the level. The structured data `[mentis@32473 kind level actor tenant target ip]` is followed by the full event as JSON:
+Format: RFC 5424, with TCP framing by octet counting (RFC 6587). Facility *log audit* for audit events and *user* for system events; severity from the level. The structured data `[mentis@32473 kind level actor tenant tenant_name target ip]` (`tenant` is the customer's id, `tenant_name` its name when the event was written) is followed by the full event as JSON:
 
 ```
-<110>1 2026-11-25T16:12:47.930Z mentis-host mentis - tenant.created [mentis@32473 kind="audit" level="info" actor="alex@example.com" tenant="…" target="Acme Bank" ip="10.0.0.5"] {"action":"tenant.created",…}
+<110>1 2026-11-25T16:12:47.930Z mentis-host mentis - tenant.created [mentis@32473 kind="audit" level="info" actor="alex@example.com" tenant="…" tenant_name="-" target="Acme Bank" ip="10.0.0.5"] {"action":"tenant.created",…}
 ```
 
 Events are sent in the background: an unreachable collector never slows Mentis down. If it stays down, events are dropped from forwarding (they are still in Logs). **Service status** shows a **Syslog forwarding** line with sent and dropped events and the last error.

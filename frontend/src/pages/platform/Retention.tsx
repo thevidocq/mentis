@@ -42,16 +42,19 @@ function DaysField({ title, help, value, onChange }: { title: string; help: stri
 
 export function RetentionSettings() {
   const [cfg, setCfg] = useState<Retention | null>(null);
+  const [saved, setSaved] = useState<Retention | null>(null); // what the purge uses: the saved values
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
 
-  useEffect(() => { api<Retention>("/platform/retention").then(setCfg).catch((e) => setMsg({ ok: false, text: errorText(e) })); }, []);
+  useEffect(() => { api<Retention>("/platform/retention").then((r) => { setCfg(r); setSaved(r); }).catch((e) => setMsg({ ok: false, text: errorText(e) })); }, []);
   if (!cfg) return <><PageHead title="Retention" narrow />{msg && <div className="page-body narrow"><div className="error" role="alert">{msg.text}</div></div>}</>;
 
   async function save() {
     if (!cfg) return;
     try {
-      setCfg(await api<Retention>("/platform/retention", { method: "PUT", body: { chats_days: cfg.chats_days, logs_days: cfg.logs_days, versions_keep: cfg.versions_keep } }));
+      const r = await api<Retention>("/platform/retention", { method: "PUT", body: { chats_days: cfg.chats_days, logs_days: cfg.logs_days, versions_keep: cfg.versions_keep } });
+      setCfg(r);
+      setSaved(r);
       setMsg({ ok: true, text: "Saved. The next daily purge applies it; use Purge now to apply it immediately." });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
@@ -62,7 +65,9 @@ export function RetentionSettings() {
     setConfirm(false);
     try {
       const r = await api<Retention["last_result"]>("/platform/retention/purge", { method: "POST" });
-      setCfg(await api<Retention>("/platform/retention"));
+      const fresh = await api<Retention>("/platform/retention");
+      setCfg(fresh);
+      setSaved(fresh);
       setMsg({ ok: true, text: `Deleted ${result(r)}.` });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
@@ -83,7 +88,7 @@ export function RetentionSettings() {
               <span className="muted small">Per document, the version in use, the latest one and versions waiting approval are always kept. Older versions beyond this number are deleted with their files, page images and index entries.</span>
               <div className="row">
                 <select className="input" aria-label="Old document versions" value={cfg.versions_keep ?? 0} onChange={(e) => setCfg({ ...cfg, versions_keep: Number(e.target.value) })}>
-                  {KEEP.map((n) => <option key={n} value={n}>{keepLabel(n)}</option>)}
+                  {[...new Set([...KEEP, cfg.versions_keep ?? 0])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{keepLabel(n)}</option>)}
                 </select>
               </div>
             </div>
@@ -103,7 +108,7 @@ export function RetentionSettings() {
       {confirm && (
         <Modal title="Purge now" danger onClose={() => setConfirm(false)}
           footer={<><button className="btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" onClick={purge}>Delete old data</button></>}>
-          <p style={{ margin: 0 }}>Delete chats older than <strong>{label(cfg.chats_days)}</strong> and log events older than <strong>{label(cfg.logs_days)}</strong>{cfg.versions_keep ? <> and old document versions beyond the last <strong>{cfg.versions_keep}</strong></> : null} now, using the saved settings? This cannot be undone.</p>
+          <p style={{ margin: 0 }}>Delete chats older than <strong>{label((saved ?? cfg).chats_days)}</strong> and log events older than <strong>{label((saved ?? cfg).logs_days)}</strong>{(saved ?? cfg).versions_keep ? <> and old document versions beyond the last <strong>{(saved ?? cfg).versions_keep}</strong></> : null} now, using the saved settings? This cannot be undone.</p>
         </Modal>
       )}
     </>

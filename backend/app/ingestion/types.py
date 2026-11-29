@@ -24,8 +24,8 @@ class ExtractedPage:
     flags: list[str] = field(default_factory=list)
 
     def finalize(self) -> "ExtractedPage":
-        if not self.text.strip():
-            self.flags.append("empty")
+        if not self.text.strip() and "hidden_sheet" not in self.flags:
+            self.flags.append("empty")  # a hidden sheet left out is not empty: it is flagged as hidden
         if self.ocr_confidence is not None and self.ocr_confidence < LOW_CONFIDENCE:
             self.flags.append("low_confidence")
         return self

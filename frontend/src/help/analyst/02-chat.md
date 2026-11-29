@@ -35,7 +35,8 @@ The answer cites the records like documents: their numbers open the **Sources** 
 - Every statement ends with a number like **1**: click it to open the **Sources** panel on the right, on that passage.
 - The small **Sources** button under the answer says how many documents and sections were used; click it to open the panel. It lists each document (with its version) and the cited sections; click a section to read the exact passage. The customer is shown only when the answer mixes customers or uses the General Knowledge Base. Close it with **×** or **Esc**. On a phone it fills the screen.
 - A customer's own procedure wins over the General Knowledge Base; when they differ, the answer says so.
-- **Not found**: if the documentation in use does not cover the question, Mentis says so and does not guess. Ask your tenant admin to add the missing procedure.
+- **Not found**: if the documentation in use does not cover the question, Mentis says so and does not guess. Ask your tenant admin to add the missing procedure. A greeting gets a short guide to what you can ask, without the *Not found* badge.
+- **Not searched: <customer>** under an *All customers* answer: that customer chose its own AI model, and its documentation goes only to that model. Ask in a chat on that customer.
 - Under the answer: up to three **suggested questions** (one click asks them), thumbs up / thumbs down buttons to rate the answer, copy, and the name of the AI model that wrote it and of the one that checked it. *Self-checked* means the model that wrote the answer also checked it, a weaker check: it happens when the customer's own AI model is chosen and no checker is chosen for the customer (the customer's model comes before the default checker). A tenant admin or super-admin can choose a checker in the customer's AI settings.
 
 ## The answer check
@@ -43,7 +44,12 @@ The answer cites the records like documents: their numbers open the **Sources** 
 A second check compares each answer with its sources. A statement that may not match is **underlined in yellow** in the answer, with a small **⚠** after its source number. Point at the ⚠ (or tap it) to see what the check found:
 
 - **Value not in the sources** (Level 1): a contact, time, code or other value is not in the passage that statement cites (a value found only in another passage, for example a ticket, does not count); when the source leaves no doubt it shows the right value ("the source says 30 minutes").
-- **Not supported by the sources** (Level 2): a model re-read the answer and the passage, with its reason.
+- **Value of another fact** (Level 1): the value is in the sources, but for something else (the P1 time given for P2, the lockout threshold given as the number of attempts); the right value is shown.
+- **Value of another row** (Level 1): a cell or a name belongs to another row of the source table (the backup given as primary, the status of the other ticket); the source's value is shown.
+- **Command not as in the sources** (Level 1): a command line is not written as in the source: a flag or argument added, dropped or moved, or a command the source says not to run.
+- **Name not in the sources** (Level 1): a person's name that no passage it cites gives (another customer's contact, for example).
+- **Address not in the sources** (Level 1): the answer gave an address no source has; it was removed (*[link removed]*).
+- **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason; or, without a model (Level 1), the statement says the opposite of its passage (*allowed* where it says *forbidden*, *suspected* where it says *confirmed*), drops an *only*, or comes from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
 
 **Open passage ›** in the box opens that passage in **Sources**. **Level 1** means values and citations, checked without a model; **Level 2** a model; **Level 1 + 2** both: say which when you report a problem.
@@ -53,14 +59,15 @@ Under the answer, one line sums it up:
 - **✓ Matches the sources**: everything shown was checked (text, headings, code blocks and table rows), every statement cites a source, and every value and statement was found in the passages it cites.
 - **⚠ N statements may not match the sources: check the marked ones.**
 - **Unverified answer**: it cites no source at all (a second line may add *Check not available*: there was nothing to check it against).
-- **Checking…**: the check is running (a second or two); the answer is already readable.
+- **A first draft did not match the sources and was written again.** (some customers): the answer shown is the second draft, which passed the check.
+- **Checking against the sources…**: the check is running (a second or two); the answer is already readable.
 - **Check not available**: the check could not run, or its reply could not be read; verify the sources yourself.
 - **N statements were not checked**: a very long answer has more statements than the check reads; verify those in the sources.
 - **No line at all**: the answer check is off for this customer; verify the sources yourself.
 
-A ⚠ can also say a value *belongs to another fact* of the source: the value is in the passage, but for something else (the P2 time given for P1, another person's phone). The right value is shown. The check also flags, with no AI model involved: a command line that is not in the source as written (an added flag or a different argument), a sentence saying the opposite of the source ("isolate" where it says "do not isolate"), a name under the wrong column of a table (primary and backup swapped), and a short order with no source ("Reboot the host.").
+The check reads values the way people write them: "14 November 2026" and "10/14/2026" are 2026-10-14, "un'ora" is 60 minutes, an IPv6 address in its long form is the same address. It also flags, with no AI model involved, a short order with no source ("Reboot the host."), and a step under a cited heading whose words are not in that passage. The summary line counts statements, not problems.
 
-For some customers an answer that does not match its sources is not shown at all: you get *Not found* with "did not match the sources". There an answer too long to be checked in full is not shown either, nor one that could not be checked ("could not be checked": the answer check was not available). A sentence saying what the documentation does not cover ("The documentation does not cover medium incidents") needs no citation.
+For some customers an answer that does not match its sources is not shown at all: you get *Not found* with "did not match the sources" (also for an answer that cites no source). There an answer too long to be checked in full is not shown either, nor one that could not be checked ("could not be checked": the answer check was not available, try again later). In an *All customers* chat the strictest setting of your customers applies. A sentence saying what the documentation does not cover ("The documentation does not cover medium incidents") needs no citation.
 
 Items of a list take the citation of their heading: under "If it is a true positive [2]", each step counts as citing passage 2 and is checked against it. A code block takes the citation of the line above it; a table row without one takes those of the other rows, else of the line above the table. Commands in code blocks and every cell of a table are checked like the text; a problem inside a code block is listed under the answer, since the code is shown exactly as written. An answer from the **General Knowledge Base** is a normal answer, not a warning: the source is shown above it. An answer that reached the AI provider's length limit ends with a note saying it was cut: ask for the rest.
 
@@ -70,7 +77,7 @@ Items of a list take the citation of their heading: under "If it is a true posit
 
 **Share** at the top right of a chat (on a phone, the share icon next to **+**) creates a link to send to a colleague, for example at a shift change.
 
-- The link opens the chat **read-only**, with its sources. Only colleagues **signed in to Mentis** can open it, and only if they see the chat's customer; for an *All customers* chat, every customer it searched (the link closes if you no longer have any customer). It also closes when the chat's customer is disabled. Answers that used a customer they do not see stay hidden, with their questions (and the title becomes *Shared chat* when the first question is one of them). It reopens when the customer is enabled again.
+- The link opens the chat **read-only**, with its sources. Only colleagues **signed in to Mentis** can open it, and only if they see the chat's customer; for an *All customers* chat, every customer it searched (the link closes if you no longer have any customer). It also closes when the chat's customer is disabled, and you cannot share a chat on a customer you no longer have. Answers that used a customer they do not see (or one disabled or deleted) stay hidden, with their questions (and the title becomes *Shared chat* when the first question is one of them). It reopens when the customer is enabled again.
 - Copy the link when you create it: for security Mentis does not keep it. **New link** creates another one and the old one stops working; **Revoke link** stops it. A link expires after 30 days, or when the chat is deleted.
 - Whoever opens it cannot add questions or see your ratings. Creating, revoking and opening links is in the audit log.
 
@@ -81,7 +88,7 @@ The chat fills the screen. The ☰ button at the top left opens the history; **+
 ## History
 
 - Past chats are in the left sidebar, grouped by day, with their customer under the title.
-- **Search** finds chats by title or by words in the messages.
+- **Search** finds chats by title or by words in the messages (in *All customers* chats too, for the answers you can still read).
 - Hover a chat to **rename** it (the new title is kept) or **delete** it.
 - The title is your first question.
 
@@ -90,5 +97,5 @@ The chat fills the screen. The ☰ button at the top left opens the history; **+
 - **The answer could not be generated**: the AI model or the document search did not respond. Click **Retry**. If it keeps failing, tell your administrator: the technical cause is in the super-admin's Logs.
 - **This customer is no longer available**: the customer was disabled, deleted or removed from your account. Start a new chat.
 - **This answer is hidden**: the answer used the documentation of a customer that is no longer assigned to you. Your question stays; the answer, its sources and suggestions do not.
-- **This answer was removed**: a document or version it used (cited or only read) was deleted or removed by retention (a document uploaded by mistake, for example), also while the answer was being written. In a shared chat the viewer sees the same note. Your question stays; ask again to get an answer from the documents in use.
+- **This answer was removed**: a document or version it used (cited or only read) was deleted or removed by retention (a document uploaded by mistake, for example), also while the answer was being written, or its customer was deleted. In a shared chat the viewer sees the same note; an exchange that used a deleted customer is left out of the shared chat, with its question. Your question stays; ask again to get an answer from the documents in use.
 - **Integrations** is greyed out: the chat is on several customers, or the customer has no integration yet (ask your tenant admin).

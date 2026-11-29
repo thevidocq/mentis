@@ -4,7 +4,7 @@ import { Markdown } from "../../components/Markdown";
 import { isBusy } from "./status";
 
 const FLAG_LABEL: Record<string, string> = {
-  empty: "No text", low_confidence: "Low OCR confidence", merged_cells: "Merged cells", truncated: "Truncated",
+  empty: "No text", hidden_sheet: "Hidden sheet", low_confidence: "Low OCR confidence", merged_cells: "Merged cells", truncated: "Truncated",
 };
 
 interface Props {
@@ -31,6 +31,7 @@ export function DocPages({ base, shown, pages, current, onPage, mode, onRetry }:
         {page && mode === "text" && <>
           <span className="doc-pagebar-sep" />
           <span>{page.method === "ocr" ? `OCR${page.ocr_confidence != null ? ` ${Math.round(page.ocr_confidence * 100)}%` : ""}` : "Native text"}</span>
+          {page.ocr_confidence != null && page.method !== "ocr" && <span>Image text {Math.round(page.ocr_confidence * 100)}%</span>}
           {page.tables > 0 && <span>{page.tables} {page.tables === 1 ? "table" : "tables"}</span>}
         </>}
         {page?.flags.map((f) => <span key={f} className="doc-flag"><Icon name="alert" size={13} />{FLAG_LABEL[f] ?? f}</span>)}

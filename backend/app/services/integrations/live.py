@@ -10,7 +10,11 @@ from app.models import Chat, Tenant, User
 from app.services import llm
 from app.services.integrations import planner, tool_loop
 from app.services.integrations.instances import IntegrationFailed, for_chat, run
-from app.services.integrations.passages import IntegrationPassage, nothing_found, to_passages
+from app.services.integrations.passages import (
+    IntegrationPassage,
+    nothing_found,
+    to_passages,
+)
 from app.services.logs import log_event
 
 _log = logging.getLogger("mentis.integrations")
@@ -82,7 +86,7 @@ def _with_tools(db, chat, tenant, actor, question, context, items, cfg) -> Live:
     seen = set()
     for inst, c, records in g.records:
         for p in to_passages(tenant, inst, c, records):
-            key = (p.integration_id, p.record_kind, p.record_id)
+            key = _record_key(p)
             if key not in seen:
                 seen.add(key)
                 out.passages.append(p)
@@ -111,6 +115,7 @@ def _standard(db, chat, tenant, actor, question, context, items, primary, fallba
     to_run = to_run[:max(planner.MAX_CALLS - out.calls, 0)]
     out.input_tokens, out.output_tokens = plan.input_tokens, plan.output_tokens
     _log_usage(db, chat, "standard", plan.provider, plan.model, plan.input_tokens, plan.output_tokens, len(plan.calls), plan.latency_ms)
+    empty, found = [], set()
     for call in to_run:
         out.calls += 1
         try:
@@ -119,12 +124,26 @@ def _standard(db, chat, tenant, actor, question, context, items, primary, fallba
         except IntegrationFailed as e:
             out.notes.append(e.public)
             continue
-        if not records:
-            out.notes.append(nothing_found(call.connector.manifest.label, call.integration.name, call.operation, call.args))
+        if records:
+            found.update(str(v).upper() for v in call.args.values())
+        else:
+            empty.append(call)
         out.passages += to_passages(tenant, call.integration, call.connector, records)
+    for call in empty:
+        # "WS-042" looks like a Jira key and a host name: when the host was found, the empty Jira
+        # lookup that matched the same word by its shape is noise, not news.
+        if call.how == "match" and any(str(v).upper() in found for v in call.args.values()):
+            continue
+        out.notes.append(nothing_found(call.connector.manifest.label, call.integration.name, call.operation, call.args))
     _cap(out)
     out.notes = list(dict.fromkeys(out.notes))
     return out
+
+
+def _record_key(p) -> tuple:
+    """A record found twice counts once; two different records of the same object (a user and
+    that user's sign-ins: same kind, same id) are both kept: their content differs."""
+    return (p.integration_id, p.record_kind, p.record_id, p.text)
 
 
 def _cap(out: Live) -> None:
@@ -132,12 +151,16 @@ def _cap(out: Live) -> None:
     more were found, the last passage and a public note say so, so no total is read as complete."""
     seen, unique = set(), []
     for p in out.passages:
-        key = (p.integration_id, p.record_kind, p.record_id)
+        key = _record_key(p)
         if key not in seen:
             seen.add(key)
             unique.append(p)
+    for p in unique[:MAX_LIVE_PASSAGES]:
+        if p.more:
+            out.notes.append(f"{p.product} ({p.integration_name}): only the first results were read: the list may be incomplete.")
     if len(unique) > MAX_LIVE_PASSAGES:
         unique = unique[:MAX_LIVE_PASSAGES]
         unique[-1].text += f"\n(Only the first {MAX_LIVE_PASSAGES} records were read; there are more.)"
         out.notes.append(f"Only the first {MAX_LIVE_PASSAGES} records were read: the list may be incomplete.")
     out.passages = unique
+    out.notes = list(dict.fromkeys(out.notes))

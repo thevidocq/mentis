@@ -83,7 +83,8 @@ const balanced = (s: string, at: number) => s.slice(0, at).split(OPEN).length ==
 function withMarks(source: string, marks: Mark[]): string {
   let s = source;
   const order = marks.map((m, k) => ({ text: m.text.replace(PRIVATE, ""), within: m.within?.replace(PRIVATE, ""), k }))
-    .filter((m) => m.text && m.text.trim().length > 1)
+    // One character is marked only inside its statement ("6" in "locked after 6 attempts"), on word edges.
+    .filter((m) => m.text && (m.text.trim().length > 1 || (!!m.within && /^[\p{L}\p{N}]$/u.test(m.text.trim()))))
     .sort((a, b) => b.text.length - a.text.length);
   const seen = new Set<string>();
   for (const { text: m, within, k } of order) {
@@ -92,6 +93,7 @@ function withMarks(source: string, marks: Mark[]): string {
     seen.add(id);
     let at = -1;
     let stmtEnd = -1;
+    let len = m.length;
     if (within && within.trim().length > 1) {
       // The statement first (markers already placed in it are skipped by comparing without them).
       const plain = s.replace(/[\uE000\uE001]|\uE002[^\uE003]*\uE003/g, "");
@@ -116,6 +118,11 @@ function withMarks(source: string, marks: Mark[]): string {
         if (start >= 0 && end >= 0) {
           at = findFree(s, m, start, end);
           stmtEnd = end;
+          if (at < 0 && m === within && !s.slice(start, end).includes("```")) {
+            // The whole statement, written over several lines (a ">" note): marked as it is written.
+            at = start;
+            len = end - start;
+          }
         }
       }
     }
@@ -123,8 +130,9 @@ function withMarks(source: string, marks: Mark[]): string {
     // written) is listed under the answer: never marked on another, correct occurrence.
     if (at < 0 && stmtEnd < 0) at = findFree(s, m);
     if (at < 0 || !balanced(s, at)) continue; // not found, or inside another
-    if (s.slice(at, at + m.length).includes(OPEN) || s.slice(at, at + m.length).includes(CLOSE)) continue;
-    const end = at + m.length;
+    if (s.slice(at, at + len).includes(OPEN) || s.slice(at, at + len).includes(CLOSE)) continue;
+    const end = at + len;
+    const span = s.slice(at, end);
     // In a table row the flag stays in the value's cell: after the row's closing "|" the line would
     // no longer be a table row and the table would break.
     const lineStart = s.lastIndexOf("\n", at) + 1;
@@ -134,7 +142,7 @@ function withMarks(source: string, marks: Mark[]): string {
     const tail = /^(?:\*\*|\*|`)?((?:[ \t]*\[\d{1,3}\])*)/.exec(s.slice(after))!; // after a closing **, * or `; same line only
     const cites = [...tail[1].matchAll(/\d{1,3}/g)].map((x) => x[0]).join(",");
     const flagAt = after + tail[0].length + 2; // +2: OPEN and CLOSE are inserted before it
-    s = s.slice(0, at) + OPEN + m + CLOSE + s.slice(end);
+    s = s.slice(0, at) + OPEN + span + CLOSE + s.slice(end);
     s = s.slice(0, flagAt) + `\uE002${k}:${cites}\uE003` + s.slice(flagAt);
   }
   return s;

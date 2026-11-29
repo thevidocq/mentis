@@ -10,8 +10,8 @@ from sqlalchemy import delete
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.ingestion import ParseLimits
-from app.ingestion.isolated import parse_isolated
 from app.ingestion.chunking import chunk_pages
+from app.ingestion.isolated import parse_isolated
 from app.models import Chunk, DocumentVersion, Tenant, VersionPage, VersionStatus
 from app.models.base import utcnow
 from app.services import embeddings, indexing, storage, vector_index, versions
@@ -137,6 +137,11 @@ def _user_message(e: Exception) -> str:
     text = str(e) or e.__class__.__name__
     if "password" in text.lower() or "encrypt" in text.lower():
         return "The file is password-protected."
+    if not isinstance(e, ValueError | TimeoutError | MemoryError | StorageUnavailable | StalePoints):
+        # A library failing inside the file (struct, key or index errors...): its message means
+        # nothing to the admin. The log event keeps the cause.
+        return ("The file could not be read: it may be damaged, or use a feature Mentis cannot read. "
+                "Save it again (for a PDF, print it to a new PDF) and upload it again.")
     return text[:500]
 
 

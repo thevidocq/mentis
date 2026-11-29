@@ -44,7 +44,7 @@ def get_smtp(db: Session = Depends(get_db), _: User = Depends(super_admin)) -> d
 def put_smtp(body: SmtpIn, request: Request, db: Session = Depends(get_db), admin: User = Depends(super_admin)) -> dict:
     if body.security is not None and body.security not in mail.SECURITY_MODES:
         raise HTTPException(422, f"Security must be one of: {', '.join(sorted(mail.SECURITY_MODES))}.")
-    cfg = mail.save_smtp(db, body.model_dump())
+    cfg = mail.save_smtp(db, body.model_dump(exclude_unset=True))
     changed = [k for k, v in body.model_dump().items() if v is not None]
     log_event(db, "platform.smtp_updated", actor=admin, ip=client_ip(request), detail={"fields": changed})
     return mail.public_smtp(cfg)
@@ -158,11 +158,14 @@ def _integration_status(db: Session, limit: int = 25) -> list[dict]:
             items.append((inst, c, f"{c.manifest.label}: {tenant.name} · {inst.name}"))
     if not items:
         return []
+    private = integrations.allow_private(db)  # read once here: the threads below never touch the session
+    for inst, _, _ in items[:limit]:
+        _ = inst.config, inst.secrets_enc, inst.id, inst.plugin, inst.updated_at  # loaded before the threads start
 
     def check(item):
         inst, c, _ = item
         t0 = time.perf_counter()
-        ok, detail = integrations.test(db, inst, c, timeout=5)  # no query: the row is already loaded
+        ok, detail = integrations.test_loaded(inst, c, private, timeout=5)
         return ok, detail, round((time.perf_counter() - t0) * 1000)
 
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -232,11 +235,10 @@ def test_embedding(db: Session = Depends(get_db), _: User = Depends(super_admin)
 @router.post("/embedding/reindex", status_code=202)
 def reindex(request: Request, db: Session = Depends(get_db), admin: User = Depends(super_admin)) -> dict:
     from app.models import PlatformSetting
-    from app.services import jobs
-    from app.worker.tasks import REINDEX_STATE, REPROCESS_STATE
-
     from app.models.base import utcnow
+    from app.services import jobs
     from app.services.indexing import job_active
+    from app.worker.tasks import REINDEX_STATE, REPROCESS_STATE
 
     row = db.get(PlatformSetting, REINDEX_STATE)
     if row and job_active("reindex", row.value):
@@ -268,11 +270,10 @@ def reprocess(request: Request, db: Session = Depends(get_db), admin: User = Dep
     """Read every document again from its original file with the current readers (after an upgrade
     that improves them). Documents stay in answers meanwhile; approval does not change."""
     from app.models import PlatformSetting
-    from app.services import embeddings, indexing, jobs
-    from app.worker.tasks import REINDEX_STATE, REPROCESS_STATE
-
     from app.models.base import utcnow
+    from app.services import embeddings, indexing, jobs
     from app.services.indexing import job_active
+    from app.worker.tasks import REINDEX_STATE, REPROCESS_STATE
 
     busy = [db.get(PlatformSetting, k) for k in (REINDEX_STATE, REPROCESS_STATE)]
     if any(r and job_active(k, r.value) for r, k in zip(busy, ("reindex", "reprocess"), strict=True)):

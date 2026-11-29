@@ -87,6 +87,13 @@ def approve(db: Session, version: DocumentVersion, reviewer_id) -> None:
     four_eyes = bool((tenant.settings or {}).get("approval_by_another")) if tenant else False
     if four_eyes and reviewer_id is not None and reviewer_id == author(db, version):
         raise VersionError(SELF_APPROVAL)
+    newer = db.scalar(select(DocumentVersion.version).where(
+        DocumentVersion.document_id == version.document_id, DocumentVersion.is_active.is_(True),
+        DocumentVersion.version > version.version))
+    if newer is not None:
+        # Approving would silently put older content back in use over the newer version.
+        raise VersionError(f"A newer version (v{newer}) is already in use. Reject this one; "
+                           "upload it again if its content is still needed.")
     version.approval = Approval.APPROVED
     version.reviewed_by, version.reviewed_at = reviewer_id, utcnow()
     activate(db, version)
@@ -134,6 +141,10 @@ def duplicate_message(db: Session, tenant_id, sha256: str, document: Document | 
                DocumentVersion.id != exclude_version_id if exclude_version_id else true())
         .order_by(DocumentVersion.is_active.desc(), DocumentVersion.version.desc())
     ).all()
+    tenant = db.get(Tenant, tenant_id)
+    if tenant is not None and (tenant.settings or {}).get("read_hidden_sheets"):
+        # Read with hidden sheets left out, and the customer now reads them: uploading again reads them.
+        rows = [(v, d) for v, d in rows if not _left_out_hidden(v)]
     if not rows:
         return None
     same = [(v, d) for v, d in rows if document is not None and d.id == document.id]
@@ -149,6 +160,10 @@ def duplicate_message(db: Session, tenant_id, sha256: str, document: Document | 
     if v.approval == Approval.PENDING:
         return f"This file is identical to v{v.version}, which is waiting for approval."
     return f"This file is identical to v{v.version} of this document: restore it from Versions instead."
+
+
+def _left_out_hidden(v: DocumentVersion) -> bool:
+    return any("is hidden and was not read" in str(w) for w in (v.stats or {}).get("warnings") or [])
 
 
 class VersionConflict(RuntimeError):

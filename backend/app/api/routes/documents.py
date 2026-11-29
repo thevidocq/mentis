@@ -21,17 +21,17 @@ from fastapi import (
     status,
 )
 from fastapi.responses import Response, StreamingResponse
-from starlette.background import BackgroundTask
-from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import client_ip, require_roles
-from app.core.ratelimit import user_rate_limit
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.ratelimit import user_rate_limit
 from app.models import (
     Document,
     DocumentVersion,
@@ -42,12 +42,27 @@ from app.models import (
     VersionStatus,
 )
 from app.models.base import utcnow
-from app.services import access, doc_export, doc_overview, jobs, link_sources, retrieval, storage, versions
+from app.services import (
+    access,
+    doc_export,
+    doc_overview,
+    jobs,
+    link_sources,
+    retrieval,
+    storage,
+    versions,
+)
 from app.services.embeddings import EmbeddingError
-from app.services.vector_index import VectorIndexError
 from app.services.logs import log_event
 from app.services.public_errors import public_message
-from app.services.uploads import MIME, UploadError, check_upload, file_type_of, safe_filename
+from app.services.uploads import (
+    MIME,
+    UploadError,
+    check_upload,
+    file_type_of,
+    safe_filename,
+)
+from app.services.vector_index import VectorIndexError
 
 _log = logging.getLogger("mentis.documents")
 router = APIRouter(prefix="/tenants/{tenant_id}/documents", tags=["documents"])
@@ -556,12 +571,14 @@ def test_question(tenant_id: uuid.UUID, version_id: uuid.UUID, body: SearchIn, r
     v = _version(db, tenant, version_id)
     if v.status != VersionStatus.READY:
         raise HTTPException(status.HTTP_409_CONFLICT, "This version is not processed yet.")
+    doc = db.get(Document, v.document_id)
+    target = doc.name if doc else v.original_filename  # the document as the admin knows it now
     try:
         found = retrieval.search_version(db, v, body.question)
     except (EmbeddingError, VectorIndexError) as e:
         log_event(db, "document.test_question_failed", kind="system", level="error", actor=user, tenant_id=tenant.id,
-                  target=v.original_filename, detail={"error": str(e)[:300]})
+                  target=target, detail={"error": str(e)[:300]})
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, public_message(e)) from None
-    log_event(db, "document.test_question", actor=user, tenant_id=tenant.id, target=v.original_filename,
+    log_event(db, "document.test_question", actor=user, tenant_id=tenant.id, target=target,
               ip=client_ip(request), detail={"version": v.version})  # the question itself is not logged
     return [PassageOut(score=p.score, page_index=p.page_index, page_label=p.page_label, heading=p.heading, text=p.text) for p in found]

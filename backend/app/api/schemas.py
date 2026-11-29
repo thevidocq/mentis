@@ -3,10 +3,17 @@
 import uuid
 from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, EmailStr, Field, StringConstraints
 
-# A person's name: surrounding spaces removed, never empty.
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+from app.core.names import clean_name
+
+# A person's name: invisible characters dropped, spaces collapsed, never empty.
+Name = Annotated[str, BeforeValidator(clean_name), StringConstraints(min_length=1, max_length=120)]
+
+
+def name_type(min_length: int, max_length: int):
+    """A cleaned name (customers, providers, integrations, chat titles) with these limits on what is left."""
+    return Annotated[str, BeforeValidator(clean_name), StringConstraints(min_length=min_length, max_length=max_length)]
 
 
 class TenantRef(BaseModel):

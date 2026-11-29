@@ -1,19 +1,24 @@
 """Tenant operations."""
 
 import re
+import unicodedata
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Invitation, Tenant, User, user_tenants
 from app.models.tenant import CHOICE_SETTINGS, DEFAULT_TENANT_SETTINGS, NUMBER_SETTINGS
 
 ALLOWED_SETTINGS = set(DEFAULT_TENANT_SETTINGS)
+# The General Knowledge Base is no customer: only its approval rule applies (every version needs approval).
+GENERAL_SETTINGS = {"approval_by_another"}
 STATUSES = {"active", "onboarding", "disabled"}
 
 
 def slugify(name: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    # Accents are kept as their base letter ("Ünï" → "uni"), not dropped.
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    slug = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
     return slug[:56] or "tenant"
 
 
@@ -75,12 +80,16 @@ def delete_tenant(db: Session, tenant: Tenant) -> None:
     Its integrations (and their encrypted secrets) go too. Log events are kept (retention applies).
     """
     from app.models import Chat, ChatMessage, Integration
-    from app.services.versions import delete_tenant_documents
-
     from app.services import chat_redaction
+    from app.services.versions import delete_tenant_documents
 
     # Answers in other users' "All customers" chats that read this customer's documentation.
     chat_redaction.redact(db, tenant_id=tenant.id)
+    # Log events stay (retention applies) and keep naming the customer.
+    from app.models import AuditEvent
+
+    db.execute(update(AuditEvent).where(AuditEvent.tenant_id == tenant.id, AuditEvent.tenant_name.is_(None))
+               .values(tenant_name=tenant.name))
     delete_tenant_documents(db, tenant.id)
     db.execute(delete(Integration).where(Integration.tenant_id == tenant.id))
     admins = list(db.scalars(select(User).where(User.id.in_(select(user_tenants.c.user_id).where(user_tenants.c.tenant_id == tenant.id)))))

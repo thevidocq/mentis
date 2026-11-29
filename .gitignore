@@ -21,6 +21,7 @@ frontend/dist/
 
 # Data volumes and backups (backups contain .env)
 data/
+!backend/tests/data/
 backups/
 
 # OS / editors

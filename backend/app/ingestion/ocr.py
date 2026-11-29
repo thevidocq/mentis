@@ -4,7 +4,6 @@ import os
 
 from PIL import Image
 
-
 MAX_OCR_PIXELS = 40_000_000  # larger pictures are scaled down first (memory and OCR time)
 
 

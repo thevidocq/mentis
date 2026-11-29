@@ -39,12 +39,31 @@ _FILE_EXT = ("pdf|docx?|xlsx?|pptx?|txt|md|csv|tsv|json|ya?ml|xml|html?|exe|dll|
              "zip|rar|7z|gz|tgz|tar|iso|img|msi|jar|bin|cfg|conf|ini|sys|tmp|dat|bak|eml|msg|png|jpe?g|gif|svg|"
              "evtx|pcap|vbs|lnk|hta|scr|rtf|odt|ods|key|pem|crt|cer|pfx|db|sqlite|vmdk|ova")
 _CODE_PREFIXES = r"INC|RITM|REQ|CHG|PRB|TASK|SCTASK|SIR|KB|CS|SR|TKT|WO"
+_MONTHS = {m: i for i, names in enumerate([
+    "january jan gennaio gen", "february feb febbraio", "march mar marzo", "april apr aprile",
+    "may maggio mag", "june jun giugno giu", "july jul luglio lug", "august aug agosto ago",
+    "september sep sept settembre set", "october oct ottobre ott", "november nov novembre",
+    "december dec dicembre dic"], start=1) for m in names.split()}
+_MONTH_RE = "|".join(sorted(_MONTHS, key=len, reverse=True))
+# Durations written as words: "un'ora", "mezz'ora", "half an hour", "a quarter of an hour".
+_WORD_DURATIONS = [
+    (r"un\s+quarto\s+d['’]\s?ora|a\s+quarter\s+of\s+an\s+hour|quarter\s+of\s+an\s+hour", 900),
+    (r"un['’]\s?ora\s+e\s+mezz[ao]|an\s+hour\s+and\s+a\s+half|one\s+and\s+a\s+half\s+hours?", 5400),
+    (r"mezz['’]\s?ora|mezz[ao]\s+ora|half\s+an\s+hour|half\s+hour", 1800),
+    (r"un['’]\s?ora|una\s+ora|an\s+hour|one\s+hour", 3600),
+    (r"mezza\s+giornata|half\s+a\s+day", 43200),
+    (r"un\s+giorno|a\s+day|one\s+day", 86400),
+]
+_WORD_DURATION_RE = re.compile(r"(?<![\w'’])(?:" + "|".join(f"({p})" for p, _ in _WORD_DURATIONS) + r")(?![\w'’])", re.I)
+# A path: segments may contain spaces when another "\" follows ("Windows NT\CurrentVersion"); the
+# last one stops at the first space.
+_SEG = r"""(?:(?>[^\\\s"'<>|*?]+(?: [^\\\s"'<>|*?:]+){0,3})\\)*[^\\\s"'<>|*?]+"""
 
 PATTERNS = [
     ("url", re.compile(r"\b(?:https?|ftp)://[^\s<>()\[\]\"'`|]+")),
     ("email", re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),  # starts at a word edge: linear
-    ("path", re.compile(r"\b(?:HKLM|HKCU|HKCR|HKU|HKCC|HKEY_[A-Z_]+):?\\[^\s\"'<>|]+|\b[A-Za-z]:\\[^\s\"'<>|*?]+"
-                        r"|\\\\[\w.$-]+(?:\\[^\s\"'<>|*?]+)+")),
+    ("path", re.compile(r"\b(?:HKLM|HKCU|HKCR|HKU|HKCC|HKEY_[A-Z_]+):?\\" + _SEG + r"|\b[A-Za-z]:\\" + _SEG
+                        + r"|\\\\[\w.$-]+\\" + _SEG)),
     ("mac", re.compile(r"\b[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}\b")),
     # Any long hex run is a hash or a key: a 63-character "SHA-256" is a wrong one, not a word.
     ("hash", re.compile(r"\b[a-fA-F0-9]{30,130}\b")),
@@ -56,7 +75,10 @@ PATTERNS = [
     ("time", re.compile(r"(?<![\d.:])([01]?\d|2[0-3])[:.]([0-5]\d)(?::[0-5]\d)?(?:\s*([AaPp])\.?\s?[Mm]\.?(?![a-z]))?(?![.:]?\d)")),
     ("trange", re.compile(r"(?<![\d.:])(1[0-2]|0?[1-9])\s*[-–]\s*(1[0-2]|0?[1-9])\s*([AaPp])\.?\s?[Mm]\.?(?![a-z])")),
     ("time", re.compile(r"(?<![\d.:])(1[0-2]|0?[1-9])()\s*([AaPp])\.?\s?[Mm]\.?(?![a-z])")),
+    ("date", re.compile(rf"(?i)\b(?:\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{_MONTH_RE})\.?,?\s+\d{{4}}"
+                        rf"|(?:{_MONTH_RE})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})\b")),
     ("date", re.compile(r"\b(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2})\b")),
+    ("wduration", _WORD_DURATION_RE),
     # Business days are not days: "2 business days" never matches "2 days" or "48 hours".
     ("bdays", re.compile(rf"(?<![\d.,])(\d+(?:[.,]\d+)?|\b(?:{_WORD_RE}))\s*(?:business|working)\s*days?\b"
                          rf"|(?<![\d.,])(\d+(?:[.,]\d+)?|\b(?:{_WORD_RE}))\s*giorn[oi]\s*lavorativ[oi]\b", re.I)),
@@ -142,10 +164,39 @@ def _time_key(m: re.Match) -> str:
 
 
 def _date_key(raw: str) -> str:
+    """Day/month/year: "2026-10-14", "14/10/2026", "14 October 2026", "October 14, 2026" and the US
+    "10/14/2026" (a month cannot be 14) are the same date; "05/06/2026" is read day first."""
+    words = re.findall(r"[A-Za-z]+", raw)
+    month = next((_MONTHS[w.lower()] for w in words if w.lower() in _MONTHS), None)
+    if month is not None:
+        nums = [int(n) for n in re.findall(r"\d+", raw)]
+        day, year = (nums[0], nums[1]) if nums[0] < 100 else (nums[1], nums[0])
+        return f"{day}/{month}/{year}"
     parts = re.split(r"[./-]", raw)
     if len(parts[0]) == 4:  # ISO 2024-03-01 -> 1/3/2024
         parts = [parts[2], parts[1], parts[0]]
-    return "/".join(str(int(p)) for p in parts)
+    d, m, y = (int(p) for p in parts)
+    if m > 12 >= d:  # month first (US): 10/14/2026
+        d, m = m, d
+    if y < 100:
+        y += 2000
+    return f"{d}/{m}/{y}"
+
+
+def _ip_key(raw: str) -> str:
+    """One form per address: "2001:0db8:0000::17" = "2001:db8::17"; the port or prefix length kept."""
+    import ipaddress
+
+    text, tail = raw.lower(), ""
+    m = re.fullmatch(r"(.+?)(/\d{1,3})", text)
+    if m:
+        text, tail = m.group(1), m.group(2)
+    elif text.count(".") == 3 and text.count(":") == 1:
+        text, tail = text.split(":")[0], ":" + str(int(text.split(":")[1]))
+    try:
+        return ipaddress.ip_address(text).compressed + tail
+    except ValueError:
+        return raw.lower()
 
 
 def _phones(text: str, a: int, b: int) -> list[tuple[int, int]]:
@@ -285,9 +336,9 @@ def extract(text: str, passage: bool = False) -> list[Value]:
             elif kind == "hm":
                 kind, key = "duration", f"{int(m.group(1)) * 3600 + int(m.group(2)) * 60:g}"
             elif kind == "ip":
-                if ":" in raw and "." not in raw and (raw.count(":") < 2 or not re.search(r"[a-fA-F]|::", raw)):
+                if ":" in raw and "." not in raw and (raw.count(":") < 2 or not re.search(r"[a-fA-F]|::|\d{4}:", raw)):
                     continue  # "12:30:45" is a time, not IPv6
-                key = raw.lower()
+                key = _ip_key(raw)
             elif kind == "time":
                 key = _time_key(m)
             elif kind == "duration":
@@ -298,7 +349,13 @@ def extract(text: str, passage: bool = False) -> list[Value]:
             elif kind == "percent":
                 key = f"{float(m.group(1).replace(',', '.')):g}"
             elif kind == "date":
-                key = _date_key(raw)
+                try:
+                    key = _date_key(raw)
+                except (ValueError, IndexError):
+                    continue
+            elif kind == "wduration":
+                secs = next(f for (_, f), g in zip(_WORD_DURATIONS, m.groups()) if g)
+                kind, key = "duration", f"{secs:g}"
             else:
                 key = raw.upper()
             out.append(Value(kind, key, raw.strip(), a))
@@ -373,6 +430,18 @@ def _stems(text: str) -> set[str]:
     return {w[:6] for w in (x.lower() for x in _WORD.findall(text)) if w not in _STOP}
 
 
+def _sentences(line: str) -> list[str]:
+    from app.services.answer_check.units import ABBREVIATION
+
+    out: list[str] = []
+    for part in re.split(r"(?<=[.!?])\s+", line):
+        if out and ABBREVIATION.search(out[-1]):
+            out[-1] = f"{out[-1]} {part}"
+        else:
+            out.append(part)
+    return out
+
+
 def segments(text: str) -> list[str]:
     """A passage cut into the pieces a value belongs to: table rows, then sentences, then clauses
     ("acknowledge within 15 minutes, escalate within 30 minutes" is two)."""
@@ -383,7 +452,7 @@ def segments(text: str) -> list[str]:
         if line.count("|") >= 2:
             out.append(line)
             continue
-        for sentence in re.split(r"(?<=[.!?])\s+", line):
+        for sentence in _sentences(line):
             parts: list[str] = []
             for c in re.split(r";\s+|,\s+|\s+(?:and|but|while|e|ma|mentre|oppure|or)\s+", sentence):
                 # A piece with hardly any words of its own ("phone +39 085…") belongs to the one before.
@@ -429,6 +498,75 @@ def _binding(v: Value, statement_stems: set[str], pieces: list[tuple[str, set[st
     return None
 
 
+# What a value is about, read next to it: the words just before it and the noun just after it, in
+# its own sentence ("locked after [5] failed attempts", "unlocked automatically after [30 minutes]").
+_SENTENCE_END = re.compile(r"[.!?;](?:\s|$)|\n|\|")
+_ADJ_KINDS = {"number", "duration", "percent", "time", "date", "port", "extension", "event", "phone", "email", "ip"}
+
+
+def _context(text: str, start: int, end: int) -> tuple[list[str], list[str], str]:
+    """(stems before, stems after, the sentence) of the value at text[start:end]."""
+    left_edge = max((m.end() for m in _SENTENCE_END.finditer(text, 0, start)), default=0)
+    m = _SENTENCE_END.search(text, end)
+    right_edge = m.start() if m else len(text)
+    before = [w[:6] for w in (x.lower() for x in _WORD.findall(text[left_edge:start])) if w not in _STOP]
+    after = [w[:6] for w in (x.lower() for x in _WORD.findall(re.split(r"[,(]", text[end:right_edge], maxsplit=1)[0]))
+             if w not in _STOP]
+    return before[-3:], after[:2], text[left_edge:right_edge]
+
+
+def _occurrences(text: str, v: Value) -> list[tuple[int, int, Value]]:
+    """Where a passage states v (as a value, or as a number inside one: "10" in "10 minutes")."""
+    norm = re.sub(r"\[\d{1,3}\](?!\()", lambda c: " " * len(c.group()), normalize(text))
+    out = [(k.start, k.start + len(k.text), k) for k in extract(text, passage=True) if _same(v, k)]
+    if v.kind in ("number", "event", "port", "extension"):
+        for m in _TOKEN.finditer(norm):
+            try:
+                if _num(m.group()) == v.key:
+                    out.append((m.start(), m.end(), v))
+            except ValueError:
+                continue
+    return out
+
+
+def _codes(sentence: str) -> set[str]:
+    """Priority and ticket codes of a sentence: what tells "P1 within 15 minutes" from "P2 within 2 hours"."""
+    return {f"{k.kind}:{k.key}" for k in extract(sentence) if k.kind in ("priority", "code")}
+
+
+def _adjacent(answer: str, v: Value, passages: list[str]) -> Value | None:
+    """A value the passages give, but next to other words: the answer's words around it are those of
+    another value of the same kind ("locked after 10 failed attempts" where the source says "locked
+    after 5 failed attempts within 10 minutes"; "P2 ... 15 minuti" where 15 minuti is the P1 time).
+    Returns that other value, or None. It must fit the answer's words clearly better (by two words)."""
+    if v.kind not in _ADJ_KINDS:
+        return None
+    norm = re.sub(r"\[\d{1,3}\](?!\()", lambda c: " " * len(c.group()), normalize(answer))
+    before, after, sentence = _context(norm, v.start, v.start + len(v.text))
+    if len(before) + len(after) < 2:
+        return None
+    codes = _codes(sentence)
+
+    def fit(text: str, a: int, b: int) -> int:
+        pb, pa, psent = _context(text, a, b)
+        score = len(set(before) & set(pb)) + len(set(after) & set(pa))
+        return score + 2 * len(codes & _codes(psent))
+
+    same, rival, rival_v = -1, -1, None
+    for p in passages:
+        norm_p = re.sub(r"\[\d{1,3}\](?!\()", lambda c: " " * len(c.group()), normalize(p))
+        for a, b, _ in _occurrences(p, v):
+            same = max(same, fit(norm_p, a, b))
+        for k in extract(p, passage=True):
+            if k.kind == v.kind and not k.key.startswith(("R", "B")) and not _same(v, k) and k.text in norm_p[k.start:k.start + len(k.text)]:
+                f = fit(norm_p, k.start, k.start + len(k.text))
+                if f > rival:
+                    rival, rival_v = f, k
+    if rival_v is not None and rival >= 2 and rival >= same + 2:
+        return rival_v
+    return None
+
+
 def _same_number(v: Value, k: Value) -> bool:
     return v.kind in ("number", "event", "port", "extension") and k.kind == "_token" and k.key == v.key
 
@@ -444,6 +582,36 @@ def _ip_port(v: Value, pieces) -> bool:
     host, port = v.key.split(":")
     return any(any(k.kind == "ip" and k.key == host for k in vals) and str(int(port)) in _tokens(text)
                for text, _, vals in pieces)
+
+
+# People and places named in the answer: two or more capitalised words ("Paolo Gatti", "Anna De Luca").
+_NAME = re.compile(r"(?<![\w.-])[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+(?:\s+(?:(?:de|di|da|del|della|van|von|der|le|la)\s+)?[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+)+(?![\w-])")
+
+
+def _names(answer: str, passages: list[str]) -> list[dict]:
+    """A name no cited passage gives: another customer's contact, an invented person. Only when a
+    word of it is in none of them (a name the passages write in another order still passes)."""
+    text = " ".join(" ".join(normalize(p).split()).lower() for p in passages)
+    words = set(re.findall(r"[^\W\d_]+", text))
+    out = []
+    norm = normalize(answer)
+    for m in _NAME.finditer(norm):
+        found = m.group()
+        from app.services.answer_check.units import ABBREVIATION
+
+        head = norm[:m.start()]
+        if re.fullmatch(r"[\s>*_#(\[\-\d.)]*", head) or (re.search(r"[.!?:]\s*[*_(\[]*$", head)
+                                                         and not ABBREVIATION.search(head.rstrip())):
+            # At a sentence start the first word is capitalised anyway ("Call Laura Bianchi").
+            found = found.split(None, 1)[1] if " " in found else ""
+            if " " not in found.strip():
+                continue
+        name = " ".join(found.split())
+        if name.lower() in text:
+            continue
+        if any(w.lower() not in words for w in re.findall(r"[^\W\d_]+", name) if len(w) > 2):
+            out.append({"level": [1], "kind": "value", "text": found.strip(), "value_kind": "name"})
+    return out
 
 
 def check(answer: str, cited: dict[int, str], all_passages: list[str]) -> list[dict]:
@@ -469,7 +637,7 @@ def check(answer: str, cited: dict[int, str], all_passages: list[str]) -> list[d
                  or (v.kind == "domain" and v.key in hosts)
                  or _ip_port(v, pieces))
         if found:
-            other = _binding(v, own, pieces)
+            other = _binding(v, own, pieces) or _adjacent(answer, v, all_passages)
             if other is None:
                 continue
             issues.append({"level": [1], "kind": "value", "text": v.text, "value_kind": v.kind,
@@ -488,4 +656,4 @@ def check(answer: str, cited: dict[int, str], all_passages: list[str]) -> list[d
             if d[0] <= 2 and (len(d) == 1 or d[1] > d[0]):
                 issue["expected"] = ranked[0].text
         issues.append(issue)
-    return issues
+    return issues + _names(answer, all_passages)

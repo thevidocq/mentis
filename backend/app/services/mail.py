@@ -46,6 +46,8 @@ def save_smtp(db: Session, data: dict) -> dict:
     for key in ("host", "port", "security", "username", "from_address"):
         if data.get(key) is not None:
             cfg[key] = data[key]
+        elif key in data and key in ("host", "username", "from_address"):
+            cfg[key] = ""  # sent empty: cleared (a key left out keeps its value)
     if data.get("password") is not None:
         # Empty string clears the password.
         cfg["password_enc"] = crypto.encrypt(data["password"]) if data["password"] else None

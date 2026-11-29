@@ -479,6 +479,7 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     reset2fa = [p for p in user_route(w, "POST", A + "/users/{user}/reset-2fa", super_route=True) if p.actor != "sa"]
     reset2fa.append(Probe("sa", "POST", f"{A}/users/{uuid.uuid4()}/reset-2fa", 404))  # allowed: would sign a world user out
     add("POST", "/users/{user_id}/reset-2fa", reset2fa)
+    add("POST", "/users/{user_id}/unlock", user_route(w, "POST", A + "/users/{user}/unlock", allowed=lambda a, t: 409))  # nobody is locked
 
     # Invitations
     add("GET", "/invitations", by_role("GET", A + "/invitations", admins))

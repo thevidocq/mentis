@@ -11,6 +11,7 @@ interface Choice {
   provider_id: string | null; fallback_id: string | null; checker_id: string | null; answer_check: CheckMode;
   editable?: boolean; admin_can_set_llm?: boolean;
   check_max_tokens?: number | null; check_max_tokens_default?: number;
+  version?: string; // sent back on save: a 409 when someone else saved meanwhile
 }
 
 const MODES: [CheckMode, string, string][] = [
@@ -43,7 +44,7 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
       if (!choice) return;
       setChoice(await api<Choice>(`/tenants/${tenantId}/llm`, { method: "PUT", body: {
         provider_id: choice.provider_id, fallback_id: choice.fallback_id, checker_id: choice.checker_id, answer_check: choice.answer_check,
-        check_max_tokens: choice.check_max_tokens ?? null } }));
+        check_max_tokens: choice.check_max_tokens ?? null, version: choice.version } }));
       setMsg({ ok: true, text: "Saved." });
       onSaved?.();
     } catch (e) {
@@ -161,14 +162,14 @@ export function TenantLlm() {
         <p className="muted" style={{ margin: 0 }}>Which AI model writes the answers about this customer. Analysts see the model's name under each answer.</p>
         {current?.is_general && <div className="notice">The General Knowledge Base is shared by all customers. With a customer, answers use that customer's LLM; questions on the General Knowledge Base alone use the platform default.</div>}
         {current && !current.is_general && <div className="card"><div className="card-body"><TenantLlmForm key={current.id} tenantId={current.id} /></div></div>}
-        <TenantUsage />
+        {current && <TenantUsage tenantId={current.id} />}
       </div>
     </>
   );
 }
 
-function TenantUsage() {
-  const { data } = useUsage(30);
+function TenantUsage({ tenantId }: { tenantId: string }) {
+  const { data } = useUsage(30, tenantId);
   if (!data) return null;
   return (
     <>

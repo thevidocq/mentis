@@ -368,8 +368,11 @@ def _import_integrations(db: Session, tenant: Tenant | None, name: str, items: l
             plan.append(f"{label}: different type here, skipped")
         elif cur.config != config:
             moved = connector_schema.rebinds(c, cur.config or {}, config)
-            plan.append(f"{label}: update" + (" (new address or account: credentials to enter again)" if moved and cur.secrets_enc else ""))
+            plan.append(f"{label}: update" + (" (new address or account: turned off, credentials to enter again)"
+                                              if moved and cur.secrets_enc else ""))
             if apply:
                 cur.config = config
                 if moved:
+                    if cur.secrets_enc:
+                        cur.enabled = False  # without its credentials it can only fail in chats
                     integration_svc.instances.store_secrets(cur, {})

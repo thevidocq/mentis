@@ -19,7 +19,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import __version__
-from app.models import Chunk, Document, DocumentVersion, Tenant, VersionPage, VersionStatus
+from app.models import (
+    Chunk,
+    Document,
+    DocumentVersion,
+    Tenant,
+    VersionPage,
+    VersionStatus,
+)
 from app.models.base import utcnow
 from app.services.setup import GENERAL_NAME
 
@@ -77,7 +84,9 @@ def markdown(db: Session, tenant: Tenant, doc: Document, v: DocumentVersion) -> 
     for p in _pages(db, v):
         how = f" (read with OCR, confidence {round(p.ocr_confidence * 100)}%)" if p.method == "ocr" and p.ocr_confidence is not None \
             else " (read with OCR)" if p.method == "ocr" else ""
-        lines += [f"## {p.label}{how}", "", _below((p.text or "").strip()) or "_No text read on this page._", ""]
+        none = "_Hidden sheet: not read (a customer setting can include hidden sheets)._" \
+            if "hidden_sheet" in (p.flags or []) and not (p.text or "").strip() else "_No text read on this page._"
+        lines += [f"## {p.label}{how}", "", _below((p.text or "").strip()) or none, ""]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -113,6 +122,15 @@ class Bundle:
     file: tempfile.SpooledTemporaryFile
     count: int
     skipped: int
+
+
+def _named(doc_name: str, ext: str, clash: set[str] | None = None) -> str:
+    """The export of a document: "Escalation.docx" → "Escalation.md". When two documents share that
+    stem ("IOC.csv" and "IOC.json"), each keeps its own name too ("IOC.csv.json", "IOC.json"), so the
+    CSV's export never takes the name of the JSON document."""
+    if clash and stem(doc_name).lower() in clash:
+        return doc_name if doc_name.lower().endswith("." + ext) else f"{doc_name}.{ext}"
+    return stem(doc_name) + "." + ext
 
 
 def _unique(name: str, used: set[str]) -> str:
@@ -161,15 +179,19 @@ def _zip_all(db: Session, tenant: Tenant, fmt: str, read_original, max_bytes: in
     except Exception:
         out.close()
         raise
+    from collections import Counter
+
+    stems = Counter(stem(doc.name).lower() for doc, _ in rows)
+    clash = {k for k, n in stems.items() if n > 1}
     try:
         for doc, v in rows:
             if fmt == "original":
                 ext = v.original_filename.rsplit(".", 1)[-1].lower() if "." in v.original_filename else v.file_type
                 name, data = _unique(stem(doc.name) + "." + ext, used), read_original(v.storage_key)
             elif fmt == "md":
-                name, data = _unique(stem(doc.name) + ".md", used), markdown(db, tenant, doc, v).encode()
+                name, data = _unique(_named(doc.name, "md", clash), used), markdown(db, tenant, doc, v).encode()
             else:
-                name = _unique(stem(doc.name) + ".json", used)
+                name = _unique(_named(doc.name, "json", clash), used)
                 data = json.dumps(as_json(db, tenant, doc, v), ensure_ascii=False, indent=1).encode()
             written += len(data)
             if written > max_bytes:

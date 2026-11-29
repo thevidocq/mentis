@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from app.connectors.contract import (
+    capped,
     ALERT,
     DEVICE,
     EDR,
@@ -37,7 +38,7 @@ APIS = {"global": "https://api.securitycenter.microsoft.com", "us": "https://api
 HOST = r"[A-Za-z0-9][A-Za-z0-9._-]{0,252}"
 ALERT_ID = r"[A-Za-z0-9][A-Za-z0-9_-]{9,99}"
 IPV4 = r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)"
-IP = IPV4 + r"|[0-9A-Fa-f:]{2,39}"
+IP = IPV4 + r"|[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}"  # IPv6 has colons: "cafe" is a word, not an address
 TENANT = r"[0-9a-fA-F-]{36}|[A-Za-z0-9.-]{3,253}"
 LEVELS = ["Informational", "Low", "Medium", "High"]
 
@@ -97,7 +98,7 @@ class Defender(Connector):
 
     def run(self, ctx: Context, operation: str, args: dict) -> list[Record]:
         if operation == "get_device":
-            return [self._device(m) for m in self._machines(ctx, args["host"])]
+            return capped([self._device(m) for m in self._machines(ctx, args["host"])], 5)
         if operation == "device_alerts":
             machines = self._machines(ctx, args["host"])
             if not machines:
@@ -105,7 +106,7 @@ class Defender(Connector):
             rows = self._get(ctx, f"/api/machines/{quote(str(machines[0].get('id', '')), safe='')}/alerts", {}).get("value") or []
             rows = [a for a in rows if isinstance(a, dict) and a.get("status") != "Resolved"]
             rows.sort(key=lambda a: str(a.get("alertCreationTime") or ""), reverse=True)
-            return [self._alert(a) for a in rows[:5]]
+            return capped([self._alert(a) for a in rows[:6]], 5)
         if operation == "get_alert":
             try:
                 a = self._get(ctx, f"/api/alerts/{quote(args['alert_id'], safe='')}", {"$expand": "evidence"})
@@ -122,10 +123,15 @@ class Defender(Connector):
             rows = [a for a in rows if isinstance(a, dict) and a.get("status") != "Resolved"
                     and (a.get("severity") not in LEVELS or LEVELS.index(a["severity"]) >= floor)]
             rows.sort(key=lambda a: str(a.get("alertCreationTime") or ""), reverse=True)
-            return [self._alert(a) for a in rows[:5]]
+            return capped([self._alert(a) for a in rows[:6]], 5)
         if operation == "ip_info":
             ip = args["ip"]
-            stats = self._get(ctx, f"/api/ips/{quote(ip, safe='')}/stats", {"lookBackHours": "720"})
+            try:
+                stats = self._get(ctx, f"/api/ips/{quote(ip, safe='')}/stats", {"lookBackHours": "720"})
+            except ConnectorError as e:
+                if "404" in str(e):  # never seen in the organization: nothing found, not a failure
+                    return []
+                raise
             fields = {"Devices that communicated with it": clip(stats.get("orgPrevalence"), 20),
                       "First seen": clip(stats.get("orgFirstSeen"), 40), "Last seen": clip(stats.get("orgLastSeen"), 40)}
             return [Record(kind=INDICATOR, id=ip, title="IP address, last 30 days", url=_ip_url(ip),
@@ -169,7 +175,7 @@ class Defender(Connector):
 
     def _machines(self, ctx: Context, host: str) -> list[dict]:
         name = host.lower().replace("'", "")
-        rows = self._get(ctx, "/api/machines", {"$filter": f"startswith(computerDnsName,'{name}')", "$top": "5"}).get("value") or []
+        rows = self._get(ctx, "/api/machines", {"$filter": f"startswith(computerDnsName,'{name}')", "$top": "6"}).get("value") or []
         rows = [m for m in rows if isinstance(m, dict)]
         # The exact name (or its FQDN) first.
         rows.sort(key=lambda m: str(m.get("computerDnsName") or "").lower().split(".")[0] != name.split(".")[0])

@@ -162,7 +162,7 @@ def test_failures_become_a_plain_note(super_admin, desk, fake_llm):
     desk.status = 401
     a = an.post("/api/chats", json={"tenant_id": alfa["id"], "integration_ids": [inst["id"]],
                                     "message": "brute force attacks FAKE-12"}).json()["answer"]
-    assert "*FakeDesk answered 401 (invalid credentials)*" in a["content"]
+    assert "*FakeDesk (Alfa desk) answered 401 (invalid credentials)*" in a["content"]
     assert TOKEN not in a["content"]
     db = next(db_module.get_db())
     ev = db.scalars(select(AuditEvent).where(AuditEvent.action == "integration.called")).all()[-1]

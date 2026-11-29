@@ -16,14 +16,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, require_roles
-from app.core.ratelimit import user_rate_limit
+from app.api.schemas import name_type
 from app.connectors import registry, schema
 from app.connectors.contract import Connector
 from app.core.db import get_db
+from app.core.ratelimit import user_rate_limit
 from app.models import Integration, Role, Tenant, User
 from app.models.base import utcnow
 from app.services import access, integrations
-from app.services.integrations.instances import IntegrationFailed, secrets_of, store_secrets
+from app.services.integrations.instances import (
+    IntegrationFailed,
+    secrets_of,
+    store_secrets,
+)
 from app.services.logs import log_event
 
 router = APIRouter(tags=["integrations"])
@@ -65,7 +70,7 @@ class IntegrationSettingsIn(BaseModel):
 
 class IntegrationIn(BaseModel):
     plugin: str | None = Field(default=None, max_length=64)  # required on create
-    name: str | None = Field(default=None, min_length=1, max_length=80)
+    name: name_type(1, 80) | None = None
     config: dict | None = None   # values of the plugin's schema; secrets omitted = kept, "" = cleared
     enabled: bool | None = None
 
@@ -139,6 +144,32 @@ def _connector(db: Session, plugin: str) -> Connector:
     if c is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "This integration type is not enabled. Ask a super-admin.")
     return c
+
+
+def _address_problem(db: Session, origins: set[str]) -> str | None:
+    """An address written as an IP (or localhost) that the integration could never call: refused when
+    saved, not only at the first lookup. Names are checked when called (DNS can change)."""
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    from app.connectors.http import destination_problem
+
+    private = integrations.allow_private(db)
+    for o in origins:
+        u = urlsplit(o)
+        host = (u.hostname or "").lower()
+        if u.scheme == "http" and not private:
+            return "Plain HTTP is refused: use https (or ask a super-admin to allow private addresses)."
+        if host == "localhost" or host.endswith(".localhost"):
+            return "The address points to a local, link-local (cloud metadata) or reserved address."
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            continue
+        problem = destination_problem(host, private)
+        if problem:
+            return f"The address points to {problem}."
+    return None
 
 
 def _origins(c: Connector, config: dict) -> set[str] | None:
@@ -218,6 +249,9 @@ def create_integration(tenant_id: uuid.UUID, body: IntegrationIn, request: Reque
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
     if _origins(c, config) is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Check the address (or the tenant / region fields).")
+    problem = _address_problem(db, _origins(c, config))
+    if problem:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
     inst = Integration(tenant_id=t.id, plugin=body.plugin, name=body.name.strip(), config=config,
                        enabled=True if body.enabled is None else body.enabled)
     store_secrets(inst, secrets)
@@ -248,12 +282,20 @@ def update_integration(tenant_id: uuid.UUID, integration_id: uuid.UUID, body: In
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
         if _origins(c, config) is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Check the address.")
+        problem = _address_problem(db, _origins(c, config))
+        if problem:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
         # Stored secrets are bound to the address and to the fields that decide whose data they open
         # (tenant id, child CID, account, projects): changing either needs them again.
         resent = {k for k, v in body.config.items() if k in schema.secret_keys(c) and v}
-        if schema.rebinds(c, inst.config or {}, config) and any(k not in resent for k in stored):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
-                                "The address or the account fields changed: enter the credentials again.")
+        if schema.rebinds(c, inst.config or {}, config) and stored:
+            # The stored secrets never follow: only those typed again are kept, so switching the sign-in
+            # method (API key → OAuth) or the deployment works from the form, which shows only the new fields.
+            secrets = {k: v for k, v in secrets.items() if k in resent}
+            required = [k for k in (c.config_schema or {}).get("required", []) if k in schema.secret_keys(c)]
+            if not resent or any(k not in secrets for k in required):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                    "The address or the account fields changed: enter the credentials again.")
         inst.config = config
         store_secrets(inst, secrets)
         changed.append("config")
