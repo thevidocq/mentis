@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-11-29
+
+### Added
+- **Bulk approval in Documents:** checkboxes on the versions waiting for approval under *Needs attention*, **Select all to approve (N)**, then **Approve N** or **Reject N** (`POST /tenants/{id}/documents/versions/bulk`, up to 200). Each version follows the single-version rules (*Approval by another person*, a newer version in use) with its own log entry; those that cannot be done are listed with the reason.
+
 ## [0.6.5] - 2026-11-29
 
 ### Fixed
