@@ -572,6 +572,8 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     add("GET", "/tenants/{tenant_id}/documents/versions/{version_id}/export", tenant_route(w, "GET", V + "/export?format=json"))
     add("GET", "/tenants/{tenant_id}/documents/versions/{version_id}/pages/{index}/image", tenant_route(w, "GET", V + "/pages/{page}/image"))
     add("GET", "/tenants/{tenant_id}/documents/versions/{version_id}/original", tenant_route(w, "GET", V + "/original"))
+    add("POST", "/tenants/{tenant_id}/documents/versions/bulk",  # a foreign version in the list is a failure of its own (test_bulk_approval)
+        tenant_route(w, "POST", D + "/versions/bulk", lambda k, o: {"json": {"action": "approve", "version_ids": [w.ver[k]]}}, obj=False))
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/approve", tenant_route(w, "POST", V + "/approve", allowed_status=409))
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/reject", tenant_route(w, "POST", V + "/reject", allowed_status=409))
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/restore", tenant_route(w, "POST", V + "/restore"))

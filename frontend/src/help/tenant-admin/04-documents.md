@@ -111,6 +111,8 @@ In **Test a question**, type a question an analyst would ask (for example "who i
 
 If **Approve new document versions before publishing** is on in **Settings**, new versions wait in **Waiting approval** and the document shows under *Needs attention*. Check it in **Preview** and **Test a question**, then choose **Approve** or **Reject** at the top. With **Approval by another person** on, the person who uploaded the version can reject it but not approve it.
 
+**Several at once:** under *Needs attention* each version waiting for approval has a checkbox, and **Select all to approve (N)** ticks them all (only the documents the search shows). Then **Approve N** or **Reject N**. Each version follows the same rules as one at a time and has its own entry in the logs; one that cannot be done (your own upload with *Approval by another person*, a newer version already in use) is named with the reason above the list, and the others go ahead. Up to 200 at a time.
+
 ## Rename and delete
 
 From **⋯**:

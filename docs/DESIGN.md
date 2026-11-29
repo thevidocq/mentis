@@ -130,7 +130,7 @@ Uploads run as background jobs; a new version reaches answers only once indexed 
 - Tabs **Preview** (the original page: PDF page image or the PNG/JPEG picture; for the other formats the text read) and **Text read** (the extracted text, with how it was read), one page at a time.
 - Per-page quality flags: native text vs OCR, OCR confidence, tables found, empty or unreadable pages.
 - "Test a question" box scoped to that version (works on pending versions too), showing the passages Mentis would use and their match score.
-- Optional per-tenant approval: the new version stays inactive until the admin approves it. Setting `approval_by_another` (off by default; tenant admins on the Settings page, also with the General Knowledge Base selected; super-admins through the API): the person who uploaded a version (for a version read from a link by the schedule, the person who set the link) cannot approve it (409), only reject it; a self-approval allowed by the setting is logged as a warning (`document.version_approved`, `self_approved`). A version still waiting while a newer version of the same document is in use cannot be approved (409: it would put older content back); it can be rejected. With **Read hidden Excel sheets** on, a workbook read with hidden sheets left out is not a duplicate: uploading the same file again reads them (pages flag a sheet left out as `hidden_sheet`, not `empty`).
+- Optional per-tenant approval: the new version stays inactive until the admin approves it. Setting `approval_by_another` (off by default; tenant admins on the Settings page, also with the General Knowledge Base selected; super-admins through the API): the person who uploaded a version (for a version read from a link by the schedule, the person who set the link) cannot approve it (409), only reject it; a self-approval allowed by the setting is logged as a warning (`document.version_approved`, `self_approved`). A version still waiting while a newer version of the same document is in use cannot be approved (409: it would put older content back); it can be rejected. **Bulk approval** (`POST /tenants/{id}/documents/versions/bulk`, `{action: approve | reject, version_ids}`, up to 200): checkboxes and *Select all to approve* under *Needs attention*; each version goes through the same path as one at a time (permissions, approval by another person, newer version in use), is committed and logged on its own, and the answer lists `done` and `failed` (with the document, version and reason; a version of another customer is only "Version not found."). With **Read hidden Excel sheets** on, a workbook read with hidden sheets left out is not a duplicate: uploading the same file again reads them (pages flag a sheet left out as `hidden_sheet`, not `empty`).
 
 **Versioning**
 
@@ -273,7 +273,6 @@ All eight are in 0.1.0.
 - `#` integrations: SIEM (Microsoft Sentinel, Splunk) and SentinelOne; follow-up chips that pre-select an integration.
 - Daybreak Blue once access is approved.
 - SSO/OIDC.
-- Bulk approval in Documents: select all or some of the versions waiting for approval (checkboxes, "select all") and approve or reject them together; each version keeps its own audit entry and the *Approval by another person* rule.
 
 **Backlog**
 

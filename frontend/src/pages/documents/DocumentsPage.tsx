@@ -6,7 +6,7 @@ import { Icon } from "../../components/Icon";
 import { AddLinkDialog } from "./AddLinkDialog";
 import { DocDetail } from "./DocDetail";
 import { DownloadMenu } from "./DownloadMenu";
-import { DocList } from "./DocList";
+import { DocList, type BulkAction } from "./DocList";
 import { DocOverview } from "./DocOverview";
 import { isBusy } from "./status";
 import "./documents.css";
@@ -65,6 +65,23 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
     const finished = (name: string) => (docs ?? []).some((d) => d.name.toLowerCase() === name.toLowerCase() && !isBusy(d.latest));
     setUploads((u) => (u.some((x) => x.done && finished(x.name)) ? u.filter((x) => !(x.done && finished(x.name))) : u));
   }, [docs]);
+
+  // Approve or reject several waiting versions at once: each one with the usual rules, reported apart.
+  const [bulkNote, setBulkNote] = useState<{ ok: boolean; text: string } | null>(null);
+  async function bulk(action: BulkAction, versionIds: string[]) {
+    setBulkNote(null);
+    try {
+      const r = await api<{ done: string[]; failed: { document: string | null; version: number | null; error: string }[] }>(
+        `${base}/versions/bulk`, { method: "POST", body: { action, version_ids: versionIds } });
+      const verb = action === "approve" ? "approved" : "rejected";
+      const failed = r.failed.map((f) => `${f.document ?? "a version"}${f.version ? ` v${f.version}` : ""}: ${f.error}`);
+      setBulkNote({ ok: failed.length === 0, text: `${r.done.length} ${r.done.length === 1 ? "version" : "versions"} ${verb}.`
+        + (failed.length ? ` Not ${verb}: ${failed.join(" · ")}` : "") });
+    } catch (e) {
+      setBulkNote({ ok: false, text: errorText(e) });
+    }
+    await load();
+  }
 
   // Selected document: in the address (?doc=); none = the overview.
   const wanted = params.get("doc");
@@ -140,7 +157,8 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
         )}
         {loadError && <div className="error doc-error" role="alert">{loadError}</div>}
         {exportError && <div className="error doc-error" role="alert">{exportError}</div>}
-        <DocList docs={docs ?? []} selected={doc?.id ?? null} onSelect={(id) => select(id)} onOverview={() => select(null)} />
+        {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
+        <DocList docs={docs ?? []} selected={doc?.id ?? null} onSelect={(id) => select(id)} onOverview={() => select(null)} onBulk={bulk} />
         <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
       </aside>
       {doc ? (
