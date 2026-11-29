@@ -1,6 +1,7 @@
 """Retention, LLM usage and configuration import/export."""
 
 import json
+import uuid
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -49,14 +50,20 @@ def purge_now(request: Request, db: Session = Depends(get_db), admin: User = Dep
 
 @router.get("/usage")
 def get_usage(days: int = Query(30, ge=1, le=3650), since: datetime | None = None, until: datetime | None = None,
+              tenant_id: uuid.UUID | None = None,
               db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    """Super-admins: every customer. Tenant admins: their own customer only."""
+    """Super-admins: every customer. Tenant admins: their own customers only. tenant_id: one of them."""
     if user.role == Role.ANALYST.value:
         raise HTTPException(403, "Not allowed for your role.")
     until = until or utcnow()
     since = since or until - timedelta(days=days)
     own = {t.id for t in access.managed(db, user)} if user.role == Role.TENANT_ADMIN.value else None
-    data = usage_svc.usage(db, since, until, tenant_ids=own)
+    scope = own
+    if tenant_id is not None:
+        if own is not None and tenant_id not in own:
+            raise HTTPException(404, "Tenant not found.")
+        scope = {tenant_id}
+    data = usage_svc.usage(db, since, until, tenant_ids=scope)
     if own is not None:  # prices and costs are the platform's business
         for r in data["rows"]:
             r["cost_usd"] = None

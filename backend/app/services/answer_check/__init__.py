@@ -18,9 +18,8 @@ Issues: {"level": [1] | [2] | [1, 2], "kind": "value" | "statement" | "uncited" 
 import re
 
 from app.services.answer_check import judge as judge_mod
-from app.services.answer_check import structure
+from app.services.answer_check import structure, values
 from app.services.answer_check import units as units_mod
-from app.services.answer_check import values
 
 MODES = ("warn", "hide", "off")
 DEFAULT_MODE = "warn"
@@ -32,10 +31,11 @@ def mode_of(settings: dict | None) -> str:
     return m if m in MODES else DEFAULT_MODE
 
 
-def _in(statement: str, issues: list[dict]) -> list[dict]:
+def _in(statement: str, issues: list[dict], cites: list[int] | None = None) -> list[dict]:
     """Issues carry their statement, so the chat marks the value in that statement (the same value
-    may appear elsewhere in the answer, correct) and level 2 joins its verdict to the right one."""
-    return [{**i, "statement": statement} for i in issues]
+    may appear elsewhere in the answer, correct) and level 2 joins its verdict to the right one; and
+    the passages it cites (also inherited from its parent), so the flag can open them."""
+    return [{**i, "statement": statement, **({"cites": list(cites)} if cites else {})} for i in issues]
 
 
 # The sentence the answer rules ask for in a partial answer ("The documentation does not cover medium
@@ -54,7 +54,40 @@ def _all_words_cited(text: str, cited: list[str]) -> bool:
     return bool(own) and any(own <= values._stems(p) for p in cited)
 
 
-def level1(content: str, citations: list[dict], passages: dict[int, str]) -> list[dict]:
+def _loose(text: str) -> set[str]:
+    return {w.rstrip("s")[:5] for w in values._stems(text)}
+
+
+def _mostly_in(text: str, passages: list[str]) -> bool:
+    """At least half of the words of `text` (loosely: "hosts" = "host") are in the passages."""
+    own = _loose(text)
+    if len(own) < 3:
+        return True
+    have = set().union(*(_loose(p) for p in passages)) if passages else set()
+    return len(own & have) / len(own) >= 0.5
+
+
+def _customer_also(statement: str, nums: list[int], passages: dict[int, str], general: set[int]) -> str | None:
+    """A statement taken from the General Knowledge Base alone while a passage of the customer's own
+    documentation is about the same thing: on conflicts the customer's procedure wins, so the analyst
+    must look at it ("reset the password" from the playbook, "do not reset passwords" for this customer)."""
+    if not general or not nums or not set(nums) <= general:
+        return None
+    own = values._stems(statement)
+    if len(own) < 3:
+        return None
+    for n, text in passages.items():
+        if n in general:
+            continue
+        for piece in values.segments(text):
+            shared = own & values._stems(piece)
+            if len(shared) >= 3 and len(shared) / len(own) >= 0.5:
+                return (f"taken from the General Knowledge Base, but the customer's own documentation [{n}] also covers this: "
+                        f"check it, the customer's procedure wins (\"{piece.strip()[:120]}\")")
+    return None
+
+
+def level1(content: str, citations: list[dict], passages: dict[int, str], general: set[int] | None = None) -> list[dict]:
     """Values and citations, no model.
 
     - Each statement's values (prose, code blocks, table rows) must be in the passages **that
@@ -83,13 +116,26 @@ def level1(content: str, citations: list[dict], passages: dict[int, str]) -> lis
         if nums:
             own = {n: passages[n] for n in nums if n in passages}
             texts = list(own.values())
-            issues += _in(statement, values.check(u.plain, own, texts))
+            issues += _in(statement, values.check(u.plain, own, texts), nums)
             if u.block == "code":
-                issues += _in(statement, structure.code(u.raw, texts))
+                at = content.find(u.raw)
+                issues += _in(statement, structure.code(u.raw, texts, units_mod.plain(content[:at]) if at > 0 else ""), nums)
             elif u.block == "row" and not u.intro:
-                issues += _in(statement, structure.row(u.plain, texts))
+                issues += _in(statement, structure.row(u.plain, texts), nums)
             elif not u.intro:
-                issues += _in(statement, structure.negation(u.plain, texts))
+                issues += _in(statement, structure.negation(u.plain, texts), nums)
+                issues += _in(statement, structure.prose_rows(u.plain, texts), nums)
+                conflict = _customer_also(u.plain, nums, passages, general or set())
+                if conflict:
+                    issues += _in(statement, [{"level": [1], "kind": "statement", "text": statement, "reason": conflict}], nums)
+                if u.inherited and not _mostly_in(u.plain, texts):
+                    # An item that borrows its parent's citation but whose words are not there ("Wipe the
+                    # SCADA historian." under "When ransomware is confirmed [1]:"): an order of its own.
+                    issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
+            if "[link removed]" in u.plain:
+                # The model wrote an address no passage gives: removed, and said so.
+                issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
+                               "statement": statement})
         elif _NOT_COVERED.search(u.plain):
             continue  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
         elif values.extract(u.plain) or (not u.intro and u.block != "row"
@@ -109,9 +155,15 @@ def level2(cfg: dict, content: str, passages: dict[int, str]) -> tuple[list[dict
     """Statements the checker rejects, as issues (raises llm.LLMError when it cannot check)."""
     units = units_mod.split(content)
     verdict = judge_mod.judge(cfg, units, passages)
-    return [{"level": [2], "kind": "statement", "text": units[v["unit"]].raw,
-             "statement": units[v["unit"]].text or units[v["unit"]].raw, "reason": v["reason"]}
-            for v in verdict.unsupported], verdict
+    return [_level2_issue(units[v["unit"]], v["reason"]) for v in verdict.unsupported], verdict
+
+
+def _level2_issue(u, reason) -> dict:
+    if u.block == "row":
+        # A table row is marked on its first cell, inside the row the analyst sees ("Role: ..." is not in the text).
+        first = next((c.strip() for c in u.text.strip().strip("|").split("|") if c.strip()), u.text)
+        return {"level": [2], "kind": "statement", "text": units_mod.plain(first), "statement": u.text, "reason": reason}
+    return {"level": [2], "kind": "statement", "text": u.raw, "statement": u.text or u.raw, "reason": reason}
 
 
 def merge(l1: list[dict], l2: list[dict]) -> list[dict]:
@@ -122,7 +174,7 @@ def merge(l1: list[dict], l2: list[dict]) -> list[dict]:
     l2 = list({(s["kind"], s.get("statement") or s["text"]): s for s in l2}.values())  # named twice
     for s in l2:
         key = s.get("statement") or s["text"]
-        same = [i for i in out if i["kind"] in ("value", "uncited") and i.get("level") != [2]
+        same = [i for i in out if i["kind"] in ("value", "uncited", "statement") and i.get("level") != [2]
                 and (i.get("statement") or i["text"]) == key]
         if same:
             for i in same:

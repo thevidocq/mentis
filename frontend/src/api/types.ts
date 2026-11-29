@@ -165,6 +165,7 @@ export interface ChatMessage {
   feedback: 1 | -1 | null;
   created_at: string;
   check?: AnswerCheck | null;
+  guide?: boolean;   // the reply to a greeting: what can be asked (no "Not found" badge)
 }
 
 /** Answer check: level 1 (values in the sources) and level 2 (a model checks each statement). */
@@ -175,6 +176,9 @@ export interface CheckIssue {
   expected?: string;
   reason?: string;
   statement?: string;   // a value issue: the statement it was found in
+  value_kind?: string;  // "phone", "command", "role" (a cell of another table row), "name", "url"...
+  elsewhere?: boolean;  // the value is in the sources, but for another fact
+  cites?: number[];     // the passages the statement cites (also inherited from its parent)
 }
 
 export interface AnswerCheck {
@@ -183,7 +187,7 @@ export interface AnswerCheck {
   issues: CheckIssue[];
   checker: { name: string; model: string } | null;
   hidden?: boolean;
-  rewritten?: boolean;
+  rewritten?: boolean;     // hide mode: a first draft failed the check and was written again
 }
 
 export interface ChatSummary {

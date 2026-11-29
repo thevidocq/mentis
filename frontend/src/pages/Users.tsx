@@ -21,14 +21,16 @@ export function Users() {
   const [notice, setNotice] = useState<string | null>(null);
   const [resetLink, setResetLink] = useState<{ email: string; url: string; hours: number } | null>(null);
 
+  const { current } = useCurrentTenant();
+  // Tenant admins: the users of the customer chosen in the selector. Super-admins: everyone.
+  const only = !isSuper && current ? current.id : null;
   const load = useCallback(() => {
-    Promise.all([api<AdminUser[]>("/users"), api<Invitation[]>("/invitations"), api<Tenant[]>("/tenants")])
-      .then(([u, i, t]) => { setUsers(u); setInvites(i); setTenants(t); })
+    Promise.all([api<AdminUser[]>(only ? `/users?tenant_id=${only}` : "/users"), api<Invitation[]>("/invitations"), api<Tenant[]>("/tenants")])
+      .then(([u, i, t]) => { setUsers(u); setInvites(only ? i.filter((x) => x.all_tenants || x.tenants.some((r) => r.id === only)) : i); setTenants(t); })
       .catch((e) => setError(errorText(e)));
-  }, []);
+  }, [only]);
   useEffect(load, [load]);
 
-  const { current } = useCurrentTenant();
   const canGiveAll = isSuper || !!me?.all_tenants;
   const scope = (role: Role, list: TenantRef[], all: boolean) => {
     if (role === "super_admin") return "Platform";
@@ -41,6 +43,14 @@ export function Users() {
     try {
       await api(`/users/${u.id}/reset-2fa`, { method: "POST" });
       setNotice(`2FA reset for ${u.email}. They will set up the authenticator again at next sign-in.`);
+      load();
+    } catch (e) { setError(errorText(e)); }
+  }
+
+  async function unlock(u: AdminUser) {
+    try {
+      await api(`/users/${u.id}/unlock`, { method: "POST" });
+      setNotice(`${u.email} is unlocked and can sign in again.`);
       load();
     } catch (e) { setError(errorText(e)); }
   }
@@ -84,8 +94,9 @@ export function Users() {
                   <td>
                     <div className="actions">
                       <button className="icon-btn" aria-label={`Edit ${u.email}`} onClick={() => setEditing(u)}><Icon name="pencil" /></button>
+                      {u.locked && u.id !== me?.id && <button className="icon-btn" aria-label={`Unlock ${u.email}`} title="Unlock" onClick={() => unlock(u)}><Icon name="unlock" /></button>}
                       {u.id !== me?.id && u.is_active && <button className="icon-btn" aria-label={`Password reset link for ${u.email}`} title="Password reset link" onClick={() => passwordLink(u)}><Icon name="mail" /></button>}
-                      {isSuper && <button className="icon-btn" aria-label={`Reset 2FA for ${u.email}`} title="Reset 2FA" onClick={() => resetTwoFactor(u)}><Icon name="key" /></button>}
+                      {isSuper && u.id !== me?.id && <button className="icon-btn" aria-label={`Reset 2FA for ${u.email}`} title="Reset 2FA" onClick={() => resetTwoFactor(u)}><Icon name="key" /></button>}
                       <button className="icon-btn danger" aria-label={`Delete ${u.email}`} disabled={u.id === me?.id} onClick={() => setDeleting(u)}><Icon name="trash" /></button>
                     </div>
                   </td>

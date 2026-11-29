@@ -1,6 +1,6 @@
 # Integrations
 
-**Integrations** in the left menu connects your customer's ticketing, EDR and identity tools. In a chat on this customer, analysts choose them with `#`: Mentis reads tickets, devices, alerts and users at the moment of the question and answers with a link to each record.
+**Integrations** in the left menu connects your customer's ticketing, EDR and identity tools. In a chat on this customer, analysts choose them with `#`: Mentis reads tickets, devices, alerts and users at the moment of the question and answers with a link to each record the product gives one for (Trend Vision One endpoints have none). When a product has more results than the few read, the answer says the list may be incomplete. Deleting an integration does not change the answers already given with it.
 
 Integrations are **read only**: Mentis never creates, changes or closes anything in these systems. Use an account (or API client) with read permissions only.
 
@@ -13,7 +13,7 @@ Integrations are **read only**: Mentis never creates, changes or closes anything
 
 Credentials are stored encrypted and never shown again: leave a credential empty when editing to keep it. They are sent only to the address and the account they were saved for: if you change the address or a field that decides whose data they open (tenant ID, client ID, child CID, account e-mail, projects, region), enter the credentials again.
 
-Addresses: HTTPS, the address only (no user name, `?` or `#`), e.g. `https://acme.service-now.com`. Private network addresses and plain HTTP work only if a super-admin allows them (on-premise systems). Test and Try a lookup are not available while the customer is disabled.
+Addresses: HTTPS, the address only (no user name, `?` or `#`), e.g. `https://acme.service-now.com`. Private network addresses and plain HTTP work only if a super-admin allows them (on-premise systems); an IP address that could never be called is refused when you save. Changing the address or the account fields, or the sign-in method (API key → OAuth, Cloud → Data Center), asks only for the credentials of the new choice: the stored ones are removed. Test and Try a lookup are not available while the customer is disabled.
 
 ## What analysts get
 

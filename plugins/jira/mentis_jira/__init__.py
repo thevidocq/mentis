@@ -10,6 +10,7 @@ import base64
 import re
 
 from app.connectors.contract import (
+    capped,
     TICKET,
     TICKETING,
     Connector,
@@ -104,7 +105,7 @@ class Jira(Connector):
                   match={"key": r"\b(?!(?:" + NOT_KEYS + r")-)" + KEY + r"\b"}),
         Operation("search_issues", "Search issues", "Search issues by words in summary, description and comments, newest first.",
                   TICKET, {"query": Param("search words", max_length=100, identifier=False),
-                           "scope": Param("open (default) or all", required=False, pattern=r"(?i)open|all")}),
+                           "scope": Param("open (default) or all", required=False, pattern=r"(?i)open|all", identifier=False)}),
         Operation("issues_for_host", "Open issues of a host", "Open issues that mention a host name.",
                   TICKET, {"host": Param("host name", pattern=HOST, max_length=253)}),
     )
@@ -186,8 +187,15 @@ class Jira(Connector):
             jql += f" AND project in ({', '.join(projects)})"
         jql += " ORDER BY updated DESC"
         path = "/search/jql" if self._cloud(ctx) else "/search"
-        data = self._get(ctx, path, {"jql": jql, "fields": ",".join(self._fields(ctx)), "maxResults": "5"})
-        return [self._record(ctx, i) for i in (data.get("issues") or [])[:5] if isinstance(i, dict)]
+        data = self._get(ctx, path, {"jql": jql, "fields": ",".join(self._fields(ctx)), "maxResults": "6"})
+        issues = [i for i in (data.get("issues") or []) if isinstance(i, dict)]
+        records = capped([self._record(ctx, i) for i in issues[:6]], 5)
+        total = data.get("total")
+        more = (data.get("isLast") is False or bool(data.get("nextPageToken"))
+                or (isinstance(total, int) and total > len(records)))
+        if records and more:  # Cloud says isLast / nextPageToken, Data Center the total
+            records[-1].more = True
+        return records
 
     def _record(self, ctx: Context, issue: dict) -> Record:
         f = issue.get("fields") or {}

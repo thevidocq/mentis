@@ -19,21 +19,22 @@ If SMTP is configured, the user receives an email. Otherwise Mentis shows the li
 
 - **Active**: signed in at least once with 2FA
 - **2FA not set up**: has a password but has not completed the first sign-in
-- **Locked**: too many failed attempts (unlocks after 15 minutes)
+- **Locked**: too many failed attempts (unlocks after 15 minutes, or with the unlock icon). Sessions already open keep working: a lockout stops new sign-ins, so a stranger guessing passwords cannot sign the user out
 - **Disabled**: cannot sign in
 
 ## Edit, disable, delete
 
 - Pencil icon: change name, role, customers, or turn the account off. Disabling, changing the role or the customers signs the user out everywhere. Past answers that used a customer the user no longer has are hidden in its chats.
 - Envelope icon: **password reset link** for a user who forgot the password. It is emailed when SMTP works, otherwise shown to copy and send yourself; it works once for 24 hours, and the user still needs the authenticator app.
-- Key icon: **reset 2FA** when a user lost their phone.
+- Open-lock icon (locked accounts only): **unlock** before the 15 minutes are over. A password reset link unlocks the account too.
+- Key icon: **reset 2FA** when a user lost their phone. Not on your own row: ask another super-admin.
 - Trash icon: delete the user.
 
-The last active super-admin cannot be disabled, demoted or deleted, and nobody can delete themselves.
+The last active super-admin cannot be disabled, demoted or deleted, and nobody can delete themselves, disable themselves or change their own role.
 
 ## Who manages whom
 
-Tenant admins also invite and edit tenant admins and analysts, but only with customers they have themselves. A tenant admin with **All customers** can give all customers. Tenant admins never see or change super-admins, nor users who have customers they do not have. Everything is recorded in **Logs**.
+Tenant admins also invite and edit tenant admins and analysts, but only with customers they have themselves. A tenant admin with **All customers** can give all customers. A tenant admin who manages the General Knowledge Base can invite another one for it alone. Tenant admins never see or change super-admins, nor users who have customers they do not have. Everything is recorded in **Logs**.
 
 ## Users with several customers
 

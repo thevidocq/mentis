@@ -75,7 +75,8 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, db: Sess
         content = new_role in rules.CONTENT_ROLES
         new_all = (body.all_tenants if body.all_tenants is not None else target.all_tenants) if content else False
         new_ids = (body.tenant_ids if body.tenant_ids is not None else list(target.tenant_ids)) if content else []
-        if target.id == actor.id and actor.role != Role.SUPER_ADMIN.value:
+        demotes_self = new_role != target.role and not rules.is_last_super_admin(db, target)  # the last one: 400 below
+        if target.id == actor.id and (actor.role != Role.SUPER_ADMIN.value or demotes_self):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot change your own role or customers.")
         try:
             tenants = rules.check_role_assignment(db, actor, new_role, new_ids, new_all)
@@ -128,9 +129,22 @@ def delete_user(user_id: uuid.UUID, request: Request, db: Session = Depends(get_
     log_event(db, "user.deleted", level="warning", actor=actor, tenant_id=tid, target=email, ip=client_ip(request))
 
 
+@router.post("/{user_id}/unlock", status_code=status.HTTP_204_NO_CONTENT)
+def unlock(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), actor: User = Depends(admins)) -> None:
+    """Clear a sign-in lockout (too many failed attempts) before it expires."""
+    target = _target(db, actor, user_id)
+    if not sessions.is_locked(target):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This account is not locked.")
+    target.locked_until, target.failed_logins = None, 0
+    db.commit()
+    log_event(db, "user.unlocked", actor=actor, tenant_id=rules.single_tenant(target), target=target.email, ip=client_ip(request))
+
+
 @router.post("/{user_id}/reset-2fa", status_code=status.HTTP_204_NO_CONTENT)
 def reset_2fa(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), actor: User = Depends(super_admin)) -> None:
     target = _target(db, actor, user_id)
+    if target.id == actor.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot reset your own 2FA: ask another super-admin.")
     target.totp_secret_enc, target.totp_enabled, target.totp_last_step = None, False, None
     db.commit()
     sessions.revoke_all_sessions(db, target)

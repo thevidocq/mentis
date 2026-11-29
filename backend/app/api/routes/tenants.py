@@ -3,11 +3,12 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, current_user, require_roles
+from app.api.schemas import name_type
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import Role, Tenant, User
@@ -32,12 +33,12 @@ class TenantOut(BaseModel):
 
 
 class TenantCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    name: name_type(2, 120)
     status: str = "onboarding"
 
 
 class TenantUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=120)
+    name: name_type(2, 120) | None = None
     status: str | None = None
     settings: dict | None = None
 
@@ -105,7 +106,10 @@ def update_tenant(
     is_own_admin = access.administers(db, user, tenant_id)
     if not (is_super or is_own_admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed.")
-    tenant = _get(db, tenant_id)
+    # Locked until the commit: two admins saving different settings at once both keep their change.
+    tenant = db.get(Tenant, tenant_id, with_for_update=True, populate_existing=True)
+    if tenant is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
     changes: dict = {}
 
     if body.name is not None or body.status is not None:
@@ -117,26 +121,36 @@ def update_tenant(
                 raise HTTPException(422, "The name must be 2 to 120 characters.")
             if svc.name_taken(db, name, exclude_id=tenant.id):
                 raise HTTPException(status.HTTP_409_CONFLICT, "A tenant with this name already exists.")
-            changes["name"] = [tenant.name, name]
-            tenant.name = name
+            if name != tenant.name:
+                changes["name"] = [tenant.name, name]
+                tenant.name = name
         if body.status is not None:
             if body.status not in svc.STATUSES:
                 raise HTTPException(422, f"Status must be one of: {', '.join(sorted(svc.STATUSES))}.")
             if tenant.is_global and body.status != "active":
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, "The General Knowledge Base is always active.")
-            changes["status"] = [tenant.status, body.status]
-            tenant.status = body.status
+            if body.status != tenant.status:
+                changes["status"] = [tenant.status, body.status]
+                tenant.status = body.status
 
     if body.settings is not None:
         if not is_super and PLATFORM_SETTINGS & body.settings.keys():
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super-admin can change this setting.")
+        if tenant.is_global and set(body.settings) - svc.GENERAL_SETTINGS:
+            raise HTTPException(422, "The General Knowledge Base has only these settings: "
+                                f"{', '.join(sorted(svc.GENERAL_SETTINGS))}.")
+        before = svc.merge_settings(tenant.settings or {}, {})
         try:
             tenant.settings = svc.merge_settings(tenant.settings or {}, body.settings)
         except ValueError as e:
             raise HTTPException(422, str(e)) from None
-        changes["settings"] = body.settings
+        changed = {k: v for k, v in body.settings.items() if before.get(k) != v}
+        if changed:
+            changes["settings"] = changed
 
     db.commit()
+    if not changes:
+        return _out(db, tenant)  # nothing changed: nothing to log or forward
     log_event(db, "tenant.updated", actor=user, tenant_id=tenant.id, target=tenant.name, ip=client_ip(request), detail=changes)
     return _out(db, tenant)
 
@@ -153,4 +167,5 @@ def delete_tenant(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type the exact tenant name to confirm.")
     name, tid = tenant.name, tenant.id
     svc.delete_tenant(db, tenant)
-    log_event(db, "tenant.deleted", level="warning", actor=admin, tenant_id=tid, target=name, ip=client_ip(request))
+    log_event(db, "tenant.deleted", level="warning", actor=admin, tenant_id=tid, target=name, ip=client_ip(request),
+              tenant_name=name)

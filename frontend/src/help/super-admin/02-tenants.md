@@ -27,7 +27,7 @@ The same window chooses the customer's **Integration lookups**: *Standard* (defa
 
 ## Delete
 
-Use the trash icon and type the exact tenant name to confirm. This removes the tenant's users, pending invitations, documents, vectors and every chat about it (also analysts' chats). Integrations will be removed too once available. Logs are kept according to retention.
+Use the trash icon and type the exact tenant name to confirm. This removes its users who have no other customer (the others just lose it), its pending invitations, documents, vectors and every chat about it (also analysts' chats). Its integrations and their credentials are removed too. Logs are kept according to retention and still name the customer.
 
 ## The General Knowledge Base
 

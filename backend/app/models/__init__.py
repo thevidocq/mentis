@@ -3,6 +3,7 @@
 from app.models.audit import AuditEvent
 from app.models.base import Base
 from app.models.chat import Chat, ChatMessage
+from app.models.chat_share import ChatShare
 from app.models.document import (
     Approval,
     Chunk,
@@ -13,7 +14,6 @@ from app.models.document import (
 )
 from app.models.integration import Integration
 from app.models.invitation import Invitation
-from app.models.chat_share import ChatShare
 from app.models.llm import LlmProvider
 from app.models.password_reset import PasswordReset
 from app.models.platform_setting import PlatformSetting

@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlsplit
 
 from app.connectors.contract import (
+    capped,
     ALERT,
     DEVICE,
     EDR,
@@ -31,6 +32,7 @@ APIS = {"us": "https://api.xdr.trendmicro.com", "eu": "https://api.eu.xdr.trendm
 HOST = r"[A-Za-z0-9][A-Za-z0-9._-]{0,252}"
 ALERT_ID = r"WB-\d{1,10}-\d{8}-\d{3,10}"
 LEVELS = ["low", "medium", "high", "critical"]
+ALERT_PAGES = 5  # workbench pages read per lookup (the host filter runs on them)
 
 
 def _trend_link(url) -> str | None:
@@ -85,11 +87,12 @@ class VisionOne(Connector):
             name = args["host"].replace("'", "")
             items = self._get(ctx, "/v3.0/endpointSecurity/endpoints", {"top": "10"},
                               {"TMV1-Filter": f"endpointName eq '{name}'"}).get("items") or []
-            return [self._endpoint(e) for e in items[:5] if isinstance(e, dict)]
+            return capped([self._endpoint(e) for e in items[:6] if isinstance(e, dict)], 5)
         if operation == "endpoint_alerts":
             host = args["host"].lower()
-            rows = [a for a in self._alerts(ctx, days=30) if host in _hosts(a)]
-            return [self._alert(a) for a in rows[:5]]
+            alerts, complete = self._alerts(ctx, days=30)
+            rows = [a for a in alerts if host in _hosts(a) or host in {h.split(".")[0] for h in _hosts(a)}]
+            return self._found(rows, complete, f"alerts of {args['host']}")
         if operation == "get_alert":
             try:
                 a = self._get(ctx, f"/v3.0/workbench/alerts/{quote(args['alert_id'], safe='')}", {})
@@ -101,9 +104,10 @@ class VisionOne(Connector):
         if operation == "open_alerts":
             level = (args.get("min_severity") or "low").lower()
             floor = LEVELS.index(level) if level in LEVELS else 0
-            rows = [a for a in self._alerts(ctx, days=7) if str(a.get("status") or "").lower() != "closed"
+            alerts, complete = self._alerts(ctx, days=7)
+            rows = [a for a in alerts if str(a.get("status") or "").lower() != "closed"
                     and (str(a.get("severity") or "").lower() not in LEVELS or LEVELS.index(str(a["severity"]).lower()) >= floor)]
-            return [self._alert(a) for a in rows[:5]]
+            return self._found(rows, complete, "open alerts")
         raise ConnectorError(f"Unknown operation {operation}", retryable=False)
 
     # --- Requests --------------------------------------------------------------------------
@@ -120,13 +124,44 @@ class VisionOne(Connector):
             raise ConnectorError("Vision One returned an unexpected answer")
         return body
 
-    def _alerts(self, ctx: Context, days: int) -> list[dict]:
+    def _alerts(self, ctx: Context, days: int) -> tuple[list[dict], bool]:
+        """The alerts of the period, newest first, following nextLink for up to ALERT_PAGES pages:
+        (alerts, complete). The host filter runs here, so a page left unread could hold a match."""
         now = datetime.now(UTC)
         params = {"startDateTime": (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "endDateTime": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "dateTimeTarget": "createdDateTime",
                   "orderBy": "createdDateTime desc"}
-        items = self._get(ctx, "/v3.0/workbench/alerts", params).get("items") or []
-        return [a for a in items if isinstance(a, dict)]
+        body = self._get(ctx, "/v3.0/workbench/alerts", params)
+        items = list(body.get("items") or [])
+        for _ in range(ALERT_PAGES - 1):
+            nxt = body.get("nextLink")
+            if not isinstance(nxt, str) or not nxt:
+                break
+            body = self._get_link(ctx, nxt)
+            items += list(body.get("items") or [])
+        return [a for a in items if isinstance(a, dict)], not body.get("nextLink")
+
+    def _found(self, rows: list[dict], complete: bool, what: str) -> list[Record]:
+        records = capped([self._alert(a) for a in rows[:6]], 5)
+        if not complete:
+            if not records:  # a match could be in a page not read: never "nothing found"
+                raise ConnectorError(f"{PRODUCT}: too many alerts in the period to search all of them for {what}; "
+                                     "check in the console", retryable=False, public=True)
+            records[-1].more = True
+        return records
+
+    def _get_link(self, ctx: Context, url: str) -> dict:
+        """A nextLink of the API: only on the region's own address (SafeHttp refuses any other)."""
+        if not url.startswith(self._api(ctx.config) + "/"):
+            raise ConnectorError(f"{PRODUCT}: unexpected next page address", retryable=False)
+        headers = {"Accept": "application/json", "Authorization": f"Bearer {ctx.secrets['api_key']}"}
+        r = ctx.http.request("GET", url, headers=headers)
+        if r.status != 200:
+            raise status_error(PRODUCT, r.status)
+        body = r.json()
+        if not isinstance(body, dict):
+            raise ConnectorError("Vision One returned an unexpected answer")
+        return body
 
     # --- Records ---------------------------------------------------------------------------
 

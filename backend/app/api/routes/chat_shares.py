@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, require_roles
-from app.api.routes.chats import MessageOut, _msg, _own_chat, _scope_name
+from app.api.routes.chats import MessageOut, _msg, _own_chat, _scope_name, _scope_usable
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import hash_token, new_session_token
@@ -78,6 +78,8 @@ def share_state(chat_id: uuid.UUID, db: Session = Depends(get_db), user: User = 
 def create_share(chat_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(readers)) -> ShareOut:
     """A new link replaces the chat's previous one."""
     chat = _own_chat(db, user, chat_id)
+    if not _scope_usable(db, chat, user):  # its answers are hidden from the owner: never shared on
+        raise HTTPException(status.HTTP_409_CONFLICT, "The customer of this chat is no longer available. Start a new chat.")
     db.execute(update(ChatShare).where(ChatShare.chat_id == chat.id, ChatShare.revoked_at.is_(None)).values(revoked_at=utcnow()))
     token = new_session_token()
     expires = utcnow() + timedelta(days=get_settings().chat_share_days)
@@ -112,16 +114,19 @@ def view_shared(token: str, request: Request, db: Session = Depends(get_db), use
     msgs = db.scalars(select(ChatMessage).where(ChatMessage.chat_id == chat.id)
                       .order_by(ChatMessage.created_at, ChatMessage.role.desc())).all()
     vis = chat_visibility.Visibility(db, user)  # what the VIEWER may read
+    if chat.scope_tenant_id is None:
+        # A disabled customer closes the links of its own chats: its answers in "All customers" chats too.
+        vis.visible -= set(db.scalars(select(Tenant.id).where(Tenant.status == "disabled")))
     out, hidden, first_hidden = [], 0, False
     for i, m in enumerate(msgs):
         if m.role == "user":
             answer = msgs[i + 1] if i + 1 < len(msgs) and msgs[i + 1].role == "assistant" else None
-            if answer is not None and vis.reason(chat, answer) == "access":
+            if answer is not None and vis.blocked(chat, answer):
                 hidden += 1
                 first_hidden = first_hidden or not out
                 continue  # the question could reveal the other customer too
             out.append(_msg(m))
-        elif vis.reason(chat, m) != "access":
+        elif not vis.blocked(chat, m):
             # A removed answer (deleted documentation) stays, with its note: nothing about access.
             out.append(_msg(m, vis.reason(chat, m)).model_copy(update={"feedback": None}))  # the owner's rating stays private
     log_event(db, "chat.share_viewed", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=client_ip(request),

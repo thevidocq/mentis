@@ -12,6 +12,7 @@ import time
 from urllib.parse import quote
 
 from app.connectors.contract import (
+    capped,
     TICKET,
     TICKETING,
     Connector,
@@ -76,7 +77,7 @@ class ServiceNow(Connector):
                   match={"number": r"\b" + NUMBER + r"\b"}),
         Operation("search_tickets", "Search tickets", "Search tickets by words in the short description or description, newest first.",
                   TICKET, {"query": Param("search words", max_length=100, identifier=False),
-                           "scope": Param("open (default) or all", required=False, pattern=r"(?i)open|all")}),
+                           "scope": Param("open (default) or all", required=False, pattern=r"(?i)open|all", identifier=False)}),
         Operation("tickets_for_host", "Open tickets of a host", "Open tickets about a host (configuration item name).",
                   TICKET, {"host": Param("host name", pattern=HOST, max_length=253)}),
     )
@@ -169,9 +170,9 @@ class ServiceNow(Connector):
 
     def _query(self, ctx: Context, table: str, query: str, limit: int) -> list[Record]:
         rows = self._get(ctx, f"/api/now/table/{table}", {
-            "sysparm_query": query, "sysparm_limit": str(limit), "sysparm_display_value": "true",
+            "sysparm_query": query, "sysparm_limit": str(limit + 1), "sysparm_display_value": "true",
             "sysparm_exclude_reference_link": "true", "sysparm_fields": ",".join(self._fields(ctx))})
-        return [self._record(ctx, table, row) for row in rows]
+        return capped([self._record(ctx, table, row) for row in rows], limit)  # one more asked: a cut list says so
 
     def _record(self, ctx: Context, table: str, row: dict) -> Record:
         def val(key):

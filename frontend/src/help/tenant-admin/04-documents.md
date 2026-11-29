@@ -80,11 +80,11 @@ Uploading a file with the **same name** as an existing document (or with **Uploa
 
 A failed or rejected version never replaces the one in use.
 
-**Identical files are refused**, whatever their name and type: Mentis compares the content (SHA-256 of the file) with every document and version of the customer and says which one it matches: *identical to Escalation.pdf v2* (already uploaded under another name), *identical to the active version*, *waiting for approval* (approve or reject that one), or an older version (restore it from **Versions** instead of uploading it again). Versions that could not be read or were rejected do not count: you can upload the same file again. Another customer may hold the same file. A file saved again by its program (for example a Word document reopened and saved) usually has a different fingerprint even with the same text, so it is accepted as a new version.
+**Identical files are refused**, whatever their name and type: Mentis compares the content (SHA-256 of the file) with every document and version of the customer and says which one it matches: *identical to Escalation.pdf v2* (already uploaded under another name), *identical to the active version*, *waiting for approval* (approve or reject that one), or an older version (restore it from **Versions** instead of uploading it again). Versions that could not be read or were rejected do not count: you can upload the same file again. With **Read hidden Excel sheets** on, a workbook read with hidden sheets left out does not count either, so uploading it again reads them. Another customer may hold the same file. A file saved again by its program (for example a Word document reopened and saved) usually has a different fingerprint even with the same text, so it is accepted as a new version.
 
 If the worker stops in the middle of a document (restart, crash, timeout), the version becomes **Failed** with "Processing was interrupted" within about half an hour: use **Retry**. A version left **Queued** because its job was lost is queued again automatically.
 
-The **Versions** tab lists them all: **View** one in the preview, download it, **Make active** an older one, approve, reject or retry.
+The **Versions** tab lists them all: **View** one in the preview, download it, **Make active** an older one, approve, reject or retry. A version still waiting while a **newer** one is in use cannot be approved (it would put older content back): it shows *Newer version in use*; reject it, and upload it again if its content is still needed.
 
 ## Preview and Text read: check what Mentis read
 

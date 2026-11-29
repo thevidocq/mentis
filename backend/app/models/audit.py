@@ -22,6 +22,8 @@ class AuditEvent(IdMixin, Base):
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
     actor_email: Mapped[str | None] = mapped_column(String(254))
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    # The customer's name when the event was written: kept after the customer is deleted or renamed.
+    tenant_name: Mapped[str | None] = mapped_column(String(200))
     target: Mapped[str | None] = mapped_column(String(200))
     ip: Mapped[str | None] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)

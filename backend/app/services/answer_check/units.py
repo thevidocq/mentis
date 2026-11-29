@@ -24,6 +24,20 @@ _CITE = re.compile(r"\[(\d{1,3})\]")
 _NUMBERED = re.compile(r"^\s*\d+[.)]\s+")
 _BOLD_LINE = re.compile(r"^\*\*[^*]+\*\*\s*(?:\[\d{1,3}\]\s*)*:?\s*$")
 _SENT = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ*\"“(])")
+# Titles and abbreviations do not end a sentence: "il dott. Luca Ferri", "Mr. Smith", "Tel. 0461...".
+ABBREVIATION = re.compile(r"(?i)(?:^|[\s(])(?:dott|dott\.ssa|dr|prof|ing|sig|sigg|sig\.ra|avv|geom|rag|mr|mrs|ms|st|nr|no|"
+                          r"n|vs|ca|approx|ext|int|tel|fig|art|cap|e\.g|i\.e|cf|rif)\.$")
+
+
+def sentences(text: str) -> list[str]:
+    """`text` split at sentence ends, not after a title or an abbreviation."""
+    out: list[str] = []
+    for part in _SENT.split(text):
+        if out and ABBREVIATION.search(out[-1]):
+            out[-1] = f"{out[-1]} {part}"
+        else:
+            out.append(part)
+    return out
 _ROW = re.compile(r"^\s*\|.*\|\s*$")            # as the chat: starts and ends with a pipe
 _SEPARATOR = re.compile(r"^\s*\|[\s\-:|]+\|\s*$")
 BLOCKS = ("code", "row", "rowhead", "skip")    # lines that are not prose
@@ -256,7 +270,7 @@ def split(answer: str) -> list[Unit]:
             else:
                 units.append(Unit(raw=raw, cites=list(effective[i] or answer_cites), inherited=not line.cites, text=line.text, block="row"))
             continue
-        parts = _SENT.split(line.text)
+        parts = sentences(line.text)
         for k, part in enumerate(parts):
             cites = [int(n) for n in _CITE.findall(part)]
             # Up to the first citation or the end, without closing punctuation: the exact text to find

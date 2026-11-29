@@ -6,7 +6,16 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Chat, ChatMessage, Chunk, Document, DocumentVersion, Tenant, User, VersionPage
+from app.models import (
+    Chat,
+    ChatMessage,
+    Chunk,
+    Document,
+    DocumentVersion,
+    Tenant,
+    User,
+    VersionPage,
+)
 from app.models.base import utcnow
 from app.services import embeddings
 

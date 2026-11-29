@@ -51,8 +51,13 @@ def check_role_assignment(db: Session, actor: User, role: str, tenant_ids: list[
     if actor.role == Role.SUPER_ADMIN.value:
         return tenants
     # A tenant admin creates tenant admins and analysts, with only the customers it has itself.
-    if role in CONTENT_ROLES and access.covers_person(db, actor, {t.id for t in tenants}, all_tenants):
+    if role not in CONTENT_ROLES:
+        raise RuleError(403, "Only a super-admin can give the super-admin role.")
+    ids = {t.id for t in tenants}
+    if access.covers_person(db, actor, ids, all_tenants):
         return tenants
+    if not [t for t in tenants if not t.is_global] and not all_tenants and access.covers(db, actor, ids, False):
+        raise RuleError(403, "A user without customers can be managed only by a super-admin or an admin of all customers.")
     raise RuleError(403, "You can only give customers you have yourself.")
 
 

@@ -82,7 +82,7 @@ def _filtered(kind: str | None, level: str | None, tenant_id: str | None, action
 
 def _out(e: AuditEvent, names: dict) -> LogOut:
     return LogOut(id=e.id, ts=e.ts, kind=e.kind, level=e.level, action=e.action, actor_email=e.actor_email,
-                  tenant_id=e.tenant_id, tenant=names.get(e.tenant_id) if e.tenant_id else None, target=e.target,
+                  tenant_id=e.tenant_id, tenant=(names.get(e.tenant_id) or e.tenant_name) if e.tenant_id else None, target=e.target,
                   ip=e.ip, detail=e.detail or {})
 
 
@@ -119,7 +119,7 @@ def export_logs(request: Request, f: Filters = Depends(filters), db: Session = D
     w.writerow(["time_utc", "kind", "level", "action", "actor", "tenant", "target", "ip", "detail"])
 
     for e in rows:
-        cells = [e.ts.isoformat(), e.kind, e.level, e.action, e.actor_email or "", names.get(e.tenant_id, "") if e.tenant_id else "",
+        cells = [e.ts.isoformat(), e.kind, e.level, e.action, e.actor_email or "", (names.get(e.tenant_id) or e.tenant_name or "") if e.tenant_id else "",
                  e.target or "", e.ip or "", json.dumps(e.detail or {}, default=str)]
         # Neutralise spreadsheet formulas in exported text (OWASP: = + - @ and leading tab or carriage return).
         w.writerow([("'" + c) if isinstance(c, str) and c[:1] in FORMULA_START else c for c in cells])

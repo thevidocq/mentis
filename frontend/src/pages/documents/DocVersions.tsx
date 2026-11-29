@@ -24,15 +24,16 @@ export function DocVersions({ versions, base, shownId, onAct, onView, onError }:
     <div className="doc-pad">
       <div className="doc-versions">
         {versions.map((v) => (
-          <VersionRow key={v.id} v={v} base={base} shown={v.id === shownId} onAct={onAct} onError={onError} onView={() => onView(v)} />
+          <VersionRow key={v.id} v={v} base={base} shown={v.id === shownId} onAct={onAct} onError={onError} onView={() => onView(v)}
+            superseded={versions.some((o) => o.is_active && o.version > v.version)} />
         ))}
       </div>
     </div>
   );
 }
 
-function VersionRow({ v, base, shown, onAct, onView, onError }: {
-  v: DocVersion; base: string; shown: boolean; onAct: (v: DocVersion, a: Action) => void; onView: () => void; onError: (message: string | null) => void;
+function VersionRow({ v, base, shown, superseded, onAct, onView, onError }: {
+  v: DocVersion; base: string; shown: boolean; superseded: boolean; onAct: (v: DocVersion, a: Action) => void; onView: () => void; onError: (message: string | null) => void;
 }) {
   const st = versionState(v);
   const canRestore = v.status === "ready" && !v.is_active && (v.approval === "not_required" || v.approval === "approved");
@@ -48,7 +49,9 @@ function VersionRow({ v, base, shown, onAct, onView, onError }: {
       <span className="spacer row" style={{ gap: 6 }}>
         {v.status === "ready" && !shown && <button className="btn btn-sm" onClick={onView}><Icon name="eye" />View</button>}
         {v.approval === "pending" && v.status === "ready" && <>
-          <button className="btn btn-sm btn-primary" onClick={() => onAct(v, "approve")}>Approve</button>
+          {superseded
+            ? <span className="muted small" title="A newer version is in use: approving this one would put older content back">Newer version in use</span>
+            : <button className="btn btn-sm btn-primary" onClick={() => onAct(v, "approve")}>Approve</button>}
           <button className="btn btn-sm" onClick={() => onAct(v, "reject")}>Reject</button>
         </>}
         {canRestore && <button className="btn btn-sm" onClick={() => onAct(v, "restore")}><Icon name="restore" />Make active</button>}

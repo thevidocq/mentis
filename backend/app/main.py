@@ -9,6 +9,7 @@ from app import __version__
 from app.api import errors
 from app.api.routes import (
     auth,
+    chat_shares,
     chats,
     documents,
     health,
@@ -18,7 +19,6 @@ from app.api.routes import (
     logs,
     operations,
     password_reset,
-    chat_shares,
     platform,
     setup,
     tenants,

@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 # Built-in secret for local development only: refused outside MENTIS_ENV=development/test.
 DEV_SECRET_KEY = "dev-only-change-me"
 # Values from .env.example that must be replaced before the first start.

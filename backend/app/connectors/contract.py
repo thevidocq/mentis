@@ -73,6 +73,18 @@ class Record:
     updated: str | None = None     # ISO time of the last change, when known
     # More pages to open, label -> URL (e.g. "IP 10.0.0.5" -> the product's IP page).
     links: dict[str, str] = field(default_factory=dict)
+    # Set on the last record of a list the plugin cut (the product has more results): the answer
+    # and a note then say the list may be incomplete. Use capped().
+    more: bool = False
+
+
+def capped(records: list["Record"], limit: int) -> list["Record"]:
+    """The first `limit` records; the last one is marked when there were more. Ask the product for
+    limit + 1 results (or read its "more pages" signal) so a cut list is never taken as complete."""
+    out = list(records[:limit])
+    if out and len(records) > limit:
+        out[-1].more = True
+    return out
 
 
 class ConnectorError(Exception):

@@ -219,8 +219,11 @@ class EntraId(Connector):
                          + (f" · risk {s['riskLevelDuringSignIn']}" if s.get("riskLevelDuringSignIn") not in (None, "none", "hidden") else "")
                          + (f" · {clip(dev.get('operatingSystem'), 30)} {clip(dev.get('browser'), 40)}".rstrip() if dev else ""))
         failed = sum(1 for s in rows if (s.get("status") or {}).get("errorCode") not in (0, None))
+        more = bool(body.get("@odata.nextLink"))  # older sign-ins exist: the count is of the latest only
         return [Record(kind=USER, id=upn, title=f"Last {len(rows)} sign-ins", url=_user_url(uid),
-                       fields={"Sign-ins": str(len(rows)), "Failed": str(failed)}, text="\n".join(lines),
+                       fields={"Sign-ins": f"{len(rows)} (the latest; older ones exist)" if more else str(len(rows)),
+                               "Failed": f"{failed} (in these {len(rows)})" if more else str(failed)},
+                       text="\n".join(lines),
                        links={"Sign-in logs": f"{PORTAL}/#view/Microsoft_AAD_IAM/SignInEventsV3Blade"})]
 
 

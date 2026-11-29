@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import Chat, ChatMessage, Tenant
-from app.services import answer_check, llm
+from app.services import all_customers, answer_check, llm
 from app.services.llm_config import checker_for
 from app.services.logs import log_event
 
@@ -25,8 +25,23 @@ def _tenant(db: Session, chat: Chat) -> Tenant | None:
     return db.get(Tenant, chat.scope_tenant_id) if chat.scope_tenant_id else None
 
 
-def _checker(db: Session, tenant: Tenant | None, used: dict | None) -> dict | None:
+def _customers(db: Session, chat: Chat) -> list[Tenant]:
+    from app.services.answer import scope_tenants
+
+    return scope_tenants(db, chat)[0]
+
+
+def _mode(db: Session, chat: Chat, tenant: Tenant | None) -> str:
+    """The customer's mode; an "All customers" chat takes the strictest of its customers."""
+    if tenant is None and chat.scope_tenant_id is None:
+        return all_customers.check_mode(_customers(db, chat))
+    return answer_check.mode_of(tenant.settings if tenant else None)
+
+
+def _checker(db: Session, tenant: Tenant | None, used: dict | None, chat: Chat | None = None) -> dict | None:
     """The checker model for this customer, with the customer's token limit for the check."""
+    if tenant is None and chat is not None and chat.scope_tenant_id is None:
+        return all_customers.checker(db, _customers(db, chat), used)
     cfg = checker_for(db, tenant, used)
     limit = (tenant.settings or {}).get("check_max_tokens") if tenant else None
     return {**cfg, "check_max_tokens": limit} if cfg and limit else cfg
@@ -83,7 +98,8 @@ def _problem(issue: dict) -> str:
 
 def _run_level1(result) -> list[dict]:
     try:
-        issues = answer_check.level1(result.content, result.citations, result.passage_texts)
+        issues = answer_check.level1(result.content, result.citations, result.passage_texts,
+                                     general=getattr(result, "general_passages", None) or set())
         if getattr(result, "cut", False):
             # The last statement of an answer cut by the token limit lost its citation to the cut, not
             # to the model: flagging it would blame the sources (the answer already says it was cut).
@@ -113,8 +129,8 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     if result.status != "ok":
         return result, None, False
     tenant = _tenant(db, chat)
-    mode = answer_check.mode_of(tenant.settings if tenant else None)
-    cfg = _checker(db, tenant, result.used) if mode != "off" else None
+    mode = _mode(db, chat, tenant)
+    cfg = _checker(db, tenant, result.used, chat) if mode != "off" else None
     l1 = _run_level1(result)
     if mode == "off":
         check = {"level2": "off", "issues": l1, "checker": None}
@@ -127,8 +143,10 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     # could not read (a very long answer) count as a failure, and so does a checker that is not
     # available: hide mode shows only checked answers, it never fails open.
     l2, state, verdict = _run_level2(cfg, result)
-    if state == "unavailable":
+    if state == "unavailable" and not l1:
+        # Nothing wrong found, but nothing verified either: hidden as unchecked (never fails open).
         return (*_hide(db, chat, tenant, result, l1, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
+    # Level 1 found problems (no citations, a wrong value): written again with them, whatever the checker.
     issues = answer_check.merge(l1, l2) + _too_long(verdict)
     if issues:
         problems = "; ".join(_problem(i) for i in issues)[:900]
@@ -141,7 +159,8 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
             l1b = _run_level1(second)
             l2b, state, verdict = _run_level2(cfg, second)
             if state == "unavailable":
-                return (*_hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
+                text = HIDDEN_TEXT if l1b else UNCHECKED_TEXT
+                return (*_hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, text), False)
             issues_b = answer_check.merge(l1b, l2b) + _too_long(verdict)
             if not issues_b:
                 check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), "rewritten": True, **_unchecked(verdict)}
@@ -175,7 +194,7 @@ def after_save(message_id: uuid.UUID, chat_id: uuid.UUID, result) -> None:
         msg, chat = db.get(ChatMessage, message_id), db.get(Chat, chat_id)
         if msg is None or chat is None or not msg.check:
             return
-        cfg = _checker(db, _tenant(db, chat), result.used)
+        cfg = _checker(db, _tenant(db, chat), result.used, chat)
         content = msg.content
         db.rollback()  # no transaction is held while the checker runs (it may take minutes)
         l2, state, verdict = _run_level2(cfg, result)

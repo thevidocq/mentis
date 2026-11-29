@@ -38,7 +38,8 @@ def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UU
         check = e.action != "chat.answered"  # a side call (answer check, integration lookups), not a question
         if check and not d.get("provider"):
             continue  # level 1 only: no model was called
-        customer = "All customers" if e.tenant_id is None else names.get(e.tenant_id, "Deleted customer")
+        customer = "All customers" if e.tenant_id is None else names.get(e.tenant_id) or (
+            f"{e.tenant_name} (deleted)" if e.tenant_name else "Deleted customer")
         side = "integration lookups" if e.action == "integration.planned" else "answer check"
         # The provider by id when the event has it: a renamed provider keeps its history and prices.
         current = by_id.get(str(d.get("provider_id"))) if d.get("provider_id") else None

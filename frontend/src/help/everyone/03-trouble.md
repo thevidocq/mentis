@@ -6,7 +6,7 @@ The email or password is wrong, or the account is locked. Mentis shows the same 
 
 ## Locked account
 
-After 5 failed attempts the account is locked for 15 minutes. Wait, or ask a super-admin to unlock it.
+After 5 failed attempts the account is locked for 15 minutes. Wait, or ask your tenant admin or a super-admin to unlock it (**Users**, open-lock icon). A password reset link also unlocks it. Sessions you already have open keep working.
 
 "Too many attempts. Wait a minute and try again." means too many sign-in requests came from your network address in the last minute: wait a minute and retry.
 

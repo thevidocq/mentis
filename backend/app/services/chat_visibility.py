@@ -72,11 +72,17 @@ class Visibility:
         "deleted" (a document or version it used no longer exists); None when it is shown."""
         if message.role != "assistant":
             return None
-        if self._access(chat, message):
-            return "access"
+        # Deleted first: the text is gone for everyone, and a deleted customer is no one's customer,
+        # so "no longer assigned to you" would be the wrong reason.
         if (message.check or {}).get("redacted") or self._gone(message):
             return "deleted"
+        if self._access(chat, message):
+            return "access"
         return None
+
+    def blocked(self, chat: Chat, message: ChatMessage) -> bool:
+        """The answer used a customer the reader does not see (also a deleted customer)."""
+        return message.role == "assistant" and self._access(chat, message)
 
     def _access(self, chat: Chat, message: ChatMessage) -> bool:
         if chat.scope_tenant_id is not None and chat.scope_tenant_id not in self.visible:

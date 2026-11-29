@@ -9,6 +9,7 @@ API client scopes: Hosts: Read, Alerts: Read. Nothing else is needed or used.
 import time
 
 from app.connectors.contract import (
+    capped,
     ALERT,
     DEVICE,
     EDR,
@@ -84,7 +85,7 @@ class CrowdStrike(Connector):
 
     def run(self, ctx: Context, operation: str, args: dict) -> list[Record]:
         if operation == "get_host":
-            return [self._device(ctx, d) for d in self._hosts(ctx, args["host"])]
+            return capped([self._device(ctx, d) for d in self._hosts(ctx, args["host"])], 5)
         if operation == "host_alerts":
             return self._alerts(ctx, f"device.hostname:'{_fql(args['host'])}'+status:!'closed'")
         if operation == "get_alert":
@@ -137,10 +138,10 @@ class CrowdStrike(Connector):
         return self._call(ctx, "GET", path, params=params)
 
     def _hosts(self, ctx: Context, host: str) -> list[dict]:
-        ids = self._get(ctx, "/devices/queries/devices/v1", {"filter": f"hostname:'{_fql(host)}'", "limit": "5"}).get("resources") or []
+        ids = self._get(ctx, "/devices/queries/devices/v1", {"filter": f"hostname:'{_fql(host)}'", "limit": "6"}).get("resources") or []
         if not ids:
             return []
-        return self._get(ctx, "/devices/entities/devices/v2", {"ids": [i for i in ids if isinstance(i, str)][:5]}).get("resources") or []
+        return self._get(ctx, "/devices/entities/devices/v2", {"ids": [i for i in ids if isinstance(i, str)][:6]}).get("resources") or []
 
     def _alert_entities(self, ctx: Context, ids: list[str]) -> list[dict]:
         if not ids:
@@ -154,8 +155,13 @@ class CrowdStrike(Connector):
         return [a for a in body.get("resources") or [] if isinstance(a, dict)]
 
     def _alerts(self, ctx: Context, flt: str) -> list[Record]:
-        ids = self._get(ctx, "/alerts/queries/alerts/v2", {"filter": flt, "sort": "created_timestamp.desc", "limit": "5"}).get("resources") or []
-        return [self._alert(ctx, a) for a in self._alert_entities(ctx, [i for i in ids if isinstance(i, str)][:5])]
+        body = self._get(ctx, "/alerts/queries/alerts/v2", {"filter": flt, "sort": "created_timestamp.desc", "limit": "5"})
+        ids = [i for i in body.get("resources") or [] if isinstance(i, str)][:5]
+        records = [self._alert(ctx, a) for a in self._alert_entities(ctx, ids)]
+        total = ((body.get("meta") or {}).get("pagination") or {}).get("total") if isinstance(body.get("meta"), dict) else None
+        if records and isinstance(total, int) and total > len(ids):
+            records[-1].more = True  # the product has more alerts than the ones read
+        return records
 
     # --- Records ---------------------------------------------------------------------------
 

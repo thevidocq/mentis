@@ -14,8 +14,8 @@ import time
 from dataclasses import dataclass
 
 from app.services import llm
-from app.services.llm import adapters
 from app.services.answer_check.units import Unit
+from app.services.llm import adapters
 
 _log = logging.getLogger("mentis.answer_check")
 
@@ -63,7 +63,9 @@ def is_sentence_checker(cfg: dict) -> bool:
 
 
 def _passages(nums: list[int], passages: dict[int, str]) -> str:
-    from app.services.prompts import data_text  # passage text can neither close nor fake a passage
+    from app.services.prompts import (
+        data_text,  # passage text can neither close nor fake a passage
+    )
 
     return "\n".join(f'<passage n="{n}">\n{data_text(passages[n])}\n</passage>' for n in nums if n in passages)
 

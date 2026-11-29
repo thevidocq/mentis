@@ -11,13 +11,27 @@ const levelText = (lv: number[]) => (lv.length > 1 ? "Level 1 + 2" : `Level ${lv
 const reasonText = (r: string) => { const t = r.trim(); return t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? "" : ".") : ""; };
 
 function title(i: CheckIssue): string {
-  if (i.kind === "value") return "Value not in the sources";
+  if (i.kind === "value") {
+    if (i.elsewhere) return "Value of another fact";
+    if (i.value_kind === "role") return "Value of another row";
+    if (i.value_kind === "command") return "Command not as in the sources";
+    if (i.value_kind === "name") return "Name not in the sources";
+    if (i.value_kind === "url") return "Address not in the sources";
+    return "Value not in the sources";
+  }
   if (i.kind === "statement") return "Not supported by the sources";
   return "No source cited";
 }
 
 function detail(i: CheckIssue): string {
-  if (i.kind === "value") return `“${i.text}” is not in the passage it cites${i.expected ? `: the source says ${i.expected}` : ""}.`;
+  if (i.kind === "value") {
+    if (i.reason) return reasonText(i.reason);
+    if (i.elsewhere) return `“${i.text}” is in the sources, but for another fact${i.expected ? `: here the source says ${i.expected}` : ""}.`;
+    if (i.value_kind === "role") return `“${i.text}” belongs to another row of the source table${i.expected ? `: here it says ${i.expected}` : ""}.`;
+    if (i.value_kind === "command") return i.expected ? `The source writes this command as: ${i.expected}.` : `“${i.text}” is not in the command the source gives.`;
+    if (i.value_kind === "url") return "The answer gave an address no source has: it was removed.";
+    return `“${i.text}” is not in the passage it cites${i.expected ? `: the source says ${i.expected}` : ""}.`;
+  }
   if (i.kind === "statement") return i.reason ? reasonText(i.reason) : "The passage it cites does not support this statement.";
   return "This statement cites no passage, so it could not be checked.";
 }
@@ -85,7 +99,8 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
     );
   }
   const marked = markedIssues(check);
-  const inText = marked.filter((_, k) => placed?.[k]).length;
+  // Statements, not issues: two problems in one sentence are one statement to check.
+  const inText = new Set(marked.filter((_, k) => placed?.[k]).map((i) => i.statement ?? i.text)).size;
   const loose = marked.filter((_, k) => !placed?.[k]);
   return (
     <div className="check-notes" aria-live="polite">
@@ -98,6 +113,9 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
       {loose.map((i, k) => (
         <Line key={k} level={levelText(i.level)}>{title(i)}: “{i.text.length > 90 ? `${i.text.slice(0, 88)}…` : i.text}”. {detail(i)}</Line>
       ))}
+      {check.rewritten && (
+        <div className="check-line muted"><Icon name="refresh" size={13} /><span>A first draft did not match the sources and was written again.</span></div>
+      )}
       {check.issues.length === 0 && check.level2 === "ok" && !check.unchecked && (
         <div className="check-line ok"><Icon name="check" size={13} /><span>Matches the sources</span></div>
       )}

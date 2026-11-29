@@ -8,7 +8,6 @@ and encrypted files are refused.
 
 import hashlib
 import io
-import re
 import unicodedata
 import zipfile
 from dataclasses import dataclass

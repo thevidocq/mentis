@@ -4,9 +4,8 @@ Works with Hugging Face TEI (default, bge-m3 in the `embeddings` container), Oll
 or a cloud provider. Settings: platform setting "embedding" over environment defaults.
 """
 
-from collections.abc import Callable
-
 import math
+from collections.abc import Callable
 
 import httpx
 from sqlalchemy.orm import Session

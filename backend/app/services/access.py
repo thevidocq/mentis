@@ -84,7 +84,8 @@ def covers_person(db: Session, actor: User, ids: set[uuid.UUID], all_tenants: bo
         return True
     gkb = general(db)
     customers = ids - ({gkb.id} if gkb is not None else set())
-    if not customers and not all_tenants and not (actor.role == Role.TENANT_ADMIN.value and actor.all_tenants):
+    gkb_manager = gkb is not None and gkb.id in ids and manages_general(actor)
+    if not customers and not all_tenants and not gkb_manager and not (actor.role == Role.TENANT_ADMIN.value and actor.all_tenants):
         return False
     return covers(db, actor, ids, all_tenants)
 
