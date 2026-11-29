@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-11-29
+
+### Fixed
+- **Deleting a document while it was processed stalled the whole app.** The worker kept its transaction open (pages and passages written, not committed) during the embedding, which can take many minutes; each Delete waited for that row lock holding a pooled connection, and a few clicks exhausted the pool: every request, sign-in included, hung (blank page). The worker now commits pages and passages before embedding and holds nothing while the model works; reprocessing embeds before writing. Checked on PostgreSQL: Delete during embedding answers in 0.03 s (before: waited for the worker).
+- **No request can stall the app on a lock any more:** PostgreSQL statements wait at most `MENTIS_DB_LOCK_TIMEOUT` (default 15 s), then the API answers 409 "being changed by another operation, try again" (other database errors 503 instead of 500).
+- Delete document shows a spinner and *Deleting…* and cannot be sent twice.
+
+### Added
+- **Stop vN** on a version queued or being processed (`POST /tenants/{id}/documents/versions/{vid}/stop`, audit `document.stopped`). The worker checks between embedding batches and before turning a version ready; what it wrote is dropped; the version shows **Stopped** with Retry and Delete; the version in use is untouched. A document deleted while processed stops the worker the same way.
+
 ## [0.6.7] - 2026-11-29
 
 ### Added

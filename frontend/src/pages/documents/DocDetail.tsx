@@ -38,6 +38,7 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -113,6 +114,11 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
             <button className="btn" onClick={() => act(latest, "reject")}>Reject</button>
           </>}
           {latest.status === "failed" && <button className="btn" onClick={() => act(latest, "retry")}><Icon name="refresh" />Retry v{latest.version}</button>}
+          {(latest.status === "queued" || latest.status === "processing") && (
+            <button className="btn" title="Stop processing this version; the version in use does not change" onClick={() => act(latest, "stop")}>
+              <span className="spinner" aria-hidden="true" />Stop v{latest.version}
+            </button>
+          )}
           <DownloadMenu title={`Download v${shown.version}`} onError={setError} paths={versionPaths(base, shown)}
             unavailable="Available once the version has been read" />
           <div className="menu-wrap">
@@ -162,9 +168,11 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
       {deleting && (
         <Modal danger title={`Delete ${doc.name}?`} onClose={() => setDeleting(false)}
           footer={<><button className="btn" onClick={() => setDeleting(false)}>Cancel</button>
-            <button className="btn btn-danger" onClick={async () => {
+            <button className="btn btn-danger" disabled={removing} onClick={async () => {
+              setRemoving(true);
               try { await api(`${base}/${doc.id}`, { method: "DELETE" }); setDeleting(false); onDeleted(); } catch (e) { setDeleting(false); setError(errorText(e)); }
-            }}><Icon name="trash" />Delete document</button></>}>
+              finally { setRemoving(false); }
+            }}>{removing ? <span className="spinner" aria-hidden="true" /> : <Icon name="trash" />}{removing ? "Deleting…" : "Delete document"}</button></>}>
           <p style={{ margin: 0 }}>All {doc.versions} versions, their extracted text and stored files are deleted. Answers stop using this document.{linked ? " The page is no longer checked." : ""} This cannot be undone.</p>
         </Modal>
       )}

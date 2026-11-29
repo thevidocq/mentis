@@ -3,7 +3,7 @@ import { Icon } from "../../components/Icon";
 import { DownloadMenu, type ExportFormat } from "./DownloadMenu";
 import { dateText, sizeText, unitText, versionState } from "./status";
 
-export type Action = "approve" | "reject" | "restore" | "retry";
+export type Action = "approve" | "reject" | "restore" | "retry" | "stop";
 
 /** Download paths of a version: the original always; Markdown and JSON once it has been read. */
 export function versionPaths(base: string, v: DocVersion): Partial<Record<ExportFormat, string>> {

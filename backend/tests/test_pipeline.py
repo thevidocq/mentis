@@ -352,3 +352,73 @@ def test_a_reader_that_runs_out_of_memory_fails_alone(monkeypatch):
         parse_isolated(b"a " * 150_000_000, "md", ParseLimits())
     monkeypatch.setenv("MENTIS_PARSE_MEMORY_MB", "2048")
     assert parse_isolated(b"# Title\n\nText", "md", ParseLimits()).pages[0].text.startswith("# Title")
+
+
+# --- Stop and delete while processing (0.6.8) ----------------------------------------------
+
+def _wrap_embedder(monkeypatch, during):
+    from app.services import embeddings
+    from tests import fake_embeddings
+    calls = []
+
+    def embed(texts):
+        if not calls:
+            calls.append(1)
+            during()
+        return fake_embeddings.embed(texts)
+    monkeypatch.setattr(embeddings, "_override", embed)
+
+
+def test_stop_a_waiting_version(super_admin):
+    t = _tenant(super_admin, "Alfa")
+    v = _upload(super_admin, t["id"], "A.docx", _docx("Alfa procedure about phishing"))
+    r = super_admin.post(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/stop")
+    assert r.status_code == 200 and r.json()["status"] == "failed" and "Stopped by" in r.json()["error"]
+    run_jobs(super_admin)  # the queued job finds it stopped and does nothing
+    v2 = super_admin.get(f"/api/tenants/{t['id']}/documents/versions/{v['id']}").json()
+    assert v2["status"] == "failed" and "Stopped by" in v2["error"]
+    assert super_admin.post(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/stop").status_code == 409
+    assert super_admin.post(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/retry").status_code == 200
+    run_jobs(super_admin)
+    assert super_admin.get(f"/api/tenants/{t['id']}/documents/versions/{v['id']}").json()["status"] == "ready"
+
+
+def test_stop_while_indexing_drops_what_was_written(super_admin, monkeypatch):
+    t = _tenant(super_admin, "Alfa")
+    v = _upload(super_admin, t["id"], "A.docx", _docx("Alfa procedure about phishing", "Second paragraph"))
+    stop = lambda: super_admin.post(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/stop")  # noqa: E731
+    _wrap_embedder(monkeypatch, lambda: setattr(test_stop_while_indexing_drops_what_was_written, "r", stop()))
+    run_jobs(super_admin)
+    assert test_stop_while_indexing_drops_what_was_written.r.status_code == 200
+    out = super_admin.get(f"/api/tenants/{t['id']}/documents/versions/{v['id']}").json()
+    assert out["status"] == "failed" and "Stopped by" in out["error"]
+    assert super_admin.get(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/pages").json() == []
+    assert not [p for p in _points(t["id"]) if p.payload["version_id"] == v["id"]]
+
+
+def test_delete_while_indexing(super_admin, monkeypatch):
+    t = _tenant(super_admin, "Alfa")
+    v = _upload(super_admin, t["id"], "A.docx", _docx("Alfa procedure about phishing"))
+    doc = super_admin.get(f"/api/tenants/{t['id']}/documents").json()[0]
+    res = {}
+    _wrap_embedder(monkeypatch, lambda: res.setdefault("r", super_admin.delete(f"/api/tenants/{t['id']}/documents/{doc['id']}")))
+    run_jobs(super_admin)
+    assert res["r"].status_code == 204
+    assert super_admin.get(f"/api/tenants/{t['id']}/documents").json() == []
+    assert not [p for p in _points(t["id"]) if p.payload["version_id"] == v["id"]]
+
+
+def test_a_lock_timeout_answers_busy():
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import OperationalError
+
+    from app.api import errors
+
+    class Orig(Exception):
+        sqlstate = "55P03"
+    req = SimpleNamespace(method="DELETE", url=SimpleNamespace(path="/api/x"))
+    r = errors._operational(req, OperationalError("DELETE", {}, Orig()))
+    assert r.status_code == 409 and b"Try again" in r.body
+    r = errors._operational(req, OperationalError("SELECT", {}, Exception()))
+    assert r.status_code == 503
