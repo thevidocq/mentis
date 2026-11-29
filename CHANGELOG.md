@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+- Platform > Embedding: a running reindex or reprocessing shows a spinner, a progress bar and the percentage; reprocessing saves its progress after every version (was every 5, so it could stay at "0 of N" for minutes with OCR).
+
 ## [0.6.6] - 2026-11-29
 
 ### Added
