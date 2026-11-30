@@ -481,3 +481,19 @@ def test_the_checker_sees_whose_each_passage_is():
     from app.services import answer_check
     out = answer_check.labelled({1: "usare il portale ITSM", 2: "x"}, [{"n": 1, "tenant": "Customer #2"}, {"n": 2, "tenant": "General Knowledge Base"}])
     assert out[1].startswith("Source: Customer #2\n") and out[2].startswith("Source: General Knowledge Base\n")
+
+
+# --- The "general procedure" line is not a fact (0.6.12) ----------------------------------------
+
+def test_the_general_knowledge_base_intro_line_needs_no_citation():
+    from app.services import answer_check
+    passages = {1: "Il playbook copre triage, analisi, contenimento, comunicazione al cliente e chiusura."}
+    citations = [{"n": 1, "tenant": "General Knowledge Base", "is_general": True}]
+    content = ("La documentazione del Cliente #2 non descrive la gestione generale di un allarme. Riporto la procedura "
+               "generale della General Knowledge Base.\n\nIl playbook copre triage, analisi, contenimento, "
+               "comunicazione al cliente e chiusura [1].")
+    assert answer_check.level1(content, citations, passages) == []
+    # A fact after the same opening is still a fact.
+    for content2 in ("Riporto la procedura generale: isolare subito tutti gli host del cliente.",
+                     "Riporto la procedura generale, isolare subito tutti gli host del cliente."):
+        assert any(i["kind"] == "uncited" for i in answer_check.level1(content2, citations, passages)), content2

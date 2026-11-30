@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.12] - 2026-11-30
+
+### Fixed
+- **Answer check: the General Knowledge Base intro line was flagged "No source cited".** The line the answering rules require when only the General Knowledge Base answers ("Riporto la procedura generale della General Knowledge Base", "This is the general procedure") says where the answer comes from, not a fact: level 1 no longer asks it for a citation and level 2 does not judge it. Only a short line with nothing after it qualifies ("Riporto la procedura generale: isolare…" or "…, isolare…" is still checked). Test from the production screenshot.
+
 ## [0.6.11] - 2026-11-30
 
 ### Fixed
