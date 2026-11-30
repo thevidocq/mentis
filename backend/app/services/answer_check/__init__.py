@@ -192,7 +192,7 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 # The model wrote an address no passage gives: removed, and said so.
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
                                "statement": statement})
-        elif _NOT_COVERED.search(plain):
+        elif _NOT_COVERED.search(plain) or units_mod.source_note(plain):
             continue  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
         elif values.extract(plain) or (not u.intro and u.block != "row"
                                          and (len(plain.split()) >= 6 or (len(plain.split()) >= 3 and ":" not in plain

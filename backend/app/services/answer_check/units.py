@@ -307,6 +307,22 @@ _ABSENCE = re.compile(
     r"|the (?:documentation|passages|sources) (?:do|does) not)")
 
 
+# The line the answering rules ask for when only the General Knowledge Base answers ("Riporto la
+# procedura generale della General Knowledge Base", "This is the general procedure"): it says where the
+# answer comes from, not a fact. Read after the source names are blanked (no digits, short).
+SOURCE_NOTE = re.compile(
+    r"(?i)^(?:ti |vi |le |la )?(?:riporto|ecco|segue|seguono|di seguito|here is|below is|this is|the following is|following)\b"
+    r"[^.:;]{0,40}\b(?:procedur\w*|indicazion\w*|guidance|practices?|best practice|playbook)\b[^.:;]{0,15}\bgeneral\w*"
+    r"(?:\s+[^\s,]+){0,4}\s*$"
+    r"|^(?:ti |vi )?(?:riporto|ecco|here is|below is|this is)\b[^.:;]{0,15}\b(?:the |la |le )?general\w*\s+"
+    r"(?:procedur\w*|indicazion\w*|guidance|practices?)(?:\s+[^\s,]+){0,4}\s*$")
+
+
+def source_note(text: str) -> bool:
+    # Nothing after it: "Riporto la procedura generale: isolare..." goes on with a fact.
+    return len(text.split()) <= 14 and not re.search(r"[\d:;]", text) and bool(SOURCE_NOTE.search(text.strip()))
+
+
 def not_a_claim(u: Unit) -> bool:
     """A heading naming a topic, with no value of its own (a number, an address, a contact), or a
     sentence saying what the documentation does not cover: nothing the checker could find wrong.
@@ -316,4 +332,4 @@ def not_a_claim(u: Unit) -> bool:
     text = u.plain
     if re.search(r"\d|@|https?://", text):  # a value of its own: always checked
         return False
-    return u.heading or bool(_ABSENCE.search(text))
+    return u.heading or bool(_ABSENCE.search(text)) or source_note(text)
