@@ -497,3 +497,29 @@ def test_the_general_knowledge_base_intro_line_needs_no_citation():
     for content2 in ("Riporto la procedura generale: isolare subito tutti gli host del cliente.",
                      "Riporto la procedura generale, isolare subito tutti gli host del cliente."):
         assert any(i["kind"] == "uncited" for i in answer_check.level1(content2, citations, passages)), content2
+
+
+def test_a_customer_named_in_a_general_knowledge_base_answer_is_a_label():
+    """The answer cites only the General Knowledge Base, but names the chat's customer (production)."""
+    from app.services import answer_check
+    from app.services.answer_check import judge as judge_mod
+    from app.services.answer_check.units import split
+
+    passages = {1: "KPI: tempo di presa in carico, tra generazione/ricezione e prima presa in carico SOC; "
+                   "tempo di triage, tra presa in carico e prima classificazione documentata. Versione 14."}
+    citations = [{"n": 1, "tenant": "General Knowledge Base", "is_general": True}]
+    content = ("La documentazione del Cliente #2 non copre questo argomento; riporto la procedura generale della "
+               "General Knowledge Base, che definisce i due indicatori così [1]:\n\n"
+               "- **Tempo di presa in carico**: tra generazione/ricezione e prima presa in carico SOC.\n"
+               "- **Tempo di triage**: tra presa in carico e prima classificazione documentata.")
+    issues = answer_check.level1(content, citations, passages, names=["Customer #2", "Customer #1"])
+    assert not [i for i in issues if i["kind"] == "value"], issues
+    sent = []
+    real = judge_mod._judge_group
+    judge_mod._judge_group = lambda cfg, group, units, p, t, label, deadline: (sent.extend(units[i].plain for i, _ in group), ([], 0, 0))[1]
+    try:
+        judge_mod.judge({"name": "x", "model": "m"}, split("La documentazione del Cliente #2 non descrive questi KPI.\n\nTempo di triage [1]."),
+                        passages, blank=answer_check.names_blank([], ["Customer #2"]))
+    finally:
+        judge_mod._judge_group = real
+    assert not any("non descrive" in s for s in sent)

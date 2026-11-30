@@ -75,12 +75,12 @@ DEFAULT_MAX_TOKENS = 2500  # per call; the customer's LLM page can change it (ch
 BATCH = 10                 # statements per call
 
 
-def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float = 45) -> Verdict:
+def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float = 45, blank=None) -> Verdict:
     """Raises llm.LLMError when the checker cannot be reached or answers nonsense."""
     # Every statement: cited ones against their passages, uncited headings against the passages of
     # their items, statements citing nothing against every passage the answer cites (they must state
     # no fact). An answer citing nothing at all is flagged by level 1 and has nothing to check against.
-    every = [(i, u) for i, u in enumerate(units) if _nums(u, units) and not not_a_claim(u)]
+    every = [(i, u) for i, u in enumerate(units) if _nums(u, units) and not not_a_claim(u, blank)]
     todo, unchecked = every[:MAX_STATEMENTS], max(len(every) - MAX_STATEMENTS, 0)
     t0 = time.monotonic()
     if not todo:

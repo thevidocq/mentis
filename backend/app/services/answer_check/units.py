@@ -300,7 +300,7 @@ def split(answer: str) -> list[Unit]:
 _ABSENCE = re.compile(
     r"(?i)\b(?:non (?:c'è|c’è|ci sono|è|sono|viene|vengono|risulta|risultano) (?:alcuna |nessuna |nessun )?"
     r"(?:documentazione|documentat|indicat|specificat|riportat|descritt|previst|menzionat|presente|presenti)"
-    r"|la documentazione (?:del cliente |disponibile )?non\b|nessuna (?:documentazione|procedura|indicazione|informazione)"
+    r"|la documentazione\b[^.;:]{0,40}?\bnon\b|nessuna (?:documentazione|procedura|indicazione|informazione)"
     r"|non (?:è|sono) (?:indicat|specificat|documentat)\w*"
     r"|(?:is|are) not (?:documented|covered|specified|described|mentioned|given|listed)"
     r"|no (?:documentation|procedure|information|steps?) (?:on|about|for|is|are)"
@@ -323,13 +323,13 @@ def source_note(text: str) -> bool:
     return len(text.split()) <= 14 and not re.search(r"[\d:;]", text) and bool(SOURCE_NOTE.search(text.strip()))
 
 
-def not_a_claim(u: Unit) -> bool:
+def not_a_claim(u: Unit, blank=None) -> bool:
     """A heading naming a topic, with no value of its own (a number, an address, a contact), or a
     sentence saying what the documentation does not cover: nothing the checker could find wrong.
     Values in them are still checked by level 1."""
     if u.block:
         return False
-    text = u.plain
+    text = blank(u.plain) if blank else u.plain  # "Customer #2" is a label: its "2" is not a value
     if re.search(r"\d|@|https?://", text):  # a value of its own: always checked
         return False
     return u.heading or bool(_ABSENCE.search(text)) or source_note(text)
