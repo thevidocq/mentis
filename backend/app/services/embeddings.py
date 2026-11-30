@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core import crypto
 from app.core.config import get_settings
 from app.models import PlatformSetting
+from app.services import retry as _retry
 
 EMBED_KEY = "embedding"
 
@@ -130,9 +131,17 @@ class ProcessingStopped(Exception):
     """The version being processed was stopped or deleted meanwhile."""
 
 
-def embed(cfg: dict, texts: list[str], stop=None) -> list[list[float]]:
+class _Busy(Exception):
+    """The embedding service answered "not now" (restarting, overloaded): worth another attempt."""
+
+
+_BUSY_CODES = {408, 425, 429, 500, 502, 503, 504}
+
+
+def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False) -> list[list[float]]:
     """Embed texts in batches. Raises EmbeddingError with a readable message. `stop`, if given, is
-    asked before every batch: True ends the work with ProcessingStopped."""
+    asked before every batch: True ends the work with ProcessingStopped. `retry` (the worker): a batch
+    the service could not take now (unreachable, timeout, 429/5xx) is tried again a few times."""
     if not texts:
         return []
     if stop is not None and stop():
@@ -148,9 +157,23 @@ def embed(cfg: dict, texts: list[str], stop=None) -> list[list[float]]:
                 if i and stop is not None and stop():
                     raise ProcessingStopped()
                 batch = texts[i : i + s.embedding_batch_size]
-                with client.stream("POST", f"{cfg['url']}/embeddings", json={"model": cfg["model"], "input": batch},
-                                   headers=headers) as r:
-                    body = _read_capped(r)
+
+                def send(batch=batch):
+                    with client.stream("POST", f"{cfg['url']}/embeddings", json={"model": cfg["model"], "input": batch},
+                                       headers=headers) as r:
+                        body = _read_capped(r)
+                    if r.status_code in _BUSY_CODES and retry:
+                        raise _Busy(r.status_code, body)
+                    return r, body
+
+                if retry:
+                    try:
+                        r, body = _retry.run(send, lambda e: isinstance(e, (_Busy, httpx.TransportError)), "embedding")
+                    except _Busy as e:
+                        code, body = e.args
+                        r = httpx.Response(code)
+                else:
+                    r, body = send()
                 if r.status_code != 200:
                     text = body.decode("utf-8", "replace")
                     text = text.replace(cfg["api_key"], "[redacted]") if cfg.get("api_key") else text  # a key echoed back

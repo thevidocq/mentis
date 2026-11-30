@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-11-30
+
+### Added
+- **Bulk Retry and Delete for failed versions:** under *Needs attention*, **Select all failed (N)**, then **Retry N** or **Delete N** (confirmation). `POST …/versions/bulk` accepts `retry` and `delete`; delete removes the failed version, and its document only when it has no other version (audit `document.version_deleted` / `document.deleted`).
+- **Automatic retries** in the worker when the embedding service or Qdrant answers "not now": unreachable, timeout, 408/425/429/5xx for embeddings, any client error for Qdrant upserts; 4 attempts over about a minute (`app/services/retry.py`). Chat questions do not retry (they fail fast).
+- **Uploads before long jobs:** reprocessing and reindex run on a second queue (`maintenance`) that the worker takes only when no upload waits; reprocessing also pauses between documents when uploads wait and continues as a new job behind them (remaining work in `reprocess.work`), shown as *paused while new uploads are processed*.
+
+### Changed
+- **Chat, all three themes:** the conversation sits on a slightly deeper tone than the page; answers have a light fill; questions get the same teal corner and trail as answers.
+
 ## [0.6.8] - 2026-11-29
 
 ### Fixed

@@ -12,6 +12,7 @@ from functools import lru_cache
 from qdrant_client import QdrantClient, models
 
 from app.core.config import get_settings
+from app.services import retry as _retry
 
 _override: QdrantClient | None = None
 
@@ -78,7 +79,9 @@ def upsert_chunks(tenant_id, document_id, version_id, active: bool, chunks: list
     try:
         name = ensure_collection(tenant_id, len(chunks[0][1]))
         for i in range(0, len(points), 256):
-            client().upsert(name, points=points[i : i + 256], wait=True)
+            # Qdrant restarting or overloaded: a few more attempts before the version fails.
+            _retry.run(lambda part=points[i : i + 256]: client().upsert(name, points=part, wait=True),
+                       lambda e: not isinstance(e, VectorIndexError), "qdrant upsert")
     except VectorIndexError:
         raise
     except Exception as e:  # noqa: BLE001 - the raw reply may carry the service address

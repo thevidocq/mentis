@@ -3,7 +3,7 @@ import { api, errorText } from "../../api/client";
 import { Icon } from "../../components/Icon";
 import { PageHead } from "../../layouts/AdminShell";
 
-interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean }
+interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean; paused?: string }
 interface EmbeddingState {
   url: string;
   model: string;
@@ -169,6 +169,7 @@ function JobLine({ label, job }: { label: string; job: Reindex }) {
         <span>{label}: <strong>{active ? (job.status === "queued" ? "waiting to start" : "running") : job.status}</strong>
           {job.total != null && ` · ${job.done ?? 0} of ${job.total} versions`}
           {active && job.total ? ` (${pct}%)` : ""}
+          {active && job.paused ? " · paused while new uploads are processed" : ""}
           {job.finished_at && !active && ` · finished ${new Date(job.finished_at).toLocaleString()}`}
         </span>
       </div>

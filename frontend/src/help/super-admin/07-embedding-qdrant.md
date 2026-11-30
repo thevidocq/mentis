@@ -27,7 +27,7 @@ Vectors from different models cannot be mixed. After changing the model, the pag
 
 ## Reprocess all documents
 
-After an upgrade that improves how documents are read (the release note says so), select **Reprocess all documents**: every document in use or waiting is read again from its original file, and its pages, sections and vectors are replaced in place. Documents stay in answers meanwhile, and approvals and versions do not change. A document whose file can no longer be read keeps its previous reading and is listed under the progress. If Qdrant fails just after a document was read again, its old index entries may remain: the page says so, and **Reindex everything** (or the daily cleanup) removes them. It is not offered while a reindex is needed or running.
+After an upgrade that improves how documents are read (the release note says so), select **Reprocess all documents**: every document in use or waiting is read again from its original file, and its pages, sections and vectors are replaced in place. Documents stay in answers meanwhile, and approvals and versions do not change. A document whose file can no longer be read keeps its previous reading and is listed under the progress. If Qdrant fails just after a document was read again, its old index entries may remain: the page says so, and **Reindex everything** (or the daily cleanup) removes them. It is not offered while a reindex is needed or running. New uploads always go first: while they are processed the progress shows *paused while new uploads are processed*, and reprocessing continues by itself afterwards. Reindex also waits for the uploads already queued.
 
 ## Index status
 

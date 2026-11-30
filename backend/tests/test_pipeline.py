@@ -422,3 +422,64 @@ def test_a_lock_timeout_answers_busy():
     assert r.status_code == 409 and b"Try again" in r.body
     r = errors._operational(req, OperationalError("SELECT", {}, Exception()))
     assert r.status_code == 503
+
+
+# --- Retries and upload priority (0.6.9) ----------------------------------------------------
+
+def test_transient_service_errors_are_retried(monkeypatch):
+    import httpx
+
+    from app.services import embeddings, retry
+    monkeypatch.setattr(retry, "DELAYS", (0, 0, 0))
+    monkeypatch.setattr(embeddings, "_override", None)
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.ConnectError("down")
+        if len(calls) == 2:
+            return httpx.Response(503, text="loading")
+        return httpx.Response(200, json={"data": [{"index": 0, "embedding": [0.1, 0.2]}]})
+    real = httpx.Client
+    monkeypatch.setattr(embeddings.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    cfg = {"url": "http://emb/v1", "model": "m", "api_key": None}
+    assert embeddings.embed(cfg, ["hello"], retry=True) == [[0.1, 0.2]] and len(calls) == 3
+    calls.clear()
+    with pytest.raises(embeddings.EmbeddingError):  # a chat question does not wait
+        embeddings.embed(cfg, ["hello"])
+    assert len(calls) == 1
+
+
+def test_qdrant_upsert_is_retried(monkeypatch):
+    from app.services import retry
+    monkeypatch.setattr(retry, "DELAYS", (0, 0))
+    tries = []
+
+    class Flaky:
+        def upsert(self, *a, **kw):
+            tries.append(1)
+            if len(tries) < 3:
+                raise ConnectionError("restarting")
+    monkeypatch.setattr(vector_index, "client", lambda: Flaky())
+    monkeypatch.setattr(vector_index, "ensure_collection", lambda t, d: "c")
+    vector_index.upsert_chunks(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), False, [(uuid.uuid4(), [0.1])])
+    assert len(tries) == 3
+
+
+def test_reprocessing_pauses_for_uploads(super_admin, monkeypatch):
+    t = _tenant(super_admin, "Alfa")
+    for i in range(3):
+        _upload(super_admin, t["id"], f"D{i}.docx", _docx(f"Procedure number {i} about phishing"))
+    run_jobs(super_admin)
+    waiting = iter([True, False, False, False])
+    monkeypatch.setattr(jobs, "uploads_waiting", lambda: next(waiting, False))
+    assert super_admin.post("/api/platform/embedding/reprocess").status_code == 202
+    name, arg = super_admin.queued.pop(0)
+    tasks.reprocess_all(arg == "resume")
+    assert super_admin.queued == [("reprocess", "resume")]  # paused after one document, continues behind the uploads
+    st = super_admin.get("/api/platform/embedding").json()["reprocess"]
+    assert st["status"] == "running" and st["done"] == 1 and st["total"] == 3
+    run_jobs(super_admin)
+    st = super_admin.get("/api/platform/embedding").json()["reprocess"]
+    assert st["status"] == "done" and st["done"] == 3 and not st.get("error")
