@@ -591,6 +591,7 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/reject", tenant_route(w, "POST", V + "/reject", allowed_status=409))
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/restore", tenant_route(w, "POST", V + "/restore"))
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/retry", tenant_route(w, "POST", V + "/retry", allowed_status=409))
+    add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/stop", tenant_route(w, "POST", V + "/stop", allowed_status=409))
     add("POST", "/tenants/{tenant_id}/documents/versions/{version_id}/search", tenant_route(
         w, "POST", V + "/search", lambda k, o: {"json": {"question": "brute force attacks"}}))
 

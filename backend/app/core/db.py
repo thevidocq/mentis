@@ -17,7 +17,10 @@ def get_engine() -> Engine:
     global _engine, _SessionLocal
     if _engine is None:
         url = get_settings().database_url
-        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+        # PostgreSQL: a statement waits at most MENTIS_DB_LOCK_TIMEOUT for a lock, then fails (HTTP 409)
+        # instead of holding a pooled connection: a few waiting requests must never stall the app.
+        lock = os.getenv("MENTIS_DB_LOCK_TIMEOUT", "15s")
+        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {"options": f"-c lock_timeout={lock}"}
         _engine = create_engine(url, pool_pre_ping=True, connect_args=connect_args)
         _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
     return _engine

@@ -5,7 +5,7 @@ import os
 import time
 import uuid
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -51,6 +51,8 @@ def ingest_version(version_id: str) -> None:
         s = get_settings()
         result = parse_isolated(data, version.file_type, _limits(db, version.tenant_id),
                                 parser=os.getenv("MENTIS_PARSER", "standard"))
+        if _stopped(db, version_id):
+            raise embeddings.ProcessingStopped()
         if not result.pages:
             raise ValueError("No content could be read from this file.")
 
@@ -77,12 +79,18 @@ def ingest_version(version_id: str) -> None:
         stats = result.stats()
         if stats["chars"] == 0:
             raise ValueError("The file contains no readable text.")
-        db.flush()
+        # Committed before the (long) embedding: no transaction holds the version row meanwhile, so
+        # Stop and Delete answer at once instead of waiting for the worker (and stalling the app).
+        db.commit()
 
         # Index as the last step: a version that cannot be indexed fails and never replaces the active one.
         cfg = embeddings.get_config(db)
         indexing.check_model(cfg)
-        stats["chunks"] = indexing.index_version(db, version, cfg, active=False)
+        stats["chunks"] = indexing.index_version(db, version, cfg, active=False, stop=lambda: _stopped(db, version_id))
+        # Stopped or deleted at the last moment: never turned ready (the row is locked until the commit).
+        current = db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == version.id).with_for_update())
+        if current != VersionStatus.PROCESSING:
+            raise embeddings.ProcessingStopped()
 
         version.stats = stats
         version.status = VersionStatus.READY
@@ -107,6 +115,15 @@ def ingest_version(version_id: str) -> None:
             vector_index.delete_version(version.tenant_id, version.id)
         except Exception:  # noqa: BLE001 - index unreachable: search re-checks the database anyway
             _log.warning("could not clean index points for failed version %s", version_id)
+        # Pages and passages are committed before indexing: a failed version keeps none.
+        db.execute(delete(Chunk).where(Chunk.version_id == version.id))
+        db.execute(delete(VersionPage).where(VersionPage.version_id == version.id))
+        if isinstance(e, embeddings.ProcessingStopped) and version.status == VersionStatus.FAILED:
+            # Stopped by an administrator: the version already says so (and the stop is logged).
+            db.commit()
+            db.close()
+            _log.info("processing of version %s stopped", version_id)
+            return
         version.status, version.is_active = VersionStatus.FAILED, False
         version.error = _user_message(e)
         version.processed_at = utcnow()
@@ -128,6 +145,14 @@ def ingest_version(version_id: str) -> None:
         _log.exception("could not log the processing of version %s", version_id)
     finally:
         db.close()
+
+
+def _stopped(db, version_id: str) -> bool:
+    """True when the version was stopped (no longer processing) or deleted meanwhile. Ends the
+    read-only transaction it opens, so the worker holds nothing while it embeds."""
+    status = db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == uuid.UUID(str(version_id))))
+    db.commit()
+    return status != VersionStatus.PROCESSING
 
 
 def _user_message(e: Exception) -> str:
@@ -299,6 +324,15 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
                    parser=os.getenv("MENTIS_PARSER", "standard"))
     if not result.pages or result.stats()["chars"] == 0:
         raise ValueError("no readable text")
+    new = [Chunk(id=uuid.uuid4(), version_id=version.id, tenant_id=version.tenant_id, ordinal=i, page_index=c.page_index,
+                 heading=c.heading, text=c.text, chars=len(c.text))
+           for i, c in enumerate(result.chunks if result.chunks is not None else chunk_pages(result.pages))]
+    # Embedded before anything is written: no transaction holds the version while the model works,
+    # so deleting the document meanwhile never waits for the worker.
+    db.commit()
+    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c) for c in new])
+    if db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == version.id)) != VersionStatus.READY:
+        return  # deleted (or failed) while being read
     old_chunks = [c for (c,) in db.execute(select(Chunk.id).where(Chunk.version_id == version.id))]
     db.execute(delete(VersionPage).where(VersionPage.version_id == version.id))
     for page in result.pages:
@@ -309,12 +343,8 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
         db.add(VersionPage(version_id=version.id, tenant_id=version.tenant_id, index=page.index, kind=page.kind,
                            label=page.label, text=page.text, method=page.method, ocr_confidence=page.ocr_confidence,
                            tables=page.tables, image_key=image_key, flags=page.flags))
-    new = [Chunk(version_id=version.id, tenant_id=version.tenant_id, ordinal=i, page_index=c.page_index,
-                 heading=c.heading, text=c.text, chars=len(c.text))
-           for i, c in enumerate(result.chunks if result.chunks is not None else chunk_pages(result.pages))]
     db.add_all(new)
     db.flush()
-    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c) for c in new])
     vector_index.upsert_chunks(version.tenant_id, version.document_id, version.id, version.is_active,
                                [(c.id, v) for c, v in zip(new, vectors, strict=True)])
     try:

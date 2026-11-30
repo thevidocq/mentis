@@ -126,10 +126,17 @@ def record_index(db: Session, model: str, dim: int) -> None:
     db.commit()
 
 
-def embed(cfg: dict, texts: list[str]) -> list[list[float]]:
-    """Embed texts in batches. Raises EmbeddingError with a readable message."""
+class ProcessingStopped(Exception):
+    """The version being processed was stopped or deleted meanwhile."""
+
+
+def embed(cfg: dict, texts: list[str], stop=None) -> list[list[float]]:
+    """Embed texts in batches. Raises EmbeddingError with a readable message. `stop`, if given, is
+    asked before every batch: True ends the work with ProcessingStopped."""
     if not texts:
         return []
+    if stop is not None and stop():
+        raise ProcessingStopped()
     if _override is not None:
         return _override(texts)
     s = get_settings()
@@ -138,6 +145,8 @@ def embed(cfg: dict, texts: list[str]) -> list[list[float]]:
     try:
         with httpx.Client(timeout=s.embedding_timeout_seconds) as client:
             for i in range(0, len(texts), s.embedding_batch_size):
+                if i and stop is not None and stop():
+                    raise ProcessingStopped()
                 batch = texts[i : i + s.embedding_batch_size]
                 with client.stream("POST", f"{cfg['url']}/embeddings", json={"model": cfg["model"], "input": batch},
                                    headers=headers) as r:

@@ -582,6 +582,24 @@ def restore_version(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Reques
     return _transition("restore", tenant_id, version_id, request, db, user)
 
 
+@router.post("/versions/{version_id}/stop", response_model=VersionOut)
+def stop_version(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(admins)) -> VersionOut:
+    """Stop a version waiting or being processed. It ends as failed ("Stopped"), with Retry and Delete;
+    the worker drops what it wrote at its next check. The version in use is untouched."""
+    tenant = _tenant(db, user, tenant_id)
+    v = _version(db, tenant, version_id)
+    if v.status not in (VersionStatus.QUEUED, VersionStatus.PROCESSING):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a version waiting or being processed can be stopped.")
+    v.status, v.is_active = VersionStatus.FAILED, False
+    v.error = f"Stopped by {user.full_name}. Use Retry to process it again."
+    v.processed_at = utcnow()
+    db.commit()
+    log_event(db, "document.stopped", actor=user, tenant_id=tenant.id, target=v.original_filename, ip=client_ip(request),
+              detail={"version": v.version})
+    db.refresh(v)
+    return _vout(v)
+
+
 @router.post("/versions/{version_id}/retry", response_model=VersionOut)
 def retry_version(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(admins)) -> VersionOut:
     tenant = _tenant(db, user, tenant_id)

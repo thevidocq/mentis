@@ -4,7 +4,7 @@ import type { DocVersion } from "../../api/types";
 export function versionState(v: DocVersion): { label: string; pill: string } {
   if (v.status === "queued") return { label: "Queued", pill: "" };
   if (v.status === "processing") return { label: "Processing", pill: "warn" };
-  if (v.status === "failed") return { label: "Failed", pill: "danger" };
+  if (v.status === "failed") return v.error?.startsWith("Stopped by") ? { label: "Stopped", pill: "" } : { label: "Failed", pill: "danger" };
   if (v.approval === "pending") return { label: "Waiting approval", pill: "warn" };
   if (v.approval === "rejected") return { label: "Rejected", pill: "danger" };
   if (v.is_active) return { label: "Active", pill: "ok" };
