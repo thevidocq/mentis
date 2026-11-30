@@ -53,6 +53,8 @@ A second check compares each answer with its sources. A statement that may not m
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
 - **Wrong source cited** (Level 1): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it.
 
+Customer names and the *General Knowledge Base* show in *italics* in answers: they say where a fact comes from and are never checked as values.
+
 A condition is not a contradiction: "if the contact does not answer, call the deputy" is checked like any statement, not as the opposite of its source.
 
 **Open passage ›** in the box opens that passage in **Sources**. **Level 1** means values and citations, checked without a model; **Level 2** a model; **Level 1 + 2** both: say which when you report a problem.

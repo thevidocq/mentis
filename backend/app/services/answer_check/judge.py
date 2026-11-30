@@ -30,6 +30,7 @@ A statement is SUPPORTED only if every fact in it (names, phone numbers, e-mails
 steps, conditions, who does what) is stated in, or directly follows from, the passages it cites.
 Different wording or language is fine; added facts, changed numbers and invented steps are not.
 Statements that only introduce or connect ("The procedure is as follows:") are supported.
+A passage may start with "Source: <name>", the customer (or the General Knowledge Base) it belongs to: saying that a fact comes from that customer's documentation, or from the General Knowledge Base, is supported.
 A statement marked (introduces the next lines) is a heading or the lead line of a list, a code block
 or a table: it is supported unless it states a fact of its own (a name, number, contact, time, action
 or condition) that its passages do not support.

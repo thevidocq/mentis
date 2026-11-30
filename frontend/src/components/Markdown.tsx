@@ -18,6 +18,32 @@ const FLAG = /(\uE002[\d,:]+\uE003)/;  // \uE002<k>:<cites>\uE003, placed after 
 export type Flag = (k: number, cites: number[], key: string) => ReactNode;
 
 /** Text with highlight markers -> nodes; `state.open` carries a highlight across bold or code. */
+// Source labels in a chat answer (customer names, the General Knowledge Base): shown in italics, so
+// they read as names of where a fact comes from, not as facts. Set for the render of one answer.
+let labelRx: RegExp | null = null;
+
+function labelled(text: string, key: string): ReactNode[] {
+  if (!labelRx || !text) return [text];
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(labelRx)) {
+    if (m.index! > last) out.push(text.slice(last, m.index));
+    out.push(<em key={`${key}n${m.index}`} className="source-name">{m[0]}</em>);
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+export function labelPattern(names: string[]): RegExp | null {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const all = [...new Set([...names, "General Knowledge Base", "Knowledge Base generale", "Knowledge Base"])].filter(Boolean);
+  const alts = all.sort((a, b) => b.length - a.length).map(esc);
+  // "Customer #2" written translated ("Cliente #2"): the number after "#" identifies it.
+  for (const n of all) { const m = /^\S+\s+(#\d+)$/.exec(n); if (m) alts.push(`[\\p{L}]+\\s+${esc(m[1])}`); }
+  return alts.length ? new RegExp(`(?<![\\p{L}\\d#])(?:${alts.join("|")})(?![\\p{L}\\d])`, "giu") : null;
+}
+
 function marked(text: string, key: string, state: { open: boolean; flag?: Flag }): ReactNode[] {
   if (FLAG.test(text)) {
     return text.split(FLAG).flatMap((part, i) => {
@@ -26,12 +52,12 @@ function marked(text: string, key: string, state: { open: boolean; flag?: Flag }
       return state.flag ? [state.flag(Number(k), cites ? cites.split(",").map(Number) : [], `${key}g${i}`)] : [];
     });
   }
-  if (!text.includes(OPEN) && !text.includes(CLOSE)) return [state.open ? <mark key={key} className="check-mark">{text}</mark> : text];
+  if (!text.includes(OPEN) && !text.includes(CLOSE)) return [state.open ? <mark key={key} className="check-mark">{labelled(text, key)}</mark> : <span key={key}>{labelled(text, key)}</span>];
   const out: ReactNode[] = [];
   text.split(/([\uE000\uE001])/).forEach((part, i) => {
     if (part === OPEN) state.open = true;
     else if (part === CLOSE) state.open = false;
-    else if (part) out.push(state.open ? <mark key={`${key}m${i}`} className="check-mark">{part}</mark> : part);
+    else if (part) out.push(state.open ? <mark key={`${key}m${i}`} className="check-mark">{labelled(part, `${key}m${i}`)}</mark> : <span key={`${key}p${i}`}>{labelled(part, `${key}p${i}`)}</span>);
   });
   return out;
 }
@@ -230,7 +256,16 @@ function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, fl
 }
 
 // `breaks`: keep single line breaks inside paragraphs (extracted document text, OCR lines).
-export function Markdown({ source, breaks = false, cite, marks, links, flag }: { source: string; breaks?: boolean; cite?: Cite; marks?: Mark[]; links?: Set<string>; flag?: Flag }) {
+export function Markdown({ source, breaks = false, cite, marks, links, flag, names }: { source: string; breaks?: boolean; cite?: Cite; marks?: Mark[]; links?: Set<string>; flag?: Flag; names?: string[] }) {
+  labelRx = names ? labelPattern(names) : null;
+  try {
+    return render(source, breaks, cite, marks, links, flag);
+  } finally {
+    labelRx = null;
+  }
+}
+
+function render(source: string, breaks: boolean, cite?: Cite, marks?: Mark[], links?: Set<string>, flag?: Flag) {
   const clean = source.replace(PRIVATE, ""); // e.g. icon-font characters from a PDF: plain text, not markers
   const lines = (marks?.length ? withMarks(clean, marks) : clean).replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];

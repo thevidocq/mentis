@@ -6,10 +6,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-11-30
+
+### Fixed
+- **Answer check: customer names and the General Knowledge Base were checked as values** ("Cliente #2" → "2 not in the sources", "Knowledge Base" → name not in the sources) and the level-2 checker called a correct "the customer's documentation says" an added attribution. Level 1 now blanks the answer's source labels (customer names of its citations, also written translated as "<word> #N", and the General Knowledge Base) before checking; level 2 receives each passage headed by "Source: <customer>". Tests from the production screenshots.
+
+### Added
+- **Source names in italics:** customer names and the General Knowledge Base in an answer show in italics (labels of where a fact comes from, not facts).
+
+### Changed
+- **Answering prompt:** customer names written exactly as in the passages' label, never translated ("Customer #2", not "Cliente #2"); general knowledge called "General Knowledge Base".
+
 ## [0.6.10] - 2026-11-30
 
 ### Fixed
 - **Answer check, level 1: false "the source says the opposite".** A condition with "not" ("Se non risponde, chiamare il sostituto…", "Se non c'è risposta…", "if there is no answer…", "unless", "in assenza di", "senza risposta") was read as a negation of the source. Conditions are now removed from both sides before comparing; real negations ("Do not isolate…" against "Isolate…") are still caught. Reproduced on the escalation-table answers seen in production.
+
 
 ### Added
 - **"Wrong source cited"** (level 1): a statement that fails against its citation (often inherited from the heading) but is fully in another passage the answer cites is reported as such, with *Open passage* on the right one, instead of "Not supported". Hide mode's rewrite is told to cite the right passage.
