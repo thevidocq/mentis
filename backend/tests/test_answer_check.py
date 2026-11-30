@@ -461,3 +461,23 @@ def test_right_statement_under_the_wrong_citation():
     wrong = [i for i in issues if i.get("wrong_source")]
     assert len(wrong) == 1 and "passage 2" in wrong[0]["reason"] and wrong[0]["cites"] == [2]
     assert not [i for i in issues if i.get("kind") == "value"]
+
+
+# --- Customer names and the General Knowledge Base are labels, not values (0.6.10) -------------
+
+def test_customer_and_knowledge_base_names_are_not_checked_as_values():
+    from app.services import answer_check
+    passages = {1: "P3/P4: usare il portale ITSM, salvo indicazioni differenti del cliente.",
+                2: "P3: analisi L1/L2 secondo playbook e notifica secondo SLA e contesto. P4: gestione ordinaria, tuning se ricorrente e chiusura motivata."}
+    citations = [{"n": 1, "tenant": "Customer #2", "is_general": False}, {"n": 2, "tenant": "General Knowledge Base", "is_general": True}]
+    for name in ("Customer #2", "Cliente #2"):
+        content = (f"Per gli eventi P3/P4 la documentazione di {name} indica di utilizzare il portale ITSM, salvo indicazioni "
+                   "differenti del cliente [1].\n\nLa Knowledge Base generale descrive il trattamento: per P3 analisi L1/L2 "
+                   "secondo playbook e notifica secondo SLA e contesto; per P4 gestione ordinaria, tuning se ricorrente e chiusura motivata [2].")
+        assert answer_check.level1(content, citations, passages) == [], name
+
+
+def test_the_checker_sees_whose_each_passage_is():
+    from app.services import answer_check
+    out = answer_check.labelled({1: "usare il portale ITSM", 2: "x"}, [{"n": 1, "tenant": "Customer #2"}, {"n": 2, "tenant": "General Knowledge Base"}])
+    assert out[1].startswith("Source: Customer #2\n") and out[2].startswith("Source: General Knowledge Base\n")

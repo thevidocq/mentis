@@ -109,6 +109,31 @@ def _customer_also(statement: str, nums: list[int], passages: dict[int, str], ge
     return None
 
 
+GENERAL_ALIASES = ("General Knowledge Base", "Knowledge Base generale", "base di conoscenza generale", "Knowledge Base")
+
+
+def names_blank(citations: list[dict]):
+    """A function blanking the source labels of this answer in a statement: the customers' names and
+    the General Knowledge Base. "La documentazione di Acme Bank indica..." names where a fact comes
+    from: the name is in the passage's label, not in its text, and must not be checked as a value."""
+    names = {str(c.get("tenant") or "").strip() for c in citations if isinstance(c, dict)} - {""}
+    names |= set(GENERAL_ALIASES)
+    if not names:
+        return lambda text: text
+    alts = [re.escape(n) for n in sorted(names, key=len, reverse=True)]
+    # "Customer #2" written translated ("Cliente #2"): the number after "#" identifies it.
+    alts += [r"\w+\s+" + re.escape(m.group(1)) for n in names if (m := re.fullmatch(r"\S+\s+(#\d+)", n))]
+    rx = re.compile(r"(?i)(?<![\w#])(?:" + "|".join(alts) + r")(?![\w])")
+    return lambda text: re.sub(r"\s+", " ", rx.sub(" ", text)).strip()
+
+
+def labelled(passages: dict[int, str], citations: list[dict]) -> dict[int, str]:
+    """Passages headed by their source ("Source: Acme Bank"), for the level-2 checker: so it knows
+    that "the customer's documentation says" is right for a customer passage."""
+    label = {int(c["n"]): str(c.get("tenant") or "") for c in citations if isinstance(c, dict) and c.get("n") is not None}
+    return {n: (f"Source: {label[n]}\n{t}" if label.get(n) else t) for n, t in passages.items()}
+
+
 def level1(content: str, citations: list[dict], passages: dict[int, str], general: set[int] | None = None) -> list[dict]:
     """Values and citations, no model.
 
@@ -131,32 +156,34 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         issues.append({"level": [1], "kind": "no_citations", "text": ""})
         return issues
     issues: list[dict] = []
+    blank = names_blank(citations)
     cited_texts = [passages[int(c["n"])] for c in citations if isinstance(c, dict) and int(c.get("n", 0)) in passages]
     for u in units_mod.split(content):
         statement = u.text or u.raw
         nums = u.cites or u.scope
         before = len(issues)
+        plain = blank(u.plain)  # customer names and "General Knowledge Base" are labels, not values
         if nums:
             own = {n: passages[n] for n in nums if n in passages}
             texts = list(own.values())
-            issues += _in(statement, values.check(u.plain, own, texts), nums)
+            issues += _in(statement, values.check(plain, own, texts), nums)
             if u.block == "code":
                 at = content.find(u.raw)
                 issues += _in(statement, structure.code(u.raw, texts, units_mod.plain(content[:at]) if at > 0 else ""), nums)
             elif u.block == "row" and not u.intro:
                 issues += _in(statement, structure.row(u.plain, texts), nums)
             elif not u.intro:
-                issues += _in(statement, structure.negation(u.plain, texts), nums)
-                issues += _in(statement, structure.prose_rows(u.plain, texts), nums)
-                conflict = _customer_also(u.plain, nums, passages, general or set())
+                issues += _in(statement, structure.negation(plain, texts), nums)
+                issues += _in(statement, structure.prose_rows(plain, texts), nums)
+                conflict = _customer_also(plain, nums, passages, general or set())
                 if conflict:
                     issues += _in(statement, [{"level": [1], "kind": "statement", "text": statement, "reason": conflict}], nums)
-                if u.inherited and not _mostly_in(u.plain, texts):
+                if u.inherited and not _mostly_in(plain, texts):
                     # An item that borrows its parent's citation but whose words are not there ("Wipe the
                     # SCADA historian." under "When ransomware is confirmed [1]:"): an order of its own.
                     issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
             if len(issues) > before and not u.block and not u.intro:
-                moved = _right_source(u.plain, nums, passages, {int(c["n"]) for c in citations if isinstance(c, dict)})
+                moved = _right_source(plain, nums, passages, {int(c["n"]) for c in citations if isinstance(c, dict)})
                 if moved is not None:
                     # Right, but under another source of this answer: say which, not "not supported".
                     issues[before:] = _in(statement, [{"level": [1], "kind": "statement", "text": u.raw, "wrong_source": True,
@@ -165,11 +192,11 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 # The model wrote an address no passage gives: removed, and said so.
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
                                "statement": statement})
-        elif _NOT_COVERED.search(u.plain):
+        elif _NOT_COVERED.search(plain):
             continue  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
-        elif values.extract(u.plain) or (not u.intro and u.block != "row"
-                                         and (len(u.plain.split()) >= 6 or (len(u.plain.split()) >= 3 and ":" not in u.plain
-                                                                            and not _all_words_cited(u.plain, cited_texts)))):
+        elif values.extract(plain) or (not u.intro and u.block != "row"
+                                         and (len(plain.split()) >= 6 or (len(plain.split()) >= 3 and ":" not in plain
+                                                                            and not _all_words_cited(plain, cited_texts)))):
             issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
     out, seen = [], set()
     for i in issues:
