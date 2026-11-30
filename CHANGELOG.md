@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-11-30
+
+### Fixed
+- **Answer check, level 1: false "the source says the opposite".** A condition with "not" ("Se non risponde, chiamare il sostituto…", "Se non c'è risposta…", "if there is no answer…", "unless", "in assenza di", "senza risposta") was read as a negation of the source. Conditions are now removed from both sides before comparing; real negations ("Do not isolate…" against "Isolate…") are still caught. Reproduced on the escalation-table answers seen in production.
+
+### Added
+- **"Wrong source cited"** (level 1): a statement that fails against its citation (often inherited from the heading) but is fully in another passage the answer cites is reported as such, with *Open passage* on the right one, instead of "Not supported". Hide mode's rewrite is told to cite the right passage.
+
+### Changed
+- **Answering prompt:** every sentence stating a fact has a citation; a heading is cited once only when ALL its items come from that passage (an item from another passage cites its own); no conclusions of its own ("this is the first contact", "it depends on the event"); missing information is called "the documentation", never "the passages".
+
 ## [0.6.9] - 2026-11-30
 
 ### Added

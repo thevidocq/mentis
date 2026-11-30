@@ -19,6 +19,7 @@ function title(i: CheckIssue): string {
     if (i.value_kind === "url") return "Address not in the sources";
     return "Value not in the sources";
   }
+  if (i.wrong_source) return "Wrong source cited";
   if (i.kind === "statement") return "Not supported by the sources";
   return "No source cited";
 }
