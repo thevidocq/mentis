@@ -112,11 +112,12 @@ def _customer_also(statement: str, nums: list[int], passages: dict[int, str], ge
 GENERAL_ALIASES = ("General Knowledge Base", "Knowledge Base generale", "base di conoscenza generale", "Knowledge Base")
 
 
-def names_blank(citations: list[dict]):
+def names_blank(citations: list[dict], extra: list[str] | None = None):
     """A function blanking the source labels of this answer in a statement: the customers' names and
     the General Knowledge Base. "La documentazione di Acme Bank indica..." names where a fact comes
     from: the name is in the passage's label, not in its text, and must not be checked as a value."""
     names = {str(c.get("tenant") or "").strip() for c in citations if isinstance(c, dict)} - {""}
+    names |= {str(n).strip() for n in (extra or []) if str(n).strip()}  # the chat's customers, cited or not
     names |= set(GENERAL_ALIASES)
     if not names:
         return lambda text: text
@@ -134,7 +135,8 @@ def labelled(passages: dict[int, str], citations: list[dict]) -> dict[int, str]:
     return {n: (f"Source: {label[n]}\n{t}" if label.get(n) else t) for n, t in passages.items()}
 
 
-def level1(content: str, citations: list[dict], passages: dict[int, str], general: set[int] | None = None) -> list[dict]:
+def level1(content: str, citations: list[dict], passages: dict[int, str], general: set[int] | None = None,
+           names: list[str] | None = None) -> list[dict]:
     """Values and citations, no model.
 
     - Each statement's values (prose, code blocks, table rows) must be in the passages **that
@@ -156,7 +158,7 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         issues.append({"level": [1], "kind": "no_citations", "text": ""})
         return issues
     issues: list[dict] = []
-    blank = names_blank(citations)
+    blank = names_blank(citations, names)
     cited_texts = [passages[int(c["n"])] for c in citations if isinstance(c, dict) and int(c.get("n", 0)) in passages]
     for u in units_mod.split(content):
         statement = u.text or u.raw
@@ -207,10 +209,10 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
     return out
 
 
-def level2(cfg: dict, content: str, passages: dict[int, str]) -> tuple[list[dict], judge_mod.Verdict]:
+def level2(cfg: dict, content: str, passages: dict[int, str], names: list[str] | None = None) -> tuple[list[dict], judge_mod.Verdict]:
     """Statements the checker rejects, as issues (raises llm.LLMError when it cannot check)."""
     units = units_mod.split(content)
-    verdict = judge_mod.judge(cfg, units, passages)
+    verdict = judge_mod.judge(cfg, units, passages, blank=names_blank([], names))
     return [_level2_issue(units[v["unit"]], v["reason"]) for v in verdict.unsupported], verdict
 
 

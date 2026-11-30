@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.13] - 2026-11-30
+
+### Fixed
+- **Customer names still checked as values when the answer cited only the General Knowledge Base** ("La documentazione del Cliente #2 non copre…": "2 not in the sources, the source says 14"; not in italics). 0.6.11 took the names from the answer's citations only. Now every customer name is a source label: the check gets all tenant names (level 1 blanks them, level 2's "not a claim" reads the sentence without them), and the chat shows in italics the answer's sources plus every customer the user sees.
+- **"La documentazione del Cliente #2 non descrive questi KPI" sent to the level-2 checker:** with the name blanked, a sentence saying what the documentation does not cover is no longer judged ("la documentazione … non" with anything between). Tests from the production screenshots.
+
 ## [0.6.12] - 2026-11-30
 
 ### Fixed

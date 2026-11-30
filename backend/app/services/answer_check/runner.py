@@ -56,7 +56,8 @@ def _run_level2(cfg: dict | None, result) -> tuple[list[dict], str, object]:
     if cfg is None:
         return [], "unavailable", None
     try:
-        issues, verdict = answer_check.level2(cfg, result.content, answer_check.labelled(result.passage_texts, result.citations))
+        issues, verdict = answer_check.level2(cfg, result.content, answer_check.labelled(result.passage_texts, result.citations),
+                                              names=getattr(result, "source_names", None))
         # "Matches the sources" needs the checker to have read the answer: with nothing it could
         # check against, the answer is not verified.
         return issues, "ok" if verdict.checked else "unavailable", verdict
@@ -101,7 +102,8 @@ def _problem(issue: dict) -> str:
 def _run_level1(result) -> list[dict]:
     try:
         issues = answer_check.level1(result.content, result.citations, result.passage_texts,
-                                     general=getattr(result, "general_passages", None) or set())
+                                     general=getattr(result, "general_passages", None) or set(),
+                                     names=getattr(result, "source_names", None))
         if getattr(result, "cut", False):
             # The last statement of an answer cut by the token limit lost its citation to the cut, not
             # to the model: flagging it would blame the sources (the answer already says it was cut).
@@ -126,10 +128,25 @@ def _log_check(db: Session, chat: Chat, check: dict, cfg: dict | None, verdict, 
                       "latency_ms": getattr(verdict, "latency_ms", None)}, commit=commit)
 
 
+def _customer_names(db: Session) -> list[str]:
+    from sqlalchemy import select
+
+    from app.models import Tenant
+
+    try:
+        return [n for n in db.scalars(select(Tenant.name)) if n]
+    except Exception:  # noqa: BLE001 - only a help for the check
+        return []
+
+
 def before_save(db: Session, chat: Chat, question: str, first: bool, result, regenerate: Callable[[str], object]):
     """Returns (result to save, check, run level 2 later?). Only answers with status ok are checked."""
     if result.status != "ok":
         return result, None, False
+    # Every customer's name is a label wherever it appears ("la documentazione di Customer #2 non..."),
+    # also in an answer that cites only the General Knowledge Base: never a value to check.
+    names = _customer_names(db)
+    result.source_names = names
     tenant = _tenant(db, chat)
     mode = _mode(db, chat, tenant)
     cfg = _checker(db, tenant, result.used, chat) if mode != "off" else None
@@ -157,6 +174,8 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         except Exception:  # noqa: BLE001 - no second answer: the first one stays hidden
             _log.warning("answer check: rewriting the answer failed", exc_info=True)
             second = None
+        if second is not None:
+            second.source_names = names
         if second is not None and second.status == "ok":
             l1b = _run_level1(second)
             l2b, state, verdict = _run_level2(cfg, second)

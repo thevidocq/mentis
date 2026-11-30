@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ChatMessage, Citation } from "../../api/types";
 import { Icon } from "../../components/Icon";
+import { useCurrentTenant } from "../../auth/currentTenant";
 import { Markdown, placedMarks } from "../../components/Markdown";
 import { CheckFlag, CheckNotes, checkMarks, markedIssues } from "./CheckNotes";
 import { recordLinks, SourcesBar } from "./Sources";
@@ -26,6 +27,10 @@ interface Props {
 }
 
 export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onSources, sourcesOpen }: Props) {
+  // Source labels shown in italics: the answer's sources and every customer the user sees, so a
+  // customer named in an answer that cites only the General Knowledge Base is a label too.
+  const { tenants } = useCurrentTenant();
+  const names = [...m.tenants, ...tenants.map((t) => t.name)];
   const [copied, setCopied] = useState(false);
   // [n] in the text: open the sources panel on that section.
   const toggle = (n: number) => onSources(n);
@@ -65,7 +70,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
         {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
       </div>
       <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>
-        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} links={recordUrls(m.citations)} names={m.tenants} />
+        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} links={recordUrls(m.citations)} names={names} />
       </div>
       {m.citations.length > 0 && (
         <SourcesBar citations={m.citations} active={sourcesOpen} onOpen={() => onSources(null)} />
