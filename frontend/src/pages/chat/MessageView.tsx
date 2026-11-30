@@ -42,10 +42,14 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
     );
   }
 
-  const cite = (n: number, key: string) =>
-    m.citations.some((c) => c.n === n)
-      ? <button key={key} type="button" className="cite" aria-label={`Source ${n}`} onClick={() => toggle(n)}>{n}</button>
-      : null;
+  const cite = (n: number | number[], key: string) => {
+    const nums = (Array.isArray(n) ? n : [n]).filter((x) => m.citations.some((c) => c.n === x));
+    if (!nums.length) return null;
+    if (nums.length === 1) return <button key={key} type="button" className="cite" aria-label={`Source ${nums[0]}`} onClick={() => toggle(nums[0])}>{nums[0]}</button>;
+    // Several sources side by side: one chip ("2–6"), which opens the first of them in Sources.
+    return <button key={key} type="button" className="cite" aria-label={`Sources ${nums.join(", ")}`} title={`Sources ${nums.join(", ")}`}
+      onClick={() => toggle(nums[0])}>{rangeText(nums)}</button>;
+  };
 
   // Answer check: each problem underlined in the text, with a small ⚠ after its citations.
   const issues = markedIssues(m.check);
@@ -106,4 +110,18 @@ export function Thinking({ scope }: { scope: string }) {
       <div className="thinking" role="status"><span className="dots"><i /><i /><i /></span>Searching the documentation of {scope}…</div>
     </div>
   );
+}
+
+
+/** "2–6" for a run, "1, 3" for apart, "1–3, 7" mixed: sorted, without repeats. */
+export function rangeText(nums: number[]): string {
+  const sorted = [...new Set(nums)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(j - i >= 2 ? `${sorted[i]}–${sorted[j]}` : sorted.slice(i, j + 1).join(", "));
+    i = j;
+  }
+  return parts.join(", ");
 }

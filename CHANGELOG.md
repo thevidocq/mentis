@@ -14,6 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **Uploads before long jobs:** reprocessing and reindex run on a second queue (`maintenance`) that the worker takes only when no upload waits; reprocessing also pauses between documents when uploads wait and continues as a new job behind them (remaining work in `reprocess.work`), shown as *paused while new uploads are processed*.
 
 ### Changed
+- **Citations read as part of the text:** consecutive list items citing the same passages show the number once (none when the heading or lead line above already cites it; else on the last of the run); citations side by side become one chip ("2–6", "1, 3"), which opens the first in Sources. Applies to saved answers too (rendering only). The answering prompt asks to cite once per block, never a row of citations, no comments about the documents' structure, and headings that only name the topic.
+- **Answer check, level 2:** headings that only name a topic and sentences saying what is not documented are no longer sent to the checker (a value of their own — a digit, an address, a link — keeps them checked; level 1 still checks values). Fewer false "may not match" warnings.
 - **Chat, all three themes:** the conversation sits on a slightly deeper tone than the page; answers have a light fill; questions get the same teal corner and trail as answers.
 
 ## [0.6.8] - 2026-11-29

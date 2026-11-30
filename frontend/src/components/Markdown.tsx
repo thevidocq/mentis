@@ -8,7 +8,8 @@
 
 import { ReactNode } from "react";
 
-type Cite = (n: number, key: string) => ReactNode;
+// A citation, or several written side by side ("[2][3][4]"), which show as one chip ("2–4").
+type Cite = (n: number | number[], key: string) => ReactNode;
 
 const OPEN = "\uE000";
 const CLOSE = "\uE001";
@@ -160,7 +161,9 @@ function inline(text: string, cite?: Cite, links?: Set<string>, flag?: Flag,
                 state: { open: boolean; flag?: Flag } = { open: false, flag }, prefix = ""): ReactNode[] {
   const out: ReactNode[] = [];
   const link = "\\[[^\\]\\n]{1,300}\\]\\(https?:\\/\\/[^\\s)]{1,1000}\\)|";
-  const re = new RegExp(`(${links ? link : ""}\\*\\*[^*]+\\*\\*|\`[^\`]+\`|\\*[^*\\s][^*]*\\*${cite ? "|\\[\\d{1,3}\\]" : ""})`, "g");
+  // Citations side by side become one token "[2,3,4]" (one chip): a row of numbers reads as noise.
+  if (cite) text = text.replace(/\[\d{1,3}\](?:\s*\[\d{1,3}\])+/g, (run) => `[${[...run.matchAll(/\d{1,3}/g)].map((x) => x[0]).join(",")}]`);
+  const re = new RegExp(`(${links ? link : ""}\\*\\*[^*]+\\*\\*|\`[^\`]+\`|\\*[^*\\s][^*]*\\*${cite ? "|\\[\\d{1,3}(?:,\\d{1,3})*\\]" : ""})`, "g");
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
@@ -174,7 +177,10 @@ function inline(text: string, cite?: Cite, links?: Set<string>, flag?: Flag,
         : <span key={k}>{marked(l[1], k, state)}</span>);
     } else if (tok.startsWith("**")) out.push(<strong key={k}>{inline(tok.slice(2, -2), cite, links, flag, state, `${k}.`)}</strong>); // [n] inside bold stays a citation
     else if (tok.startsWith("`")) out.push(<code key={k}>{marked(tok.slice(1, -1), k, state)}</code>);
-    else if (tok.startsWith("[") && cite) out.push(cite(Number(tok.slice(1, -1)), k));
+    else if (tok.startsWith("[") && cite) {
+      const nums = tok.slice(1, -1).split(",").map(Number);
+      out.push(cite(nums.length === 1 ? nums[0] : nums, k));
+    }
     else out.push(<em key={k}>{inline(tok.slice(1, -1), cite, links, flag, state, `${k}.`)}</em>);
     last = m.index + tok.length;
   }
@@ -186,15 +192,39 @@ const isListItem = (l: string) => /^\s*(-|\d+\.)\s+/.test(l);
 const isTableRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
 const cells = (l: string) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
-function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, flag?: Flag): ReactNode {
+// The citations closing a line ("... timestamp [1]." -> {1}), before an answer-check flag and the final stop.
+const TRAILING = /((?:\s*\[\d{1,3}\])+)(\s*(?:\uE002[\d,:]+\uE003)?\s*[.;:!?]?\s*)$/;
+const citesOf = (text: string) => new Set([...text.matchAll(/\[(\d{1,3})\]/g)].map((x) => Number(x[1])));
+const sameSet = (a: Set<number>, b: Set<number>) => a.size === b.size && [...a].every((n) => b.has(n));
+
+/** Items that each end with the same citations: shown once, not on every line. A run of items
+ *  citing the same passages keeps them on its last item only; when every item cites what the
+ *  heading or lead line above already cites, the items show none. */
+export function oneCitePerRun(items: string[], lead?: Set<number>): string[] {
+  const ends = items.map((t) => { const m = TRAILING.exec(t); return m ? citesOf(m[1]) : null; });
+  const out = [...items];
+  const strip = (i: number) => { out[i] = out[i].replace(TRAILING, "$2"); };
+  if (ends.length > 1 && ends.every((e) => e && ends[0] && sameSet(e, ends[0])) && lead && [...ends[0]!].every((n) => lead.has(n))) {
+    ends.forEach((_, i) => strip(i));
+    return out;
+  }
+  for (let i = 0; i < ends.length - 1; i++) {
+    const e = ends[i], next = ends[i + 1];
+    if (e && next && sameSet(e, next)) strip(i);
+  }
+  return out;
+}
+
+function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, flag?: Flag, lead?: Set<number>): ReactNode {
   const ordered = /^\d+\./.test(lines[0].trim());
   const items: { text: string; children: string[] }[] = [];
   for (const l of lines) {
     if (/^ {4}/.test(l) && items.length) items[items.length - 1].children.push(l.slice(4));
     else items.push({ text: l.replace(/^\s*(-|\d+\.)\s+/, ""), children: [] });
   }
+  if (cite) oneCitePerRun(items.map((it) => it.text), lead).forEach((t, i) => { items[i].text = t; });
   const body = items.map((it, i) => (
-    <li key={i}>{inline(it.text, cite, links, flag)}{it.children.length > 0 && list(it.children, i, cite, links, flag)}</li>
+    <li key={i}>{inline(it.text, cite, links, flag)}{it.children.length > 0 && list(it.children, i, cite, links, flag, citesOf(it.text))}</li>
   ));
   return ordered ? <ol key={key}>{body}</ol> : <ul key={key}>{body}</ul>;
 }
@@ -205,9 +235,12 @@ export function Markdown({ source, breaks = false, cite, marks, links, flag }: {
   const lines = (marks?.length ? withMarks(clean, marks) : clean).replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
+  let lead: Set<number> | undefined; // citations of the heading or lead line right above a list
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }
+    const above = lead;
+    lead = undefined;
 
     if (line.startsWith("```")) {
       const code: string[] = [];
@@ -221,6 +254,7 @@ export function Markdown({ source, breaks = false, cite, marks, links, flag }: {
     if (h) {
       const Tag = (["h1", "h2", "h3"] as const)[h[1].length - 1];
       blocks.push(<Tag key={i}>{inline(h[2], cite, links, flag)}</Tag>);
+      lead = citesOf(h[2]);
       i++;
       continue;
     }
@@ -251,13 +285,14 @@ export function Markdown({ source, breaks = false, cite, marks, links, flag }: {
     if (isListItem(line)) {
       const items: string[] = [];
       while (i < lines.length && (isListItem(lines[i]) || /^ {4}\S/.test(lines[i]))) items.push(lines[i++]);
-      blocks.push(list(items, i, cite, links, flag));
+      blocks.push(list(items, i, cite, links, flag, above));
       continue;
     }
     // The first line always belongs to the paragraph: "#tag" or "| a" match no block above and
     // would otherwise never be consumed (endless loop, frozen tab).
     const para: string[] = [lines[i++]];
     while (i < lines.length && lines[i].trim() && !/^(#|>|```|\s*\||\s*(-|\d+\.)\s)/.test(lines[i])) para.push(lines[i++]);
+    lead = citesOf(para.join(" "));
     blocks.push(
       <p key={i}>
         {breaks ? para.flatMap((l, j) => (j ? [<br key={`b${j}`} />, ...inline(l, cite, links, flag)] : inline(l, cite, links, flag))) : inline(para.join(" "), cite, links, flag)}

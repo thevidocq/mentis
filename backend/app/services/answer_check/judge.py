@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass
 
 from app.services import llm
-from app.services.answer_check.units import Unit
+from app.services.answer_check.units import Unit, not_a_claim
 from app.services.llm import adapters
 
 _log = logging.getLogger("mentis.answer_check")
@@ -79,7 +79,7 @@ def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float
     # Every statement: cited ones against their passages, uncited headings against the passages of
     # their items, statements citing nothing against every passage the answer cites (they must state
     # no fact). An answer citing nothing at all is flagged by level 1 and has nothing to check against.
-    every = [(i, u) for i, u in enumerate(units) if _nums(u, units)]
+    every = [(i, u) for i, u in enumerate(units) if _nums(u, units) and not not_a_claim(u)]
     todo, unchecked = every[:MAX_STATEMENTS], max(len(every) - MAX_STATEMENTS, 0)
     t0 = time.monotonic()
     if not todo:
