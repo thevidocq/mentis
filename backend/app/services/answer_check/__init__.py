@@ -67,6 +67,28 @@ def _mostly_in(text: str, passages: list[str]) -> bool:
     return len(own & have) / len(own) >= 0.5
 
 
+def _right_source(statement: str, nums: list[int], passages: dict[int, str], cited: set[int]) -> int | None:
+    """Another passage this answer cites that has the statement: its values, its words, and no
+    flipped meaning. The statement was right but given (or inherited from its heading) the wrong number."""
+    for n in sorted(cited - set(nums)):
+        if n not in passages:
+            continue
+        one = {n: passages[n]}
+        if values.extract(statement) and values.check(statement, one, [passages[n]]):
+            continue
+        if not values.extract(statement) and not _well_in(statement, passages[n]):
+            continue
+        if _mostly_in(statement, [passages[n]]) and not structure.negation(statement, [passages[n]]):
+            return n
+    return None
+
+
+def _well_in(text: str, passage: str) -> bool:
+    """Most words of a statement without values are in the passage (stricter than _mostly_in)."""
+    own = _loose(text)
+    return len(own) >= 3 and len(own & _loose(passage)) / len(own) >= 0.75
+
+
 def _customer_also(statement: str, nums: list[int], passages: dict[int, str], general: set[int]) -> str | None:
     """A statement taken from the General Knowledge Base alone while a passage of the customer's own
     documentation is about the same thing: on conflicts the customer's procedure wins, so the analyst
@@ -113,6 +135,7 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
     for u in units_mod.split(content):
         statement = u.text or u.raw
         nums = u.cites or u.scope
+        before = len(issues)
         if nums:
             own = {n: passages[n] for n in nums if n in passages}
             texts = list(own.values())
@@ -132,6 +155,12 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                     # An item that borrows its parent's citation but whose words are not there ("Wipe the
                     # SCADA historian." under "When ransomware is confirmed [1]:"): an order of its own.
                     issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
+            if len(issues) > before and not u.block and not u.intro:
+                moved = _right_source(u.plain, nums, passages, {int(c["n"]) for c in citations if isinstance(c, dict)})
+                if moved is not None:
+                    # Right, but under another source of this answer: say which, not "not supported".
+                    issues[before:] = _in(statement, [{"level": [1], "kind": "statement", "text": u.raw, "wrong_source": True,
+                                                       "reason": f"the cited source does not say this; passage {moved} of this answer does"}], [moved])
             if "[link removed]" in u.plain:
                 # The model wrote an address no passage gives: removed, and said so.
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",

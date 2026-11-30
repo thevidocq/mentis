@@ -51,6 +51,9 @@ A second check compares each answer with its sources. A statement that may not m
 - **Address not in the sources** (Level 1): the answer gave an address no source has; it was removed (*[link removed]*).
 - **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason; or, without a model (Level 1), the statement says the opposite of its passage (*allowed* where it says *forbidden*, *suspected* where it says *confirmed*), drops an *only*, or comes from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
+- **Wrong source cited** (Level 1): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it.
+
+A condition is not a contradiction: "if the contact does not answer, call the deputy" is checked like any statement, not as the opposite of its source.
 
 **Open passage ›** in the box opens that passage in **Sources**. **Level 1** means values and citations, checked without a model; **Level 2** a model; **Level 1 + 2** both: say which when you report a problem.
 

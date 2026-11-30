@@ -421,3 +421,43 @@ def test_headings_and_absence_sentences_are_not_sent_to_the_checker():
         judge_mod._judge_group = real
     assert "Analizzare il process tree" in sent and not any(s.startswith("Triage") for s in sent)
     assert not any(s.startswith("Non c'è documentazione su come") for s in sent)
+
+
+# --- Conditions are not negations; a right statement under the wrong citation (0.6.10) ---------
+
+P1_ROW = ("| P1 - Critica | Aprire ticket prioritario, avviare chiamata e inviare notifica contestuale. | "
+          "Security Manager + IT on-call; CSIRT; OT se coinvolto; CISO secondo impatto | Entro 15 m | "
+          "In assenza di risposta chiamare il sostituto e scalare al livello successivo dopo 10 minuti documentando ogni tentativo |")
+P2_ROW = ("| P2 - Alta | Aprire ticket alta priorità e contattare il referente tecnico. | Security Manager + owner del "
+          "sistema; CSIRT se confermato/probabile. | Entro 30 m | Secondo contatto dopo 15 minuti senza risposta, poi "
+          "escalation al CISO o Service Manager in base al rischio |")
+
+
+@pytest.mark.parametrize("statement, row", [
+    ("Se non risponde, chiamare il sostituto e scalare al livello successivo dopo 10 minuti, documentando ogni tentativo", P1_ROW),
+    ("Se non c'è risposta, secondo contatto dopo 15 minuti ed escalation al CISO o Service Manager in base al rischio", P2_ROW),
+    ("If there is no answer, call the deputy and escalate after 10 minutes", "No answer within 10 minutes: call the deputy and escalate."),
+])
+def test_a_condition_with_not_is_not_the_opposite(statement, row):
+    from app.services.answer_check import structure
+    assert structure.negation(statement, [row]) == []
+
+
+def test_a_real_negation_is_still_the_opposite():
+    from app.services.answer_check import structure
+    assert structure.negation("Non avviare chiamata e non inviare notifica contestuale per P1 Critica al Security Manager", [P1_ROW])
+    assert structure.negation("Do not isolate the domain controllers during an incident", ["Isolate the domain controllers during an incident."])
+
+
+def test_right_statement_under_the_wrong_citation():
+    from app.services import answer_check
+    passages = {1: "Escalation: call the Security Manager on 3331234567 for every P1 incident.",
+                2: "If the Security Manager does not answer within 10 minutes, call the deputy Laura Bianchi on 3339876543."}
+    content = ("**P1 incidents** [1]\n\n"
+               "1. Call the Security Manager on 3331234567.\n"
+               "2. Call the deputy Laura Bianchi on 3339876543 within 10 minutes.\n\n"
+               "Every attempt is logged [2].")
+    issues = answer_check.level1(content, [{"n": 1}, {"n": 2}], passages)
+    wrong = [i for i in issues if i.get("wrong_source")]
+    assert len(wrong) == 1 and "passage 2" in wrong[0]["reason"] and wrong[0]["cites"] == [2]
+    assert not [i for i in issues if i.get("kind") == "value"]

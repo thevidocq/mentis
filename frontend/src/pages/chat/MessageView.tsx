@@ -55,7 +55,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
   const issues = markedIssues(m.check);
   const marks = checkMarks(m.check);
   const flag = (k: number, cites: number[], key: string) =>
-    issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
+    issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={issues[k].wrong_source && issues[k].cites ? issues[k].cites : cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
 
   return (
     <div className="msg-assistant answer-card">

@@ -14,6 +14,12 @@ import re
 
 from app.services.answer_check import values
 
+# A condition with "not" is not a negation of the fact: "if the contact does not answer, call the
+# deputy" agrees with "no answer within 10 minutes: call the deputy". Removed before comparing.
+_CONDITION = re.compile(r"(?i)\b(?:se|if|qualora|nel caso in cui|in case|when|quando)\s+(?:(?:there|it|he|she|they|il contatto|nessuno)\s+)?"
+                        r"(?:is |are |does |do |c'è |c’è |ci sono )?(?:not|no|non|nessun[oa]?)\b(?:\s+(?:c'è|c’è|ci sono|risponde|rispondono))?"
+                        r"|\bunless\b|\ba meno che(?: non)?\b|\bin (?:assenza|mancanza) di\b|\bsenza (?:risposta|riscontro|conferma)\b"
+                        r"|\bwithout (?:an? )?(?:answer|response|reply|acknowledg\w*)\b|\bno (?:answer|response|reply)\b|\bnessuna risposta\b")
 _NEG = re.compile(r"(?i)\b(?:not|never|no|cannot|can't|don't|doesn't|mustn't|shouldn't|won't|isn't|aren't|"
                   r"forbidden|prohibited|disallowed|banned|non|mai|nessun[oa]?|vietat[oaie]|divieto|proibit[oaie])\b")
 # Words that say the same thing positively ("allowed" for "not forbidden"): left out when the
@@ -148,7 +154,7 @@ def _negation(statement: str, passages: list[str]) -> str | None:
     if best < 0.7:
         return None
     quote = f'"{piece.strip()[:160]}"'
-    if bool(_NEG.search(statement)) != bool(_NEG.search(piece)):
+    if bool(_NEG.search(_CONDITION.sub(" ", statement))) != bool(_NEG.search(_CONDITION.sub(" ", piece))):
         # "Do not reboot" and "rebooting is forbidden" agree: both say no.
         return f"the source says the opposite: {quote}"
     said, source = values._stems(statement), values._stems(piece)

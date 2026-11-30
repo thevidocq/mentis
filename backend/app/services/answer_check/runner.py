@@ -91,6 +91,8 @@ def _problem(issue: dict) -> str:
         return f'"{text}" has no citation'
     if kind == "no_citations":
         return "the answer cites no passage"
+    if issue.get("wrong_source"):
+        return f'"{text}" cites the wrong passage ({issue["reason"]}): cite the right one'
     if kind == "unchecked":
         return "the answer has more statements than can be checked: answer more briefly"
     return f'"{text}" is not supported by its cited passages' + (f" ({issue['reason']})" if issue.get("reason") else "")

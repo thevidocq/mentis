@@ -179,6 +179,7 @@ export interface CheckIssue {
   statement?: string;   // a value issue: the statement it was found in
   value_kind?: string;  // "phone", "command", "role" (a cell of another table row), "name", "url"...
   elsewhere?: boolean;  // the value is in the sources, but for another fact
+  wrong_source?: boolean; // right, but another passage of the answer has it (cites: that one)
   cites?: number[];     // the passages the statement cites (also inherited from its parent)
 }
 
