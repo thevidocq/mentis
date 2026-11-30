@@ -65,7 +65,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
         {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
       </div>
       <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>
-        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} links={recordUrls(m.citations)} />
+        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} links={recordUrls(m.citations)} names={m.tenants} />
       </div>
       {m.citations.length > 0 && (
         <SourcesBar citations={m.citations} active={sourcesOpen} onOpen={() => onSources(null)} />

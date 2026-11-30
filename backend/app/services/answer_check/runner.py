@@ -56,7 +56,7 @@ def _run_level2(cfg: dict | None, result) -> tuple[list[dict], str, object]:
     if cfg is None:
         return [], "unavailable", None
     try:
-        issues, verdict = answer_check.level2(cfg, result.content, result.passage_texts)
+        issues, verdict = answer_check.level2(cfg, result.content, answer_check.labelled(result.passage_texts, result.citations))
         # "Matches the sources" needs the checker to have read the answer: with nothing it could
         # check against, the answer is not verified.
         return issues, "ok" if verdict.checked else "unavailable", verdict
