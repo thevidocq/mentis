@@ -73,7 +73,7 @@ def index_version(db: Session, version: DocumentVersion, cfg: dict, active: bool
     vector_index.delete_version(version.tenant_id, version.id)
     if not chunks:
         return 0
-    vectors = embeddings.embed(cfg, [chunk_text_for_embedding(c) for c in chunks], stop=stop)
+    vectors = embeddings.embed(cfg, [chunk_text_for_embedding(c) for c in chunks], stop=stop, retry=True)
     vector_index.upsert_chunks(version.tenant_id, version.document_id, version.id, active,
                                [(c.id, v) for c, v in zip(chunks, vectors, strict=True)])
     if cfg["indexed_model"] != cfg["model"] or not cfg["indexed_dim"]:

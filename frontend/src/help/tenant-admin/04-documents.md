@@ -117,6 +117,10 @@ If **Approve new document versions before publishing** is on in **Settings**, ne
 
 **Several at once:** under *Needs attention* each version waiting for approval has a checkbox, and **Select all to approve (N)** ticks them all (only the documents the search shows). Then **Approve N** or **Reject N**. Each version follows the same rules as one at a time and has its own entry in the logs; one that cannot be done (your own upload with *Approval by another person*, a newer version already in use) is named with the reason above the list, and the others go ahead. Up to 200 at a time.
 
+The same for **failed** versions: **Select all failed (N)**, then **Retry N** (processed again) or **Delete N** (after a confirmation). Deleting a failed version removes its document only when it has no other version: a document in use keeps its version in use.
+
+If the embedding service or Qdrant does not answer for a moment (restarting, busy), processing tries again a few times, for about a minute, before a version is marked **Failed**.
+
 ## Rename and delete
 
 From **⋯**:

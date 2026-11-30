@@ -38,6 +38,8 @@ def client():
     # In-memory Qdrant and deterministic embeddings (no services needed).
     vector_index.set_client(QdrantClient(":memory:"))
     embeddings.set_embedder(fake_embeddings.embed)
+    from app.services import retry
+    retry.DELAYS = (0, 0, 0)  # retries without waiting
     with TestClient(create_app()) as c:
         c.headers.update(HEADERS)
         c.storage = store
@@ -56,7 +58,7 @@ def run_jobs(c):
 
     while c.queued:
         name, vid = c.queued.pop(0)
-        ingest_version(vid) if name == "ingest" else (reprocess_all() if name == "reprocess" else reindex_all())
+        ingest_version(vid) if name == "ingest" else (reprocess_all(vid == "resume") if name == "reprocess" else reindex_all())
 
 
 def approve_general(c):

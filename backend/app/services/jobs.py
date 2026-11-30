@@ -6,6 +6,9 @@ from functools import lru_cache
 from app.core.config import get_settings
 
 QUEUE = "ingest"
+# Long platform jobs (reprocess, reindex). The worker always takes uploads first; reprocessing also
+# pauses between documents while uploads wait (it continues as a new job behind them).
+MAINTENANCE = "maintenance"
 
 _runner: Callable[[str, str], None] | None = None
 
@@ -61,20 +64,33 @@ def enqueue_reindex() -> None:
         return
     from rq import Queue
 
-    Queue(QUEUE, connection=redis_connection()).enqueue(
+    Queue(MAINTENANCE, connection=redis_connection()).enqueue(
         "app.worker.tasks.reindex_all", job_timeout=6 * 3600, result_ttl=3600, failure_ttl=7 * 24 * 3600,
     )
 
 
-def enqueue_reprocess() -> None:
+def enqueue_reprocess(resume: bool = False) -> None:
+    """resume: continue a reprocessing that paused for uploads (its remaining work is saved)."""
     if _runner is not None:
-        _runner("reprocess", "")
+        _runner("reprocess", "resume" if resume else "")
         return
     from rq import Queue
 
-    Queue(QUEUE, connection=redis_connection()).enqueue(
-        "app.worker.tasks.reprocess_all", job_timeout=12 * 3600, result_ttl=3600, failure_ttl=7 * 24 * 3600,
+    Queue(MAINTENANCE, connection=redis_connection()).enqueue(
+        "app.worker.tasks.reprocess_all", resume, job_timeout=12 * 3600, result_ttl=3600, failure_ttl=7 * 24 * 3600,
     )
+
+
+def uploads_waiting() -> bool:
+    """True when upload jobs wait in the queue (a reprocessing then pauses for them)."""
+    if _runner is not None:
+        return False
+    from rq import Queue
+
+    try:
+        return len(Queue(QUEUE, connection=redis_connection())) > 0
+    except Exception:  # noqa: BLE001 - Redis hiccup: just keep going
+        return False
 
 
 def queue_health() -> dict:
@@ -85,6 +101,7 @@ def queue_health() -> dict:
         conn = redis_connection()
         conn.ping()
         workers = [w for w in Worker.all(connection=conn) if QUEUE in w.queue_names()]
-        return {"redis": True, "workers": len(workers), "queued": len(Queue(QUEUE, connection=conn))}
+        queued = len(Queue(QUEUE, connection=conn)) + len(Queue(MAINTENANCE, connection=conn))
+        return {"redis": True, "workers": len(workers), "queued": queued}
     except Exception:  # noqa: BLE001 - any failure means the queue is not usable
         return {"redis": False, "workers": 0, "queued": 0}

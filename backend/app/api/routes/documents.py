@@ -530,7 +530,7 @@ def _transition(action: str, tenant_id: uuid.UUID, version_id: uuid.UUID, reques
 
 
 class BulkIn(BaseModel):
-    action: str = Field(pattern="^(approve|reject)$")
+    action: str = Field(pattern="^(approve|reject|retry|delete)$")
     version_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
 
 
@@ -549,14 +549,20 @@ class BulkOut(BaseModel):
 @router.post("/versions/bulk", response_model=BulkOut)
 def bulk_versions(tenant_id: uuid.UUID, body: BulkIn, request: Request, db: Session = Depends(get_db),
                   user: User = Depends(admins)) -> BulkOut:
-    """Approve or reject several waiting versions at once. Each one goes through the same path as
-    one at a time (permissions, Approval by another person, a newer version in use), is committed
-    and logged on its own; one that cannot be done is reported with its reason, the others go on."""
+    """Approve or reject several waiting versions, or retry or delete several failed ones, at once.
+    Each one goes through the same path as one at a time (permissions, Approval by another person, a
+    newer version in use, duplicates), is committed and logged on its own; one that cannot be done is
+    reported with its reason, the others go on."""
     _tenant(db, user, tenant_id)
     done, failed = [], []
     for vid in dict.fromkeys(body.version_ids):
         try:
-            _transition(body.action, tenant_id, vid, request, db, user)
+            if body.action == "retry":
+                _retry(tenant_id, vid, request, db, user)
+            elif body.action == "delete":
+                _delete_failed(tenant_id, vid, request, db, user)
+            else:
+                _transition(body.action, tenant_id, vid, request, db, user)
             done.append(vid)
         except HTTPException as e:
             db.rollback()
@@ -602,6 +608,30 @@ def stop_version(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, 
 
 @router.post("/versions/{version_id}/retry", response_model=VersionOut)
 def retry_version(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(admins)) -> VersionOut:
+    return _retry(tenant_id, version_id, request, db, user)
+
+
+def _delete_failed(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, db: Session, user: User) -> None:
+    """A failed version goes; so does its document when it has no other version (bulk "Delete")."""
+    tenant = _tenant(db, user, tenant_id)
+    v = _version(db, tenant, version_id)
+    if v.status != VersionStatus.FAILED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a failed version can be deleted here.")
+    doc = db.get(Document, v.document_id)
+    others = db.scalar(select(func.count()).select_from(DocumentVersion).where(
+        DocumentVersion.document_id == doc.id, DocumentVersion.id != v.id))
+    if others:
+        name, number = v.original_filename, v.version
+        versions.delete_versions(db, [v])
+        log_event(db, "document.version_deleted", level="warning", actor=user, tenant_id=tenant.id, target=name,
+                  ip=client_ip(request), detail={"version": number})
+    else:
+        name = doc.name
+        versions.delete_document(db, doc)
+        log_event(db, "document.deleted", level="warning", actor=user, tenant_id=tenant.id, target=name, ip=client_ip(request))
+
+
+def _retry(tenant_id: uuid.UUID, version_id: uuid.UUID, request: Request, db: Session, user: User) -> VersionOut:
     tenant = _tenant(db, user, tenant_id)
     v = _version(db, tenant, version_id)
     if v.status != VersionStatus.FAILED:

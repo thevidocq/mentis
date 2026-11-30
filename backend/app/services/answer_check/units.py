@@ -52,6 +52,7 @@ class Unit:
     scope: list[int] = field(default_factory=list)  # an uncited intro: the passages its items cite
     text: str = ""           # the statement as written in the answer, citations inside it kept
     block: str = ""          # "code" | "row" | "" (prose)
+    heading: bool = False    # a heading ("#" or a bold line standing alone)
 
     @property
     def plain(self) -> str:
@@ -290,5 +291,29 @@ def split(answer: str) -> list[Unit]:
                 # verbatim in the answer, so the chat can mark a value inside this statement.
                 text = _trim(_drop_closing_cites(_trim(part)))
                 units.append(Unit(raw=raw, cites=cites, intro=intro,
-                                  inherited=inherited, scope=scope, text=text))
+                                  inherited=inherited, scope=scope, text=text, heading=line.kind == "heading"))
     return units
+
+
+# "Not documented" and the like: a statement about what the passages lack, not a fact to check
+# (the answer must say what is missing, rule 4 of the answering prompt).
+_ABSENCE = re.compile(
+    r"(?i)\b(?:non (?:c'è|c’è|ci sono|è|sono|viene|vengono|risulta|risultano) (?:alcuna |nessuna |nessun )?"
+    r"(?:documentazione|documentat|indicat|specificat|riportat|descritt|previst|menzionat|presente|presenti)"
+    r"|la documentazione (?:del cliente |disponibile )?non\b|nessuna (?:documentazione|procedura|indicazione|informazione)"
+    r"|non (?:è|sono) (?:indicat|specificat|documentat)\w*"
+    r"|(?:is|are) not (?:documented|covered|specified|described|mentioned|given|listed)"
+    r"|no (?:documentation|procedure|information|steps?) (?:on|about|for|is|are)"
+    r"|the (?:documentation|passages|sources) (?:do|does) not)")
+
+
+def not_a_claim(u: Unit) -> bool:
+    """A heading naming a topic, with no value of its own (a number, an address, a contact), or a
+    sentence saying what the documentation does not cover: nothing the checker could find wrong.
+    Values in them are still checked by level 1."""
+    if u.block:
+        return False
+    text = u.plain
+    if re.search(r"\d|@|https?://", text):  # a value of its own: always checked
+        return False
+    return u.heading or bool(_ABSENCE.search(text))

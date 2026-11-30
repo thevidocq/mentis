@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { DocSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
+import { Modal } from "../../components/Modal";
 import { isBusy, unitText } from "./status";
 
 type Filter = "all" | "in_use" | "review";
@@ -24,7 +25,9 @@ function meta(d: DocSummary): string {
 /** A version that can be approved or rejected from the list: read, and waiting for approval. */
 export const waiting = (d: DocSummary) => d.latest.approval === "pending" && d.latest.status === "ready";
 
-export type BulkAction = "approve" | "reject";
+export const failedNow = (d: DocSummary) => d.latest.status === "failed";
+
+export type BulkAction = "approve" | "reject" | "retry" | "delete";
 
 export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
   docs: DocSummary[]; selected: string | null; onSelect: (id: string) => void; onOverview: () => void;
@@ -34,6 +37,7 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Set<string>>(new Set()); // version ids
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const review = docs.filter((d) => attention(d)).length;
 
   const groups = useMemo(() => {
@@ -50,19 +54,27 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
     return out;
   }, [docs, q, filter]);
 
-  // Only versions still waiting (and shown) stay selected after a reload or a search.
-  const pending = groups.flatMap((g) => g.items).filter(waiting);
+  // Only versions still waiting (or failed) and shown stay selected after a reload or a search.
+  // Two separate selections: waiting versions (approve, reject) and failed ones (retry, delete).
+  const shownDocs = groups.flatMap((g) => g.items);
+  const pending = shownDocs.filter(waiting);
   const chosen = pending.filter((d) => picked.has(d.latest.id));
   const all = pending.length > 0 && chosen.length === pending.length;
+  const failedDocs = shownDocs.filter(failedNow);
+  const chosenFailed = failedDocs.filter((d) => picked.has(d.latest.id));
+  const allFailed = failedDocs.length > 0 && chosenFailed.length === failedDocs.length;
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const setMany = (ids: string[], on: boolean) => setPicked((p) => { const n = new Set(p); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
   async function run(action: BulkAction) {
-    if (!onBulk || !chosen.length) return;
+    const list = action === "retry" || action === "delete" ? chosenFailed : chosen;
+    if (!onBulk || !list.length) return;
     setBusy(true);
     try {
-      await onBulk(action, chosen.map((d) => d.latest.id));
-      setPicked(new Set());
+      await onBulk(action, list.map((d) => d.latest.id));
+      setMany(list.map((d) => d.latest.id), false);
     } finally {
       setBusy(false);
+      setConfirmDelete(false);
     }
   }
 
@@ -103,9 +115,25 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
                 )}
               </div>
             )}
+            {onBulk && g.label === "Needs attention" && failedDocs.length > 0 && (
+              <div className="doc-bulk">
+                <label className="doc-bulk-all">
+                  <input type="checkbox" checked={allFailed} aria-label="Select every failed version"
+                    ref={(el) => { if (el) el.indeterminate = chosenFailed.length > 0 && !allFailed; }}
+                    onChange={() => setMany(failedDocs.map((d) => d.latest.id), !allFailed)} />
+                  <span>{chosenFailed.length ? `${chosenFailed.length} of ${failedDocs.length} failed selected` : `Select all failed (${failedDocs.length})`}</span>
+                </label>
+                {chosenFailed.length > 0 && (
+                  <span className="doc-bulk-actions">
+                    <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void run("retry")}><Icon name="refresh" />Retry {chosenFailed.length}</button>
+                    <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => setConfirmDelete(true)}><Icon name="trash" />Delete {chosenFailed.length}</button>
+                  </span>
+                )}
+              </div>
+            )}
             {g.items.map((d) => {
               const a = attention(d);
-              const can = onBulk && waiting(d);
+              const can = onBulk && (waiting(d) || failedNow(d));
               return (
                 <div key={d.id} className={`doc-row${can ? " pickable" : ""}`}>
                   {can && (
@@ -126,6 +154,14 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
           </section>
         ))}
       </div>
+      {confirmDelete && (
+        <Modal danger title={`Delete ${chosenFailed.length} failed ${chosenFailed.length === 1 ? "version" : "versions"}?`} onClose={() => setConfirmDelete(false)}
+          footer={<><button className="btn" onClick={() => setConfirmDelete(false)}>Cancel</button>
+            <button className="btn btn-danger" disabled={busy} onClick={() => void run("delete")}>
+              {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="trash" />}Delete {chosenFailed.length}</button></>}>
+          <p style={{ margin: 0 }}>The failed versions are deleted; a document with no other version is deleted with them. Versions in use do not change. This cannot be undone.</p>
+        </Modal>
+      )}
     </>
   );
 }

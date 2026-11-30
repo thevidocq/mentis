@@ -14,7 +14,7 @@ from app.ingestion.chunking import chunk_pages
 from app.ingestion.isolated import parse_isolated
 from app.models import Chunk, DocumentVersion, Tenant, VersionPage, VersionStatus
 from app.models.base import utcnow
-from app.services import embeddings, indexing, storage, vector_index, versions
+from app.services import embeddings, indexing, jobs, storage, vector_index, versions
 from app.services.logs import log_event
 from app.services.public_errors import public_message
 
@@ -253,47 +253,81 @@ def reindex_all() -> None:
         db.close()
 
 
-def reprocess_all() -> None:
+def reprocess_all(resume: bool = False) -> None:
     """Read every version in use or waiting again from its original file with the current readers,
     and swap its pages, chunks and index points in place: approval and activation do not change,
     and the version stays in answers throughout (new points are written before the old ones go).
-    A version whose file can no longer be read keeps its current reading and is reported."""
+    A version whose file can no longer be read keeps its current reading and is reported.
+    Between documents it pauses while uploads wait: the rest continues as a new job behind them
+    (resume=True), so a long reprocessing never delays new documents."""
     from sqlalchemy import select
 
-    from app.models import Document
+    from app.models import Document, PlatformSetting
 
     db = next(get_db())
     state = lambda **v: _state(db, REPROCESS_STATE, **v)  # noqa: E731
+    work_key = REPROCESS_STATE + ".work"  # remaining versions and findings, between the pauses
+
+    def save(work: dict) -> None:
+        row = db.get(PlatformSetting, work_key)
+        if row is None:
+            db.add(PlatformSetting(key=work_key, value=work))
+        else:
+            row.value = dict(work)
+        db.commit()
+
     try:
         cfg = embeddings.get_config(db)
         indexing.check_model(cfg)
-        todo = [v.id for v in db.scalars(select(DocumentVersion).where(DocumentVersion.status == VersionStatus.READY))]
-        state(status="running", done=0, total=len(todo), error=None)
-        failed: list[str] = []
-        stale: list[str] = []  # read again, but old index points could not be removed
-        for i, vid in enumerate(todo, start=1):
+        if resume:
+            row = db.get(PlatformSetting, work_key)
+            if row is None:
+                return
+            work = dict(row.value)
+        else:
+            todo = [str(v.id) for v in db.scalars(select(DocumentVersion).where(DocumentVersion.status == VersionStatus.READY))]
+            work = {"todo": todo, "total": len(todo), "failed": [], "stale": []}
+            save(work)
+        total = work["total"]
+        state(status="running", done=total - len(work["todo"]), total=total, error=None)
+        processed = 0
+        while work["todo"]:
+            if processed and jobs.uploads_waiting():
+                save(work)
+                state(status="running", done=total - len(work["todo"]), total=total, error=None, paused="uploads first")
+                jobs.enqueue_reprocess(resume=True)
+                return
+            vid = uuid.UUID(work["todo"][0])
             try:
                 _reprocess_version(db, vid, cfg)
             except StalePoints as e:  # the new reading is in use; its old points are reported apart
-                stale.append(str(e))
+                work["stale"] = [*work["stale"], str(e)]
                 _log.warning("reprocess: %s", e)
             except Exception:  # noqa: BLE001 - this version keeps its current reading
                 db.rollback()
                 v = db.get(DocumentVersion, vid)
                 if v is not None:
                     doc = db.get(Document, v.document_id)
-                    failed.append(f"{doc.name if doc else v.original_filename} v{v.version}")
+                    work["failed"] = [*work["failed"], f"{doc.name if doc else v.original_filename} v{v.version}"]
                 _log.exception("reprocess: version %s failed", vid)
+            work["todo"] = work["todo"][1:]
+            processed += 1
+            save(work)
             # After every version: reading one can take minutes (OCR), and the page shows the progress.
-            state(status="running", done=i, total=len(todo), error=None)
+            state(status="running", done=total - len(work["todo"]), total=total, error=None)
+        failed, stale = work["failed"], work["stale"]
         error = f"{len(failed)} version(s) kept their previous reading: {', '.join(failed[:10])}" if failed else None
         if stale:
             note = (f"{len(stale)} version(s) were read again but old index entries remain: {', '.join(stale[:10])}. "
                     "Run Reindex to remove them.")
             error = f"{error} {note}" if error else note
-        state(status="done", done=len(todo), total=len(todo), error=error, finished_at=utcnow().isoformat())
+        state(status="done", done=total, total=total, error=error, finished_at=utcnow().isoformat())
+        row = db.get(PlatformSetting, work_key)
+        if row is not None:
+            db.delete(row)
+            db.commit()
         log_event(db, "documents.reprocessed", kind="system", level="warning" if failed or stale else "info",
-                  detail={"versions": len(todo), "failed": failed[:50], "stale_points": stale[:50]})
+                  detail={"versions": total, "failed": failed[:50], "stale_points": stale[:50]})
     except Exception as e:  # noqa: BLE001 - report the failure on the admin page
         db.rollback()
         state(status="failed", error=str(e)[:500])
@@ -330,7 +364,7 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
     # Embedded before anything is written: no transaction holds the version while the model works,
     # so deleting the document meanwhile never waits for the worker.
     db.commit()
-    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c) for c in new])
+    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c) for c in new], retry=True)
     if db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == version.id)) != VersionStatus.READY:
         return  # deleted (or failed) while being read
     old_chunks = [c for (c,) in db.execute(select(Chunk.id).where(Chunk.version_id == version.id))]

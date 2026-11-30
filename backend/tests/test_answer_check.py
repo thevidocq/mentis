@@ -389,3 +389,35 @@ def test_verdicts_labelled_like_the_statements_and_cut_not_found():
     from app.services.answer import _parse_json
     data = _parse_json('{"answer": "Not in the documents.", "not_found": true, "followups": ["Who')
     assert data == {"answer": "Not in the documents.", "_cut": False, "not_found": True}
+
+
+# --- Headings and "not documented" sentences are not claims (0.6.9) -------------------------
+
+def test_headings_and_absence_sentences_are_not_sent_to_the_checker():
+    from app.services.answer_check import judge as judge_mod
+    from app.services.answer_check.units import not_a_claim, split
+
+    answer = ("**Triage (passi comuni a tutti gli alert SentinelOne EDR)** [1]\n\n"
+              "1. Analizzare il process tree [1].\n\n"
+              "**Escalation entro 30 minuti** [2]\n\n"
+              "Non c'è documentazione su come bloccare l'hash sospetto.\n"
+              "Non c'è documentazione: chiamare il 3331234567 [2].")
+    flags = {u.plain: not_a_claim(u) for u in split(answer)}
+    assert flags["Triage (passi comuni a tutti gli alert SentinelOne EDR)"] is True
+    assert flags["Analizzare il process tree"] is False
+    assert flags["Escalation entro 30 minuti"] is False          # a value of its own
+    assert flags["Non c'è documentazione su come bloccare l'hash sospetto"] is True
+    assert any(not v for k, v in flags.items() if "3331234567" in k)  # a number: still checked
+    sent = []
+
+    def fake_group(cfg, group, units, passages, timeout, label, deadline):
+        sent.extend(units[i].plain for i, _ in group)
+        return [], 0, 0
+    real = judge_mod._judge_group
+    judge_mod._judge_group = fake_group
+    try:
+        judge_mod.judge({"name": "x", "model": "m"}, split(answer), {1: "process tree", 2: "escalation 30 minutes 3331234567"})
+    finally:
+        judge_mod._judge_group = real
+    assert "Analizzare il process tree" in sent and not any(s.startswith("Triage") for s in sent)
+    assert not any(s.startswith("Non c'è documentazione su come") for s in sent)

@@ -66,14 +66,15 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
     setUploads((u) => (u.some((x) => x.done && finished(x.name)) ? u.filter((x) => !(x.done && finished(x.name))) : u));
   }, [docs]);
 
-  // Approve or reject several waiting versions at once: each one with the usual rules, reported apart.
+  // Approve or reject several waiting versions, or retry or delete several failed ones, at once:
+  // each one with the usual rules, reported apart.
   const [bulkNote, setBulkNote] = useState<{ ok: boolean; text: string } | null>(null);
   async function bulk(action: BulkAction, versionIds: string[]) {
     setBulkNote(null);
     try {
       const r = await api<{ done: string[]; failed: { document: string | null; version: number | null; error: string }[] }>(
         `${base}/versions/bulk`, { method: "POST", body: { action, version_ids: versionIds } });
-      const verb = action === "approve" ? "approved" : "rejected";
+      const verb = { approve: "approved", reject: "rejected", retry: "queued again", delete: "deleted" }[action];
       const failed = r.failed.map((f) => `${f.document ?? "a version"}${f.version ? ` v${f.version}` : ""}: ${f.error}`);
       setBulkNote({ ok: failed.length === 0, text: `${r.done.length} ${r.done.length === 1 ? "version" : "versions"} ${verb}.`
         + (failed.length ? ` Not ${verb}: ${failed.join(" · ")}` : "") });
