@@ -186,6 +186,39 @@ def _state(db, key: str, **value) -> None:
     db.commit()
 
 
+def recover_interrupted() -> None:
+    """At worker start: a reindex or reprocessing left "running" by a worker that stopped (a restart,
+    an upgrade) never finishes on its own, and the admin page would wait for it for hours. A
+    reprocessing continues where it stopped (its remaining work is saved); a reindex is reported as
+    interrupted, so a super-admin starts it again (answers stay paused if it had cleared the index)."""
+    from app.models import PlatformSetting
+
+    db = next(get_db())
+    try:
+        again = db.get(PlatformSetting, REPROCESS_STATE)
+        work = db.get(PlatformSetting, REPROCESS_STATE + ".work")
+        value = dict(again.value or {}) if again else {}
+        if value.get("status") == "running" and not value.get("paused"):  # paused: its resume job is queued
+            if work is not None:
+                _log.warning("reprocess was interrupted at %s of %s: continuing", value.get("done"), value.get("total"))
+                state = {k: v for k, v in value.items() if k != "updated_at"}
+                _state(db, REPROCESS_STATE, **state)
+                jobs.enqueue_reprocess(resume=True)
+            else:
+                _state(db, REPROCESS_STATE, **{**value, "status": "failed", "error": "Interrupted by a restart: start it again."})
+        row = db.get(PlatformSetting, REINDEX_STATE)
+        value = dict(row.value or {}) if row else {}
+        if value.get("status") == "running":
+            _log.warning("reindex was interrupted at %s of %s", value.get("done"), value.get("total"))
+            _state(db, REINDEX_STATE, **{**value, "status": "failed",
+                                         "error": "Interrupted by a restart: run Reindex everything again."})
+    except Exception:  # noqa: BLE001 - never stop the worker from starting
+        db.rollback()
+        _log.exception("could not check for interrupted jobs")
+    finally:
+        db.close()
+
+
 def reindex_all() -> None:
     """Rebuild every tenant's collection from stored chunks (after an embedding model change).
 

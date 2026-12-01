@@ -3,6 +3,7 @@
 import uuid
 
 import pytest
+from sqlalchemy import select
 
 from app.core import db as db_module
 from app.ingestion.chunking import MAX_CHARS, chunk_pages
@@ -386,7 +387,7 @@ def test_stop_a_waiting_version(super_admin):
 def test_stop_while_indexing_drops_what_was_written(super_admin, monkeypatch):
     t = _tenant(super_admin, "Alfa")
     v = _upload(super_admin, t["id"], "A.docx", _docx("Alfa procedure about phishing", "Second paragraph"))
-    stop = lambda: super_admin.post(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/stop")  # noqa: E731
+    stop = lambda: super_admin.post(f"/api/tenants/{t['id']}/documents/versions/{v['id']}/stop")
     _wrap_embedder(monkeypatch, lambda: setattr(test_stop_while_indexing_drops_what_was_written, "r", stop()))
     run_jobs(super_admin)
     assert test_stop_while_indexing_drops_what_was_written.r.status_code == 200
@@ -483,3 +484,38 @@ def test_reprocessing_pauses_for_uploads(super_admin, monkeypatch):
     run_jobs(super_admin)
     st = super_admin.get("/api/platform/embedding").json()["reprocess"]
     assert st["status"] == "done" and st["done"] == 3 and not st.get("error")
+
+
+def test_a_job_left_running_by_a_stopped_worker_is_recovered(super_admin):
+    """Production, 1 Dec: a reprocessing stopped at 20 of 57 by a worker restart stayed "running"
+    for a day, and the page kept Reprocess and Reindex disabled."""
+    from datetime import timedelta
+
+    from app.models import PlatformSetting
+    from app.models.base import utcnow
+
+    t = _tenant(super_admin, "Alfa")
+    for i in range(2):
+        _upload(super_admin, t["id"], f"D{i}.docx", _docx(f"Procedure number {i} about phishing"))
+    run_jobs(super_admin)
+    assert super_admin.post("/api/platform/embedding/reprocess").status_code == 202
+    super_admin.queued.clear()  # the worker died before running it
+    db = next(db_module.get_db())
+    todo = [str(v) for v in db.scalars(select(DocumentVersion.id))]
+    db.merge(PlatformSetting(key="reprocess.work", value={"todo": todo, "total": len(todo), "failed": [], "stale": []}))
+    old = (utcnow() - timedelta(days=1)).isoformat()
+    db.merge(PlatformSetting(key="reprocess", value={"status": "running", "done": 0, "total": len(todo), "updated_at": old}))
+    db.merge(PlatformSetting(key="reindex", value={"status": "running", "done": 3, "total": 9, "updated_at": old, "blocking": True}))
+    db.commit()
+    db.close()
+    # The page no longer waits for them.
+    st = super_admin.get("/api/platform/embedding").json()
+    assert st["reprocess"]["active"] is False and st["reindex"]["active"] is False
+    # The next worker continues the reprocessing and reports the reindex as interrupted.
+    tasks.recover_interrupted()
+    assert super_admin.queued == [("reprocess", "resume")]
+    st = super_admin.get("/api/platform/embedding").json()
+    assert st["reprocess"]["active"] is True
+    assert st["reindex"]["status"] == "failed" and "Interrupted" in st["reindex"]["error"] and st["reindex"]["blocking"]
+    run_jobs(super_admin)
+    assert super_admin.get("/api/platform/embedding").json()["reprocess"]["status"] == "done"

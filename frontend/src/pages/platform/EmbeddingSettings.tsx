@@ -3,7 +3,7 @@ import { api, errorText } from "../../api/client";
 import { Icon } from "../../components/Icon";
 import { PageHead } from "../../layouts/AdminShell";
 
-interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean; paused?: string }
+interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean; paused?: string; active?: boolean }
 interface EmbeddingState {
   url: string;
   model: string;
@@ -39,7 +39,8 @@ export function EmbeddingSettings() {
     void load().then((s) => { if (s) { setUrl(s.url); setModel(s.model); } });
   }, [load]);
 
-  const busyJob = (j?: Reindex | null) => j?.status === "queued" || j?.status === "running";
+  // "active" from the server: a job left "running" by a worker that stopped does not block the buttons.
+  const busyJob = (j?: Reindex | null) => !!j && (j.active ?? (j.status === "queued" || j.status === "running"));
   const running = busyJob(state?.reindex) || busyJob(state?.reprocess);
   useEffect(() => {
     if (!running) return;
@@ -160,13 +161,14 @@ export function EmbeddingSettings() {
 
 /** One background job (reindex or reprocessing): a spinner and a progress bar while it runs. */
 function JobLine({ label, job }: { label: string; job: Reindex }) {
-  const active = job.status === "queued" || job.status === "running";
+  const active = job.active ?? (job.status === "queued" || job.status === "running");
+  const stuck = !active && (job.status === "queued" || job.status === "running");
   const pct = job.total ? Math.round(((job.done ?? 0) / job.total) * 100) : 0;
   return (
     <div className="small job-line" aria-live="polite">
       <div className="job-head">
         {active && <span className="spinner" aria-hidden="true" />}
-        <span>{label}: <strong>{active ? (job.status === "queued" ? "waiting to start" : "running") : job.status}</strong>
+        <span>{label}: <strong>{stuck ? "interrupted" : active ? (job.status === "queued" ? "waiting to start" : "running") : job.status}</strong>
           {job.total != null && ` · ${job.done ?? 0} of ${job.total} versions`}
           {active && job.total ? ` (${pct}%)` : ""}
           {active && job.paused ? " · paused while new uploads are processed" : ""}
@@ -178,6 +180,7 @@ function JobLine({ label, job }: { label: string; job: Reindex }) {
           <div style={{ width: `${Math.max(pct, 2)}%` }} />
         </div>
       )}
+      {stuck && <div className="error">It stopped without finishing (the worker restarted): start it again.</div>}
       {job.error && <div className="error">{job.error}</div>}
     </div>
   );
