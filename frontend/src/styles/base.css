@@ -65,11 +65,14 @@ th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); b
 td { padding: 8px 16px; border-bottom: 1px solid var(--border-soft); height: 50px; }
 tr:last-child td { border-bottom: 0; }
 .actions { display: flex; justify-content: flex-end; gap: 4px; }
-.pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); color: var(--muted); }
-.pill.accent { border-color: var(--accent); color: var(--accent-text); }
-.pill.ok { border-color: var(--ok); color: var(--ok); }
-.pill.warn { border-color: var(--warn); color: var(--warn); }
-.pill.danger { border-color: var(--danger); color: var(--danger); }
+/* Statuses and labels are plain text with a small dot for the tone, like the customer line of a
+   chat answer: no box, no border. Warnings and errors keep their colour on the text. */
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.pill::before { content: ""; flex: 0 0 auto; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.8; }
+.pill.accent::before { background: var(--accent-text); }
+.pill.ok::before { background: var(--ok); }
+.pill.warn { color: var(--warn); } .pill.warn::before { background: var(--warn); }
+.pill.danger { color: var(--danger); } .pill.danger::before { background: var(--danger); }
 
 /* Modal */
 .overlay { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }

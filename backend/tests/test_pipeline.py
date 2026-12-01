@@ -519,3 +519,28 @@ def test_a_job_left_running_by_a_stopped_worker_is_recovered(super_admin):
     assert st["reindex"]["status"] == "failed" and "Interrupted" in st["reindex"]["error"] and st["reindex"]["blocking"]
     run_jobs(super_admin)
     assert super_admin.get("/api/platform/embedding").json()["reprocess"]["status"] == "done"
+
+
+def test_background_jobs_embed_in_small_batches(monkeypatch):
+    """Production, 1 Dec: during a reprocessing the embedding service answered chat questions in
+    26-70 s, queued behind batches of 16 long passages."""
+    import httpx
+
+    from app.services import embeddings
+
+    monkeypatch.setattr(embeddings, "_override", None)
+    sizes = []
+
+    def handler(request):
+        n = len(__import__("json").loads(request.content)["input"])
+        sizes.append(n)
+        return httpx.Response(200, json={"data": [{"index": i, "embedding": [0.1, 0.2]} for i in range(n)]})
+
+    real = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    cfg = {"url": "http://embeddings/v1", "model": "m", "api_key": ""}
+    assert len(embeddings.embed(cfg, ["x"] * 20)) == 20
+    assert sizes == [16, 4]
+    sizes.clear()
+    assert len(embeddings.embed(cfg, ["x"] * 5, background=True)) == 5
+    assert sizes == [2, 2, 1]
