@@ -561,3 +561,26 @@ def test_a_cited_lead_line_covers_the_sections_below_and_the_checker_sees_the_he
     finally:
         judge_mod._judge_group = real
     assert any(s.startswith('(under the heading "P3 – Media") Canale') for s in seen)
+
+
+# --- A sentence of a cited item takes its lead line's citation (0.6.14) ----------------------------
+
+def test_an_uncited_sentence_of_a_cited_item_takes_the_lead_lines_citation():
+    from app.services import answer_check
+    passages = {1: "P1: chiamata al reperibile primario con invio contestuale del ticket; se non risponde si chiama il sostituto.",
+                2: "| P1 - Critica | Immediato; primo contatto entro 15 minuti dalla classificazione | Se non c'è risposta, riprovare sul contatto sostituto e scalare al livello successivo dopo 10 minuti, documentando ogni tentativo |\n"
+                   "| P2 - Alta | Entro 30 minuti dalla classificazione | Se non c'è risposta, secondo contatto dopo 15 minuti, con escalation al CISO/Service Manager secondo il rischio |"}
+    citations = [{"n": 1, "tenant": "Customer #2"}, {"n": 2, "tenant": "Customer #2"}]
+    content = ("Per il Cliente #2, la matrice di escalation indica [2]:\n\n"
+               "- **P1 – Critica:** tempo obiettivo immediato; primo contatto entro 15 minuti dalla classificazione. Se non c'è risposta, "
+               "riprovare sul contatto sostituto e scalare al livello successivo dopo 10 minuti, documentando ogni tentativo [2]. Per P1 "
+               "la chiamata va al reperibile primario con invio contestuale del ticket; se non risponde si chiama il sostituto [1].\n"
+               "- **P2 – Alta:** entro 30 minuti dalla classificazione. Se non c'è risposta, secondo contatto dopo 15 minuti, con escalation "
+               "al CISO/Service Manager secondo il rischio [2].")
+    assert [i for i in answer_check.level1(content, citations, passages, names=["Customer #2"]) if i["kind"] == "uncited"] == []
+    # Still checked against the lead line's passage: a wrong time is caught.
+    bad = content.replace("entro 30 minuti dalla classificazione.", "entro 45 minuti dalla classificazione.")
+    assert any(i["kind"] in ("value", "uncited") for i in answer_check.level1(bad, citations, passages, names=["Customer #2"]))
+    # Without a cited lead line, the sentence stays uncited.
+    plain = content.replace("indica [2]:", "indica:")
+    assert any(i["kind"] == "uncited" for i in answer_check.level1(plain, citations, passages, names=["Customer #2"]))

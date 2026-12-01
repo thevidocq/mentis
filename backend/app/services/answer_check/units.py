@@ -13,7 +13,8 @@ Each unit keeps its raw Markdown (to find it again in the text for highlighting)
 numbers it cites. A unit without a citation takes the citations of its parent: the item it is nested
 under, the heading or lead line above it ("The procedure is [2]:"), or the lead line of a code block
 or a table (else the other rows of its table, else every passage the answer cites). A sentence of a
-cited line without its own citation stays uncited. A line with items, code or a table under it is an
+cited line without its own citation takes its parent's (the lead line of its list), never its
+neighbours'; with no cited parent it stays uncited. A line with items, code or a table under it is an
 introduction ("intro"): checked for the facts it states, against the passages its items cite.
 """
 
@@ -285,9 +286,14 @@ def split(answer: str) -> list[Unit]:
             raw = _trim(raw)
             inherited = False
             if not cites and not line.cites and effective[i]:
-                # The whole line hangs from a cited parent. A sentence of a cited line without its own
-                # citation does not borrow the others': it is uncited (level 2 still reads it).
+                # The whole line hangs from a cited parent.
                 cites, inherited = list(effective[i]), True
+            elif not cites and line.cites and parents[i] is not None and effective[parents[i]]:
+                # A sentence of a cited item without its own citation, under a cited lead line ("La
+                # matrice indica [2]:" then "P1 – Critica: … 15 minuti. Se non c'è risposta … [2]."):
+                # it takes the lead line's citation, not its neighbours'. Its words must still be in
+                # that passage, or it is flagged as uncited.
+                cites, inherited = list(effective[parents[i]]), True
             if re.search(r"[^\W_]", plain(raw)):  # anything with a letter or digit ("3", "Y")
                 scope = sorted(below.get(i, ())) if intro and not cites else []
                 # As written (a citation in the middle kept), up to its closing citations: found
