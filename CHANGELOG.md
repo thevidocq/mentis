@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-01
+
+### Fixed
+- **Follow-ups find their subject by exact words too**: the exact-term search also reads the start of the previous answer. "Chi ne è l'owner?" after an answer about 172.16.30.5 was still "Not found" on 0.7.6.
+- **False "Value not in the sources" on a heading without citation** (production, 1 Dec): "Contatto CISO per P1 nel weekend" over the contacts table was flagged for "P1", which is in the weekend rule cited just above in the same answer, not in the table. An uncited heading or lead line is now checked against every passage the answer cites; a value in none of them is still flagged.
+- **Warning on a sentence about the documentation** ("the P1 escalation is described in two documents of Nordica Trasporti", level 2 "Not supported"): the answer no longer counts documents when sources disagree (it says they differ and gives each version), and the level 2 judge treats the customer's own name in its documents and its label in Mentis ("Customer #2") as the same customer, and a statement about the documentation itself as supported unless the cited passages agree where it says they differ.
+- **Block types the format does not have are kept**: a block with text and an unknown type ("lead", "note", "h3", "subheading") is a paragraph or a heading, and a list block with its items inside becomes items. A ransomware answer lost its first sentence ("it is a P1") and showed only the steps. Unknown blocks without text are still dropped; kept text is checked like any other.
+
 ## [0.7.6] - 2026-12-01
 
 ### Fixed

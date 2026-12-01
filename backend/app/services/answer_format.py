@@ -200,13 +200,43 @@ _TYPES = {"paragraph": "paragraph", "p": "paragraph", "text": "paragraph",
           "code": "code", "table": "table"}
 
 
-def blocks_of(raw: list) -> list[Block]:
-    """The model's blocks, checked and tidied: unknown or empty blocks are dropped."""
-    out: list[Block] = []
+def _kind(b: dict) -> str | None:
+    """The block's type. A type the format does not have but that carries text ("lead", "note",
+    "h3", "subheading") is a paragraph or a heading: dropping it lost the answer's first sentence
+    ("a ransomware is a P1") and left only its steps."""
+    name = str(b.get("type", "")).strip().lower()
+    if name in _TYPES:
+        return _TYPES[name]
+    if re.fullmatch(r"h\d|.*(?:head|title).*", name):
+        return "heading"
+    return "paragraph" if b.get("sentences") is not None or isinstance(b.get("text"), str) else None
+
+
+def _flat(raw: list) -> list:
+    """A list block with its items inside ({"type": "list", "numbered": true, "items": [...]}) as the
+    item blocks of the format."""
+    out = []
     for b in raw:
+        if isinstance(b, dict) and isinstance(b.get("items"), list) and str(b.get("type", "")).lower() in _LISTS:
+            numbered = b.get("numbered") is True or str(b.get("type", "")).lower() in ("ol", "ordered", "steps")
+            for it in b["items"]:
+                item = dict(it) if isinstance(it, dict) else {"text": it}
+                out.append({**item, "type": "item", "numbered": item.get("numbered", numbered)})
+        else:
+            out.append(b)
+    return out
+
+
+_LISTS = ("list", "ol", "ul", "ordered", "bullets", "steps")
+
+
+def blocks_of(raw: list) -> list[Block]:
+    """The model's blocks, checked and tidied: empty blocks are dropped."""
+    out: list[Block] = []
+    for b in _flat(raw):
         if not isinstance(b, dict):
             continue
-        kind = _TYPES.get(str(b.get("type", "")).lower())
+        kind = _kind(b)
         if kind in ("paragraph", "heading", "item"):
             sentences = _sentences(b)
             if not sentences:

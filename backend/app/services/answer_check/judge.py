@@ -39,6 +39,11 @@ deputy") is not a negation of the fact.
 Statements that only introduce or connect ("The procedure is as follows:") are supported.
 A statement may start with (under the heading "..."): it is said of that heading only ("Channel: ITSM portal" under "P3" means the channel for P3).
 A passage may start with "Source: <name>", the customer (or the General Knowledge Base) it belongs to: saying that a fact comes from that customer's documentation, or from the General Knowledge Base, is supported.
+The customer may be named in Mentis by a label ("Customer #2") and in its documents by its own name
+("Nordica Trasporti"): both mean the same customer.
+A statement about the documentation itself (how many documents or passages cover a topic, that
+sources disagree) is not a fact of the procedure: it is supported unless the cited passages agree
+where it says they differ.
 A statement marked (introduces the next lines) is a heading or the lead line of a list, a code block
 or a table: it is supported unless it states a fact of its own (a name, number, contact, time, action
 or condition) that its passages do not support.
