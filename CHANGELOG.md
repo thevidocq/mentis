@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **Level 2 read items without their heading:** "Canale: portale ITSM…" under "P3 – Media" was judged as "the general channel". Each statement now goes to the checker with the heading it is under.
 Tests from the production screenshots of 1 Dec.
 
+### Added
+- **"Go to the latest message" button in the chat:** when you scroll up more than a little, a soft glass circle with a down arrow appears at the bottom centre, over a light fade; a click scrolls smoothly to the last message. Same look in Light, Medium and Dark; hidden again at the bottom.
+
 ## [0.6.13] - 2026-11-30
 
 ### Fixed

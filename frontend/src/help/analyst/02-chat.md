@@ -6,6 +6,8 @@
 2. Choose the customer: type `@` and pick it from the list (arrows and Enter work), or click the customer button under the box. When you have several customers, **All my customers** (or **All customers**) is the default.
 3. Write the question and press **Enter**. **Shift+Enter** starts a new line.
 
+When you scroll up to read earlier answers, a round button with a down arrow appears at the bottom centre of the chat: click it to go back to the latest message.
+
 > The customer is fixed with the first message. After that, typing `@` shows the list in grey: start a new chat to ask about another customer. This keeps answers about different customers from mixing.
 
 With a customer selected, Mentis searches that customer's documentation **plus the General Knowledge Base**: general knowledge shared by all customers (threat-handling procedures, playbooks, best practices). Everyone uses it, nothing to tick. With **All my customers** it searches every active customer assigned to you, plus the knowledge base when every one of them uses it. **General Knowledge Base** at the end of the `@` list asks the knowledge base alone.
