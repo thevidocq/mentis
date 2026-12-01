@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [0.7.6] - 2026-12-01
 
 ### Fixed
+- **Fixes from the chat test of 1 Dec** (66 questions on Customer #2 with eight test documents in seven formats, a second version, chained questions, missing facts, false premises, customer isolation):
+  - **A short document comes whole**: when a passage of a document of at most 4 passages and 4,000 characters is found, its other passages follow it. The model saw "At weekends call the CISO" without the contacts table of the same document and answered "the documentation does not give the CISO's number" (also the proxy retention in the same policy, and the Service Manager in "All customers").
+  - **Chained follow-ups**: a short question is also searched with the start of the previous answer. "Who owns it?" after "Which rule exposes it?" found nothing, because the subject (172.16.30.5) was only in the answer.
+  - **Commands in inline code kept their wildcards** for the checker: `url="*<dominio>*"` was read as `url="<dominio>"` and level 2 reported a correct Splunk query as changed.
+  - **Numbered steps go on after a code block** (1, 2, 3 instead of 1, 1, 2, 1), in the answer and in the chat (`<ol start>`).
+  - **A sentence saying what is not documented**, with a value from the question that the sources do give ("why port 443 is used for the VPN is not documented"), is no longer "No source cited".
+  - **An empty code fence** at the end of a Markdown reply ("```json ```") is not shown.
+  - **The note on an unchecked earlier answer stays internal**: a follow-up sent before level 2 finished got "what I told you before is not confirmed, do not use it" about a correct answer.
 - **Reindex looked stuck at "0 of 81"**: its progress was saved every 10 versions, and with the small batches of 0.7.4 ten versions took minutes. Progress is now saved after every version, and Reindex uses full batches again (answers are paused during a reindex, so no question waits behind it; only Reprocess, which keeps answers running, uses small batches).
 
 ## [0.7.5] - 2026-12-01

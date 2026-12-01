@@ -86,6 +86,9 @@ def parse(text: str) -> Reply | None:
 _META_LINE = re.compile(r"^\s*[_*`]*(followups|not_found|title)[_*`]*\s*[:=]\s*(.*?)\s*$", re.I)
 
 
+_EMPTY_FENCE = re.compile(r"^```[\w-]*[ \t]*\n\s*```[ \t]*$", re.M)
+
+
 def loose(text: str) -> Reply:
     """A reply that is not JSON (a weak model wrote Markdown and put the fields as lines at the end:
     "_followups: []"): the Markdown without those lines, and the followups they list."""
@@ -102,7 +105,8 @@ def loose(text: str) -> Reply:
             followups = [f for f in value if isinstance(f, str)] if isinstance(value, list) else []
         except ValueError:
             followups = []
-    return Reply(blocks=None, markdown="\n".join(lines).strip(), followups=followups,
+    markdown = _EMPTY_FENCE.sub("", "\n".join(lines)).strip()  # "```json\n```": nothing to show
+    return Reply(blocks=None, markdown=markdown, followups=followups,
                  not_found=meta.get("not_found", "").strip().lower() == "true")
 
 
@@ -298,16 +302,19 @@ def render(blocks: list[Block]) -> str:
     out: list[str] = []
     numbers: dict[int, int] = {}
     prev = None
+    in_list = False  # a code block between two items keeps the list going: steps 1, 2, 3, not 1, 1, 2
     for b in blocks:
         if b.type == "item":
-            if prev is None or prev.type != "item":
+            if not in_list:
                 numbers = {}
+            in_list = True
             numbers = {lv: n for lv, n in numbers.items() if lv <= b.level}
             numbers[b.level] = numbers.get(b.level, 0) + 1
             marker = f"{numbers[b.level]}." if b.numbered else "-"
             line = f"{INDENT * (b.level - 1)}{marker} {line_md(b)}"
             out.append(line if prev is not None and prev.type == "item" else ("\n" if out else "") + line)
         else:
+            in_list = in_list and b.type == "code"
             if b.type == "heading":
                 text = f"### {line_md(b)}"
             elif b.type == "code":

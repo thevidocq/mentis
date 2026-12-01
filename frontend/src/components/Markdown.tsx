@@ -242,7 +242,8 @@ export function oneCitePerRun(items: string[], lead?: Set<number>): string[] {
 }
 
 function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, flag?: Flag, lead?: Set<number>): ReactNode {
-  const ordered = /^\d+\./.test(lines[0].trim());
+  const first = /^(\d+)\./.exec(lines[0].trim());
+  const ordered = first !== null;
   const items: { text: string; children: string[] }[] = [];
   for (const l of lines) {
     if (/^ {4}/.test(l) && items.length) items[items.length - 1].children.push(l.slice(4));
@@ -252,7 +253,9 @@ function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, fl
   const body = items.map((it, i) => (
     <li key={i}>{inline(it.text, cite, links, flag)}{it.children.length > 0 && list(it.children, i, cite, links, flag, citesOf(it.text))}</li>
   ));
-  return ordered ? <ol key={key}>{body}</ol> : <ul key={key}>{body}</ul>;
+  // A list cut by a code block goes on from its number ("3." after the command of step 2).
+  const start = first ? Number(first[1]) : 1;
+  return ordered ? <ol key={key} start={start > 1 ? start : undefined}>{body}</ol> : <ul key={key}>{body}</ul>;
 }
 
 // `breaks`: keep single line breaks inside paragraphs (extracted document text, OCR lines).

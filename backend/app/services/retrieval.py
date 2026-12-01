@@ -111,9 +111,41 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     hits = list(best.values())
     passages = [p for p in _passages(db, hits, active_only=True) if p.tenant_id in set(tenant_ids) and p.score >= min_score]
     if pool <= limit:
-        return passages[:limit]
+        return complete_short(db, passages[:limit])
     keep = diversity.select([p.score for p in passages], [vectors.get(str(p.chunk_id)) for p in passages], limit, variety)
-    return [passages[i] for i in keep]
+    return complete_short(db, [passages[i] for i in keep])
+
+
+SHORT_DOC_CHUNKS = 4      # a document of at most this many chunks ...
+SHORT_DOC_CHARS = 4000    # ... and characters is read whole when one of its passages is found
+
+
+def complete_short(db: Session, passages: list[Passage]) -> list[Passage]:
+    """A short document found by one passage comes whole: its other passages follow that one, in
+    document order. Otherwise the model sees "Turni SOC" without the contacts table of the same page
+    and writes "the documentation does not give the CISO's number"."""
+    seen = {p.chunk_id for p in passages}
+    out: list[Passage] = []
+    done: set[uuid.UUID] = set()
+    for p in passages:
+        out.append(p)
+        if p.version_id in done:
+            continue
+        done.add(p.version_id)
+        chunks = db.scalars(select(Chunk).where(Chunk.version_id == p.version_id, Chunk.tenant_id == p.tenant_id)
+                            .order_by(Chunk.ordinal)).all()
+        if len(chunks) > SHORT_DOC_CHUNKS or sum(c.chars for c in chunks) > SHORT_DOC_CHARS:
+            continue
+        for c in chunks:
+            if c.id in seen:
+                continue
+            seen.add(c.id)
+            label = db.scalar(select(VersionPage.label).where(VersionPage.version_id == p.version_id, VersionPage.index == c.page_index))
+            out.append(Passage(score=p.score, tenant_id=p.tenant_id, tenant_name=p.tenant_name, is_general=p.is_general,
+                               document_id=p.document_id, document_name=p.document_name, version_id=p.version_id,
+                               version=p.version, page_index=c.page_index, page_label=label or f"Page {c.page_index}",
+                               heading=c.heading, text=c.text, chunk_id=c.id))
+    return out
 
 
 def search_version(db: Session, version: DocumentVersion, question: str, limit: int = 5) -> list[Passage]:
