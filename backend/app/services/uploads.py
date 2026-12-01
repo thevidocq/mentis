@@ -32,7 +32,8 @@ MIME = {  # content type of each accepted type, for storage and downloads
 ALLOWED = {"pdf", "docx", "pptx", "xlsx", "md", "json", "csv", "tsv", "yaml", "png", "jpg"}
 TEXT_TYPES = {"md", "json", "csv", "tsv", "yaml"}
 IMAGE_TYPES = {"png", "jpg"}
-ALIASES = {"markdown": "md", "yml": "yaml", "jpeg": "jpg"}  # stored and shown with the first name
+# Stored and shown with the first name. Plain text is read as Markdown (a "#" line is a heading).
+ALIASES = {"markdown": "md", "txt": "md", "yml": "yaml", "jpeg": "jpg"}
 REFUSED_HINT = {
     "docm": "macro-enabled Word files are not accepted; save as .docx",
     "xlsm": "macro-enabled Excel files are not accepted; save as .xlsx",
@@ -175,7 +176,7 @@ def check_upload(filename: str, data: bytes) -> CheckedFile:
     if ext in REFUSED_HINT:
         raise UploadError(f".{ext}: {REFUSED_HINT[ext]}.")
     if ext not in ALLOWED:
-        raise UploadError("Only PDF, DOCX, PPTX, XLSX, Markdown (.md), JSON, CSV, TSV, YAML, PNG and JPEG files are accepted.")
+        raise UploadError("Only PDF, DOCX, PPTX, XLSX, Markdown (.md), text (.txt), JSON, CSV, TSV, YAML, PNG and JPEG files are accepted.")
     size = len(data)
     if size == 0:
         raise UploadError("The file is empty.")

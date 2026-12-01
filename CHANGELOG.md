@@ -16,6 +16,10 @@ Found by asking the production chat 18 questions on 0.7.0 (P1–P4 times now pas
 - The check also reads the passage's **document name** ("the runbook ransomware" was "not supported" on page 2 of `audit_runbook_ransomware.pdf`, whose page has no heading).
 - **A command wrapped over two PDF lines** ("... -IsolationType" / "Full") was "a command not as in the sources": two lines together now count as one command.
 
+### Changed
+- **Every passage is embedded with its document's title** (`indexing.chunk_text_for_embedding`): a short slide or JSON key ("Contatti: Service Manager Elena Russo" in `audit_onboarding.pptx`) is now found for "the onboarding Service Manager"; before, longer General Knowledge Base passages won and the answer said the name was not documented. Documents read before 0.7.1 need **Reindex everything** (super-admin, Embedding and Qdrant).
+- **Plain text uploads (.txt)** are accepted, read like Markdown. HTML files stay refused (add the page with Add from link instead).
+
 Found by an interaction audit of Documents on production (Customer #2, 13 test files of every format, approval, versions, links, stop/retry, delete):
 - **PNG and JPEG uploads failed with 500**: the upload check imported Pillow, which only the worker image has. The header check moved to `ingestion/imagesize.py` (no Pillow); a test now runs the API code with the worker-only libraries blocked.
 - **"Add from link" of a web page failed with 500**: reading HTML needs lxml, which only the worker image had. lxml is now a base dependency (the API image gets it on the next build).

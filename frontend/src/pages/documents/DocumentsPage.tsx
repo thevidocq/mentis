@@ -11,7 +11,7 @@ import { DocOverview } from "./DocOverview";
 import { isBusy } from "./status";
 import "./documents.css";
 
-const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.md,.markdown,.json,.csv,.tsv,.yaml,.yml,.png,.jpg,.jpeg";
+const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.md,.markdown,.txt,.json,.csv,.tsv,.yaml,.yml,.png,.jpg,.jpeg";
 
 interface Props {
   tenantId: string;
@@ -161,7 +161,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
         {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
         {docs ? <DocList docs={docs} selected={doc?.id ?? null} onSelect={(id) => select(id)} onOverview={() => select(null)} onBulk={bulk} />
           : !loadError && <p className="muted small doc-empty">Loading documents…</p>}
-        <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
+        <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, TXT, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
       </aside>
       {doc ? (
         <DocDetail key={doc.id} base={base} doc={doc} refreshKey={refreshKey} onChanged={() => void load()}

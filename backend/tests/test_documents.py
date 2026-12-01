@@ -101,6 +101,7 @@ def test_filename_sanitized():
     ("rule.yml", lambda: b"title: Suspicious PowerShell\nlevel: high\ndetection:\n  condition: sel\n", "## Suspicious PowerShell"),
     ("Matrix.png", samples.png, "Mario Rossi"),
     ("Matrix.jpeg", samples.jpg, "Mario Rossi"),
+    ("Shift notes.txt", lambda: "Note di turno\nPassare le consegne sul canale #soc. Parola chiave ORIONE-42.\n".encode(), "ORIONE-42"),
 ])
 def test_ingest_each_format(super_admin, filename, builder, expect):
     t = _tenant(super_admin)
@@ -535,3 +536,15 @@ def test_markdown_and_json_uploads_and_mentis_round_trip(super_admin):
     run_jobs(super_admin)
     copy = super_admin.get(f"/api/tenants/{t['id']}/documents/versions/{r2.json()['id']}/pages").json()
     assert [(p["label"], p["text"]) for p in copy] == [(p["label"], p["text"]) for p in pages]
+
+
+def test_chunks_are_embedded_with_the_document_title():
+    from app.services.indexing import chunk_text_for_embedding, document_title
+
+    slide = Chunk(text="# Contatti\n\n- Service Manager: Elena Russo", heading="Contatti")
+    title = document_title("audit_onboarding-cliente.pptx")
+    assert title == "audit onboarding cliente"
+    assert chunk_text_for_embedding(slide, title) == "audit onboarding cliente\n\n# Contatti\n\n- Service Manager: Elena Russo"
+    nested = Chunk(text="Call Mario.", heading="Ransomware > Contacts")
+    assert chunk_text_for_embedding(nested, title) == "audit onboarding cliente\nRansomware > Contacts\n\nCall Mario."
+    assert chunk_text_for_embedding(nested) == "Ransomware > Contacts\n\nCall Mario."

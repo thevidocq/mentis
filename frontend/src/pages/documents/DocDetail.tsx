@@ -14,7 +14,7 @@ import { dateText, sizeText, unitText, versionState } from "./status";
 type Tab = "preview" | "text" | "versions" | "test";
 
 // A new version must be the same file type: the picker offers that type and its aliases only.
-const ACCEPT_BY_TYPE: Record<string, string> = { md: ".md,.markdown", yaml: ".yaml,.yml", jpg: ".jpg,.jpeg" };
+const ACCEPT_BY_TYPE: Record<string, string> = { md: ".md,.markdown,.txt", yaml: ".yaml,.yml", jpg: ".jpg,.jpeg" };
 const acceptFor = (fileType: string) => ACCEPT_BY_TYPE[fileType] ?? `.${fileType}`;
 
 interface Props {
