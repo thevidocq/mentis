@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.14] - 2026-12-01
+
+### Fixed
+- **Level 1 "the source says the opposite" on a faithful clause:** a clause ("P2: attività fortemente sospetta … su asset rilevanti") compared with a longer row that has "non ancora confermato" further on was read as a flipped meaning. A "not" now counts only when the words right after it (up to the end of its clause) are on the other side too; "già confermato" against "non ancora confermato" is still caught.
+- **"No source cited" on every item of sections under a cited lead line** ("Per il Cliente #2 [1]:" then "P3 – Media", "P4 – Bassa" with items): the lead line's citation now covers the items of every section without one of its own; a short heading whose values are in the answer's sources ("P4 – Bassa") needs no citation.
+- **Level 2 read items without their heading:** "Canale: portale ITSM…" under "P3 – Media" was judged as "the general channel". Each statement now goes to the checker with the heading it is under.
+Tests from the production screenshots of 1 Dec.
+
 ## [0.6.13] - 2026-11-30
 
 ### Fixed

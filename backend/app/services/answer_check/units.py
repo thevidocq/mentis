@@ -53,6 +53,9 @@ class Unit:
     text: str = ""           # the statement as written in the answer, citations inside it kept
     block: str = ""          # "code" | "row" | "" (prose)
     heading: bool = False    # a heading ("#" or a bold line standing alone)
+    item: bool = False       # a list item
+    colon: bool = False      # the last sentence of a paragraph ending with ":" ("Per il cliente [1]:")
+    section: str = ""        # the heading above it, as shown ("P3 – Media"): read with it by level 2
 
     @property
     def plain(self) -> str:
@@ -291,8 +294,32 @@ def split(answer: str) -> list[Unit]:
                 # verbatim in the answer, so the chat can mark a value inside this statement.
                 text = _trim(_drop_closing_cites(_trim(part)))
                 units.append(Unit(raw=raw, cites=cites, intro=intro,
-                                  inherited=inherited, scope=scope, text=text, heading=line.kind == "heading"))
+                                  inherited=inherited, scope=scope, text=text, heading=line.kind == "heading",
+                                  item=line.kind in ("numbered", "bullet"),
+                                  colon=line.kind == "para" and k == len(parts) - 1 and _CITE.sub("", line.text).rstrip().endswith(":")))
+    _sections(units)
     return units
+
+
+def _sections(units: list[Unit]) -> None:
+    """A lead line with its citation and a colon over sections ("Per il cliente [1]:" then "P3 – Media",
+    "P4 – Bassa", each with items): the citation covers the items of every section without one of its
+    own, as it covers the items of a plain list. Every statement also learns the heading it is under,
+    so the checker reads "Channel: ITSM portal" as said of P3, not of everything."""
+    lead: list[int] = []
+    section, section_cites = "", []
+    for k, u in enumerate(units):
+        if u.heading:
+            section = u.plain
+            section_cites = u.cites if not u.inherited else []
+            continue
+        u.section = section
+        nxt = units[k + 1] if k + 1 < len(units) else None
+        if u.colon and (u.cites or u.scope) and nxt is not None and nxt.heading:
+            lead = list(u.cites or u.scope)
+            continue
+        if u.item and not u.cites and not u.scope and not section_cites and lead and section:
+            u.cites, u.inherited = list(lead), True
 
 
 # "Not documented" and the like: a statement about what the passages lack, not a fact to check

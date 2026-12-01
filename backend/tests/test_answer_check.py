@@ -523,3 +523,41 @@ def test_a_customer_named_in_a_general_knowledge_base_answer_is_a_label():
     finally:
         judge_mod._judge_group = real
     assert not any("non descrive" in s for s in sent)
+
+
+# --- Production 1 Dec: clause vs a longer row, sections under a cited lead line (0.6.14) --------
+
+def test_a_clause_is_not_the_opposite_of_a_longer_row():
+    from app.services.answer_check import structure
+    row = ("| P2 - Alta | Attività fortemente sospetta o riuscita su asset/identità rilevanti, impatto potenziale elevato "
+           "ma non ancora confermato. | Malware rilevato su server, accesso anomalo a VPN, persistenza sospetta. |")
+    ok = "P2: attività fortemente sospetta o riuscita su asset o identità rilevanti, con impatto potenziale elevato ma non ancora confermato"
+    assert structure.negation(ok, [row]) == []
+    assert structure.negation("P2: attività fortemente sospetta su asset rilevanti con impatto potenziale elevato e già confermato", [row])
+
+
+def test_a_cited_lead_line_covers_the_sections_below_and_the_checker_sees_the_heading():
+    from app.services import answer_check
+    from app.services.answer_check import judge as judge_mod
+    from app.services.answer_check.units import split
+    passages = {1: "| P3 - Media | Ticket standard con evidenze e richiesta puntuale | Referente SOC cliente o owner tecnico | Entro 4 ore lavorative o SLA contrattuale applicabile |\n"
+                   "| P4 - Bassa | Registrare e gestire nel flusso ordinario, con eventuale report periodico | Coda SOC cliente | Nel ciclo ordinario / report |",
+                2: "Per i ticket P3/P4 usare il portale ITSM, salvo indicazioni differenti del cliente."}
+    citations = [{"n": 1, "tenant": "Customer #2"}, {"n": 2, "tenant": "Customer #2"}]
+    content = ("Per il Cliente #2 [1]:\n\n**P3 – Media**\n\n- Prima azione: ticket standard con evidenze e richiesta puntuale.\n"
+               "- Tempo obiettivo: entro 4 ore lavorative o SLA contrattuale applicabile.\n- Canale: portale ITSM, salvo indicazioni differenti del cliente [2].\n\n"
+               "**P4 – Bassa**\n\n- Prima azione: registrare e gestire nel flusso ordinario, con eventuale report periodico.\n- Destinatari: coda SOC cliente.")
+    issues = answer_check.level1(content, citations, passages, names=["Customer #2"])
+    assert not [i for i in issues if i["kind"] == "uncited"], issues
+    seen = []
+    real = judge_mod._judge_group
+    try:
+        judge_mod.llm.call_provider = judge_mod.llm.call_provider  # untouched
+        def capture(cfg, group, units, p, t, label, deadline):
+            seen.extend(judge_mod._under(units[i]) + units[i].plain for i, _ in group)
+            return [], 0, 0
+        judge_mod._judge_group = capture
+        judge_mod.judge({"name": "x", "model": "m"}, split(content), passages)
+    finally:
+        judge_mod._judge_group = real
+    assert any(s.startswith('(under the heading "P3 – Media") Canale') for s in seen)
