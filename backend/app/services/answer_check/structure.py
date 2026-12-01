@@ -1,4 +1,6 @@
-"""Level-1 checks of what values alone cannot see, without a model:
+"""Level-1 checks of what values alone cannot see, without a model. Negations and table roles need
+reading: their issues are "soft" (answer_check.settle), shown only when level 2 also rejects the
+statement or cannot run; commands are exact.
 
 - commands: every line of a code block must be in the cited passages as written; otherwise the
   words of it the passages do not have are issues ("-Force", "Full" where the runbook says
@@ -30,7 +32,7 @@ _OPPOSITES = [
     # Not "before"/"after": "escalate after 15 minutes if not acknowledged" = "if not acknowledged before".
     ("confirm", "suspect"), ("always", "never"), ("mandat", "option"), ("requir", "option"),
     ("enable", "disabl"), ("minimu", "maximu"), ("increa", "decrea"),
-    ("allow", "block"), ("intern", "extern"), ("primar", "backup"), ("primar", "second"),
+    ("allow", "block"), ("allow", "forbid"), ("consen", "vietat"), ("permes", "vietat"), ("intern", "extern"), ("primar", "backup"), ("primar", "second"),
     ("confer", "sospet"), ("obblig", "facolt"), ("abilit", "disabi"), ("aperto", "chiuso"),
     ("minimo", "massim"), ("sempre", "mai"), ("intern", "estern"),
 ]

@@ -1,0 +1,315 @@
+"""The answer as the model returns it: blocks of statements, each statement with its own sources.
+
+The model replies with JSON (prompts.OUTPUT):
+
+    {"blocks": [
+        {"type": "paragraph", "sentences": [{"text": "...", "cite": [2]}]},
+        {"type": "heading", "text": "Triage"},
+        {"type": "item", "level": 1, "numbered": true, "sentences": [{"text": "...", "cite": [1]}]},
+        {"type": "code", "code": "Get-Process", "cite": [1]},
+        {"type": "table", "columns": ["Priority", "Time"], "rows": [{"cells": ["P1", "15 min"], "cite": [2]}]}
+     ],
+     "not_found": false, "followups": [], "title": null}
+
+Each statement says which passages it comes from, so the check never has to guess which sentence a
+citation belongs to. The chat still gets Markdown: `render` writes it, one statement after another
+with its citations, exactly as the check reads them (answer_check.units.from_blocks).
+
+A reply in the older shape ({"answer": "<Markdown>"}) or that is not JSON at all is kept as
+Markdown and checked as such (answer_check.units.split): a weak model that ignores the format still
+answers.
+"""
+
+import json
+import re
+from dataclasses import asdict, dataclass, field
+
+_CITE = re.compile(r"\[(\d{1,3})\](?!\()")       # "[2]", not a Markdown link "[42](https://...)"
+_GROUPED = re.compile(r"\[(\d{1,3}(?:\s*,\s*\d{1,3})+)\](?!\()")
+_END = ".;:!?"
+MAX_LEVEL = 3
+INDENT = "    "  # a nested item, as the chat reads it (components/Markdown.tsx)
+
+
+@dataclass
+class Sentence:
+    text: str
+    cite: list[int] = field(default_factory=list)
+
+
+@dataclass
+class Row:
+    cells: list[str]
+    cite: list[int] = field(default_factory=list)
+
+
+@dataclass
+class Block:
+    type: str                                   # paragraph | heading | item | code | table
+    sentences: list[Sentence] = field(default_factory=list)  # paragraph, heading, item
+    level: int = 1                              # item: 1 to MAX_LEVEL
+    numbered: bool = False                      # item
+    code: str = ""                              # code
+    cite: list[int] = field(default_factory=list)  # code
+    columns: list[str] = field(default_factory=list)  # table
+    rows: list[Row] = field(default_factory=list)       # table
+
+
+@dataclass
+class Reply:
+    blocks: list[Block] | None          # None: no blocks, `markdown` is the answer
+    markdown: str = ""
+    not_found: bool = False
+    followups: list = field(default_factory=list)
+    title: str | None = None
+    cut: bool = False                   # the JSON ends early: the model hit its token limit
+
+
+# --- Reading the model's reply ---------------------------------------------------------------
+
+def parse(text: str) -> Reply | None:
+    """The reply as blocks, or as Markdown in the older {"answer": ...} shape; None if neither."""
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
+    for candidate in (cleaned, cleaned[cleaned.find("{"): cleaned.rfind("}") + 1] if "{" in cleaned else ""):
+        try:
+            # strict=False: many models put raw line breaks inside strings.
+            data = json.loads(candidate, strict=False)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(data, dict):
+            reply = _from_dict(data)
+            if reply is not None:
+                return reply
+    return _partial(cleaned)
+
+
+def _from_dict(data: dict, cut: bool = False) -> Reply | None:
+    flag = data.get("not_found")
+    if isinstance(flag, str):  # weak models write "false" / "true"
+        flag = flag.strip().lower() in ("true", "yes", "1")
+    meta = {"not_found": bool(flag), "followups": data.get("followups") if isinstance(data.get("followups"), list) else [],
+            "title": data.get("title") if isinstance(data.get("title"), str) else None, "cut": cut}
+    if isinstance(data.get("blocks"), list):
+        return Reply(blocks=blocks_of(data["blocks"]), **meta)
+    if isinstance(data.get("answer"), str):
+        return Reply(blocks=None, markdown=data["answer"], **meta)
+    return None
+
+
+def _partial(text: str) -> Reply | None:
+    """A reply cut at the token limit: the blocks complete before the cut (a block cut in half is
+    dropped), or the "answer" string of the older shape up to the cut."""
+    m = re.search(r'"blocks"\s*:\s*\[', text)
+    if m:
+        dec, pos, found = json.JSONDecoder(strict=False), m.end(), []
+        while True:
+            while pos < len(text) and text[pos] in " \t\r\n,":
+                pos += 1
+            if pos >= len(text) or text[pos] == "]":
+                break
+            try:
+                obj, pos = dec.raw_decode(text, pos)
+            except ValueError:
+                break
+            found.append(obj)
+        closed = pos < len(text) and text[pos] == "]"
+        flag = re.search(r'"not_found"\s*:\s*"?(true|false)', text, re.IGNORECASE)
+        return Reply(blocks=blocks_of(found), not_found=bool(flag) and flag.group(1).lower() == "true", cut=not closed)
+    m = re.search(r'\{\s*"answer"\s*:\s*"((?:[^"\\]|\\.)*)("\s*[,}])?', text, re.DOTALL)
+    if m is None:
+        return None
+    raw = re.sub(r"\\(u[0-9a-fA-F]{0,3})?$", "", m.group(1))  # drop an escape cut in half
+    try:
+        answer = json.loads(f'"{raw}"', strict=False)
+    except ValueError:
+        return None
+    flag = re.search(r'"not_found"\s*:\s*"?(true|false)', text, re.IGNORECASE)
+    return Reply(blocks=None, markdown=answer, not_found=bool(flag) and flag.group(1).lower() == "true", cut=not m.group(2))
+
+
+def _cites(value) -> list[int]:
+    """[2], 2, "2", "[2][5]", "2, 5": the passage numbers, in order, once each."""
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, int):
+        items = [value]
+    elif isinstance(value, str):
+        items = [int(n) for n in re.findall(r"\d{1,3}", value)]
+    elif isinstance(value, list):
+        items = [n for v in value for n in _cites(v)]
+    else:
+        return []
+    return list(dict.fromkeys(n for n in items if n > 0))
+
+
+def _sentence(raw) -> Sentence | None:
+    if isinstance(raw, str):
+        raw = {"text": raw}
+    if not isinstance(raw, dict):
+        return None
+    text = raw.get("text", raw.get("t"))
+    if not isinstance(text, str):
+        return None
+    cite = _cites(raw.get("cite", raw.get("cites", raw.get("c"))))
+    # A citation written in the text all the same ("... 15 minutes [2]") belongs to the statement.
+    text = _GROUPED.sub(lambda m: "".join(f"[{n.strip()}]" for n in m.group(1).split(",")), text)
+    cite += [int(n) for n in _CITE.findall(text) if int(n) not in cite]
+    text = re.sub(r"\s+([.;:!?,])", r"\1", " ".join(_CITE.sub("", text).split()))  # "Rossi [1]." -> "Rossi."
+    return Sentence(text, cite) if text.strip(" " + _END) else None
+
+
+def _sentences(raw: dict) -> list[Sentence]:
+    items = raw.get("sentences", raw.get("text"))
+    if isinstance(items, str):
+        items = [{"text": items, "cite": raw.get("cite", raw.get("cites"))}]
+    if not isinstance(items, list):
+        return []
+    return [s for s in (_sentence(x) for x in items) if s is not None]
+
+
+_TYPES = {"paragraph": "paragraph", "p": "paragraph", "text": "paragraph",
+          "heading": "heading", "h": "heading", "title": "heading",
+          "item": "item", "li": "item", "step": "item", "bullet": "item",
+          "code": "code", "table": "table"}
+
+
+def blocks_of(raw: list) -> list[Block]:
+    """The model's blocks, checked and tidied: unknown or empty blocks are dropped."""
+    out: list[Block] = []
+    for b in raw:
+        if not isinstance(b, dict):
+            continue
+        kind = _TYPES.get(str(b.get("type", "")).lower())
+        if kind in ("paragraph", "heading", "item"):
+            sentences = _sentences(b)
+            if not sentences:
+                continue
+            if kind == "heading":  # a heading is one line: its sentences joined, its sources kept
+                sentences = [Sentence(" ".join(s.text for s in sentences),
+                                      list(dict.fromkeys(n for s in sentences for n in s.cite)))]
+            level = b.get("level", 1)
+            level = min(max(int(level), 1), MAX_LEVEL) if isinstance(level, int | float) and not isinstance(level, bool) else 1
+            out.append(Block(kind, sentences, level=level, numbered=b.get("numbered") is True))
+        elif kind == "code":
+            code = b.get("code", b.get("text"))
+            if isinstance(code, str) and code.strip():
+                out.append(Block("code", code=code.strip("\n").replace("```", "'''"), cite=_cites(b.get("cite", b.get("cites")))))
+        elif kind == "table":
+            table = _table(b)
+            if table is not None:
+                out.append(table)
+    return out
+
+
+def _cell(value) -> str:
+    return " ".join(str(value).replace("|", "/").split()) if value is not None else ""
+
+
+def _table(b: dict) -> Block | None:
+    columns = b.get("columns", b.get("header"))
+    if not isinstance(columns, list) or not columns:
+        return None
+    columns = [_CITE.sub("", _cell(c)).strip() for c in columns]
+    rows = []
+    for r in b.get("rows") or []:
+        cells, cite = (r.get("cells"), r.get("cite", r.get("cites"))) if isinstance(r, dict) else (r, None)
+        if not isinstance(cells, list) or not any(_cell(c) for c in cells):
+            continue
+        cells = [_cell(c) for c in cells][:len(columns)]
+        cells += [""] * (len(columns) - len(cells))
+        cite = _cites(cite) + [int(n) for c in cells for n in _CITE.findall(c)]
+        rows.append(Row([_CITE.sub("", c).strip() for c in cells], list(dict.fromkeys(cite))))
+    return Block("table", columns=columns, rows=rows) if rows else None
+
+
+def texts(blocks: list[Block], fn) -> None:
+    """Applies `fn` to every text the analyst will read (statements, code, cells), in place."""
+    for b in blocks:
+        for s in b.sentences:
+            s.text = fn(s.text)
+        if b.type == "code":
+            b.code = fn(b.code)
+        for r in b.rows:
+            r.cells = [fn(c) for c in r.cells]
+        b.columns = [fn(c) for c in b.columns]
+
+
+def keep_cites(blocks: list[Block], valid) -> None:
+    """Drops passage numbers that do not exist (`valid(n)` is False)."""
+    for b in blocks:
+        for s in [*b.sentences, *b.rows]:
+            s.cite = [n for n in s.cite if valid(n)]
+        b.cite = [n for n in b.cite if valid(n)]
+
+
+# --- Writing the Markdown the chat shows -----------------------------------------------------
+
+def marks(cite: list[int]) -> str:
+    return "".join(f"[{n}]" for n in cite)
+
+
+def sentence_md(s: Sentence) -> str:
+    """"primo contatto entro 15 minuti [2]." - the citation before the closing stop, as the chat shows it."""
+    if not s.cite:
+        return s.text
+    body = s.text.rstrip()
+    stop = ""
+    while body and body[-1] in _END:
+        stop, body = body[-1] + stop, body[:-1]
+    return f"{body.rstrip()} {marks(s.cite)}{stop}"
+
+
+def line_md(b: Block) -> str:
+    return " ".join(sentence_md(s) for s in b.sentences)
+
+
+def row_md(row: Row) -> str:
+    cells = list(row.cells)
+    if row.cite:
+        cells[-1] = f"{cells[-1]} {marks(row.cite)}".strip()
+    return "| " + " | ".join(cells) + " |"
+
+
+def render(blocks: list[Block]) -> str:
+    """The Markdown the chat shows. Items in a row form one list; everything else is its own block."""
+    out: list[str] = []
+    numbers: dict[int, int] = {}
+    prev = None
+    for b in blocks:
+        if b.type == "item":
+            if prev is None or prev.type != "item":
+                numbers = {}
+            numbers = {lv: n for lv, n in numbers.items() if lv <= b.level}
+            numbers[b.level] = numbers.get(b.level, 0) + 1
+            marker = f"{numbers[b.level]}." if b.numbered else "-"
+            line = f"{INDENT * (b.level - 1)}{marker} {line_md(b)}"
+            out.append(line if prev is not None and prev.type == "item" else ("\n" if out else "") + line)
+        else:
+            if b.type == "heading":
+                text = f"### {line_md(b)}"
+            elif b.type == "code":
+                text = f"```\n{b.code}\n```"
+            elif b.type == "table":
+                text = "\n".join(["| " + " | ".join(b.columns) + " |", "|" + "---|" * len(b.columns),
+                                  *(row_md(r) for r in b.rows)])
+            else:
+                text = line_md(b)
+            out.append(("\n" if out else "") + text)
+        prev = b
+    return "\n".join(out).strip()
+
+
+# --- Kept with the answer's check, for replaying it later (answer_check.replay) -----------------
+
+def dump(blocks: list[Block]) -> list[dict]:
+    return [asdict(b) for b in blocks]
+
+
+def load(data: list[dict]) -> list[Block]:
+    out = []
+    for d in data or []:
+        d = dict(d)
+        d["sentences"] = [Sentence(**s) for s in d.get("sentences") or []]
+        d["rows"] = [Row(**r) for r in d.get("rows") or []]
+        out.append(Block(**d))
+    return out

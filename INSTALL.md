@@ -240,4 +240,7 @@ docker compose exec api python -m app.cli create-admin
 docker compose exec api python -m app.cli reset-2fa user@example.com
 # Clear a login lockout (5 failed attempts lock the account for 15 minutes)
 docker compose exec api python -m app.cli unlock user@example.com
+# Check the answers of the last 30 days again with the current answer check (level 1, no model,
+# nothing changed) and list what would change: run it after an upgrade
+docker compose exec api python -m app.cli check-replay --days 30
 ```

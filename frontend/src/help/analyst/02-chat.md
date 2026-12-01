@@ -43,23 +43,23 @@ The answer cites the records like documents: their numbers open the **Sources** 
 
 ## The answer check
 
-A second check compares each answer with its sources. A statement that may not match is **underlined in yellow** in the answer, with a small **⚠** after its source number. Point at the ⚠ (or tap it) to see what the check found:
+A second check compares each answer with its sources. Every statement of an answer comes with its own source number, so the check knows exactly which passage each sentence comes from. A statement that may not match is **underlined in yellow** in the answer, with a small **⚠** after its source number. Point at the ⚠ (or tap it) to see what the check found:
 
 - **Value not in the sources** (Level 1): a contact, time, code or other value is not in the passage that statement cites (a value found only in another passage, for example a ticket, does not count); when the source leaves no doubt it shows the right value ("the source says 30 minutes").
-- **Value of another fact** (Level 1): the value is in the sources, but for something else (the P1 time given for P2, the lockout threshold given as the number of attempts); the right value is shown.
-- **Value of another row** (Level 1): a cell or a name belongs to another row of the source table (the backup given as primary, the status of the other ticket); the source's value is shown.
+- **Value of another fact** (Level 1 + 2): the value is in the sources, but for something else (the P1 time given for P2, the lockout threshold given as the number of attempts); the right value is shown.
+- **Value of another row** (Level 1 + 2): a cell or a name belongs to another row of the source table (the backup given as primary, the status of the other ticket); the source's value is shown.
 - **Command not as in the sources** (Level 1): a command line is not written as in the source: a flag or argument added, dropped or moved, or a command the source says not to run.
 - **Name not in the sources** (Level 1): a person's name that no passage it cites gives (another customer's contact, for example).
 - **Address not in the sources** (Level 1): the answer gave an address no source has; it was removed (*[link removed]*).
-- **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason; or, without a model (Level 1), the statement says the opposite of its passage (*allowed* where it says *forbidden*, *suspected* where it says *confirmed*), drops an *only*, or comes from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
+- **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason: for example the statement says the opposite of its passage (*allowed* where it says *forbidden*), drops an *only*, or gives another time. Also (Level 1) a statement from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
-- **Wrong source cited** (Level 1): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it.
+- **Wrong source cited** (Level 1 + 2): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it.
 
 Customer names and the *General Knowledge Base* show in *italics* in answers: they say where a fact comes from and are never checked as values.
 
-A condition is not a contradiction: "if the contact does not answer, call the deputy" is checked like any statement, not as the opposite of its source.
+**Open passage ›** in the box opens that passage in **Sources**. **Level 1** means exact checks without a model: values (contacts, codes, commands) and sources; **Level 2** a model that reads the meaning; **Level 1 + 2** both: say which when you report a problem.
 
-**Open passage ›** in the box opens that passage in **Sources**. **Level 1** means values and citations, checked without a model; **Level 2** a model; **Level 1 + 2** both: say which when you report a problem.
+What needs reading rather than matching (a time written another way, a value that may belong to another row, a "not" or an "only", the wrong source) is shown only when the model agrees it is wrong, so "quindici minuti" for "15 min" is not flagged. When the model check is off or not available, these are shown anyway: verify them in the sources.
 
 Under the answer, one line sums it up:
 
@@ -72,7 +72,7 @@ Under the answer, one line sums it up:
 - **N statements were not checked**: a very long answer has more statements than the check reads; verify those in the sources.
 - **No line at all**: the answer check is off for this customer; verify the sources yourself.
 
-The check reads values the way people write them: "14 November 2026" and "10/14/2026" are 2026-10-14, "un'ora" is 60 minutes, an IPv6 address in its long form is the same address. It also flags, with no AI model involved, a short order with no source ("Reboot the host."), and a step under a cited heading whose words are not in that passage. The summary line counts statements, not problems.
+The check reads values the way people write them: "14 November 2026" and "10/14/2026" are 2026-10-14, "un'ora" is 60 minutes, an IPv6 address in its long form is the same address. It also flags, with no AI model involved, a statement with no source ("Reboot the host."). The summary line counts statements, not problems.
 
 For some customers an answer that does not match its sources is not shown at all: you get *Not found* with "did not match the sources" (also for an answer that cites no source). There an answer too long to be checked in full is not shown either, nor one that could not be checked ("could not be checked": the answer check was not available, try again later). In an *All customers* chat the strictest setting of your customers applies. A sentence saying what the documentation does not cover ("The documentation does not cover medium incidents") needs no citation, and is not checked by the model; neither is a heading that only names a topic ("Triage"). A heading or sentence with a value of its own (a time, a number, a contact) is checked like any statement.
 

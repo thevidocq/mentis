@@ -6,7 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-## [0.6.15] - 2026-12-01
+## [0.7.0] - 2026-12-01
+
+### Changed
+- **Answers in blocks, every statement with its own sources.** The model no longer writes free Markdown with [n] markers scattered in it: it returns JSON blocks (paragraph, heading, item, code, table) and each statement says which passages it comes from (`"cite": [2]`). The server writes the Markdown the chat shows (the chat looks the same) and the check reads the statements directly (`services/answer_format.py`, `answer_check/units.from_blocks`). The false "No source cited" warnings caused by where the model put a citation (on the second sentence of an item, on a lead line over sections, on a heading) cannot happen any more. A reply in the older Markdown shape, or not JSON at all, is still shown and checked as Markdown; a reply cut at the token limit keeps its complete blocks.
+- **Level 1 checks exactly, level 2 reads.** Level 1 keeps what rules check exactly: values in the cited passages (contacts, codes, addresses, commands), a statement without a source, an answer without citations. What needs reading is now a "soft" issue: a quantity not found as written, a value that may belong to another fact or row, a flipped meaning ("not", "only", opposite words), a right statement under the wrong source. It is shown only when level 2 also rejects the statement (Level 1 + 2), or when level 2 is off or not available; it is never shown while level 2 is running (`answer_check.settle`). The checker prompt now says when two values are the same quantity ("15 min" = "quindici minuti"; 10 for 15 is not) and how to read negations and conditions.
+
+### Added
+- **Check replay:** `python -m app.cli check-replay --days 30` checks the answers of the last days again with the current level 1 and lists what would change (no longer flagged, now flagged, left to level 2). No model, nothing written. Answers in blocks keep their blocks with the check for this (never sent to the browser, removed with the answer).
+
+### Removed
+- The 0.6.14 rule spreading a lead line's citation over the sections below it: answers in blocks give each statement its source; Markdown answers keep the plain parent rules.
+- `answer._parse_json` / `_partial_answer` (replaced by `answer_format.parse`).
+
+## [0.6.15] - 2026-12-01 (not tagged: released with 0.7.0)
 
 ### Fixed
 - **"No source cited" on the first sentence of a cited item** ("P1 – Critica: … entro 15 minuti dalla classificazione. Se non c'è risposta … [2]." under "La matrice di escalation indica [2]:"): a sentence of an item without its own citation now takes the lead line's citation (not its neighbours'), and is still checked against that passage: a wrong value is caught, and with no cited lead line it stays uncited. Test from the production screenshot of 1 Dec.

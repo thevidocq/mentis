@@ -1,6 +1,10 @@
 """Statements of an answer: the units both checks work on.
 
-Every line the analyst sees becomes a unit, so nothing shown escapes the check:
+An answer in blocks (services/answer_format.py) gives its statements directly, each with the
+passages it cites: `from_blocks`. An answer in Markdown (a model that ignored the block format) is
+read as the chat renders it: `split`.
+
+In Markdown, every line the analyst sees becomes a unit, so nothing shown escapes the check:
 - a paragraph (its lines joined, as the chat shows them) or a list item, split at sentence ends; a
   heading (`#` to `###`, or a bold line standing alone);
 - a code block (fenced with three backticks), as one unit: commands are what analysts copy;
@@ -55,7 +59,6 @@ class Unit:
     block: str = ""          # "code" | "row" | "" (prose)
     heading: bool = False    # a heading ("#" or a bold line standing alone)
     item: bool = False       # a list item
-    colon: bool = False      # the last sentence of a paragraph ending with ":" ("Per il cliente [1]:")
     section: str = ""        # the heading above it, as shown ("P3 – Media"): read with it by level 2
 
     @property
@@ -301,31 +304,117 @@ def split(answer: str) -> list[Unit]:
                 text = _trim(_drop_closing_cites(_trim(part)))
                 units.append(Unit(raw=raw, cites=cites, intro=intro,
                                   inherited=inherited, scope=scope, text=text, heading=line.kind == "heading",
-                                  item=line.kind in ("numbered", "bullet"),
-                                  colon=line.kind == "para" and k == len(parts) - 1 and _CITE.sub("", line.text).rstrip().endswith(":")))
+                                  item=line.kind in ("numbered", "bullet")))
     _sections(units)
     return units
 
 
 def _sections(units: list[Unit]) -> None:
-    """A lead line with its citation and a colon over sections ("Per il cliente [1]:" then "P3 – Media",
-    "P4 – Bassa", each with items): the citation covers the items of every section without one of its
-    own, as it covers the items of a plain list. Every statement also learns the heading it is under,
-    so the checker reads "Channel: ITSM portal" as said of P3, not of everything."""
-    lead: list[int] = []
-    section, section_cites = "", []
-    for k, u in enumerate(units):
+    """Every statement learns the heading it is under, so the checker reads "Channel: ITSM portal"
+    under "P3" as said of P3, not of everything."""
+    section = ""
+    for u in units:
         if u.heading:
             section = u.plain
-            section_cites = u.cites if not u.inherited else []
+        else:
+            u.section = section
+
+
+def from_blocks(blocks) -> list[Unit]:
+    """The statements of an answer in blocks (answer_format.Block), each with the passages it cites.
+
+    Nothing is guessed from the layout: a statement cites what the model said it comes from. One
+    without a source of its own takes its parent's - the heading or lead line ("...:") over its list,
+    the item it is nested under, the lead line over a code block or table - never a neighbour's; its
+    words must still be in that passage (level 1), or it counts as uncited."""
+    from app.services import answer_format as fmt
+
+    answer_cites = sorted({n for b in blocks for x in [*b.sentences, *b.rows] for n in x.cite} | {n for b in blocks for n in b.cite})
+    units: list[Unit] = []
+    lead: list[int] = []                # the cites of the heading or lead line over the current list
+    item_cites: dict[int, list[int]] = {}  # item level -> the cites of the last item at that level
+    section, heading_cites = "", []
+    for k, b in enumerate(blocks):
+        nxt = blocks[k + 1] if k + 1 < len(blocks) else None
+        below = _below(blocks, k)
+        if b.type == "heading":
+            s = b.sentences[0]
+            text = _trim(s.text)
+            units.append(Unit(raw=text, cites=list(s.cite), intro=True, scope=[] if s.cite else below,
+                              text=text, heading=True))
+            section, heading_cites = units[-1].plain, list(s.cite)
+            lead, item_cites = list(s.cite), {}
             continue
-        u.section = section
-        nxt = units[k + 1] if k + 1 < len(units) else None
-        if u.colon and (u.cites or u.scope) and nxt is not None and nxt.heading:
-            lead = list(u.cites or u.scope)
+        if b.type in ("paragraph", "item"):
+            if b.type == "item":
+                parent = item_cites.get(b.level - 1, []) if b.level > 1 else lead
+            else:
+                parent = heading_cites if k and blocks[k - 1].type == "heading" else []
+            heads = nxt is not None and (nxt.type in ("code", "table") or (nxt.type == "item" and (b.type == "paragraph" or nxt.level > b.level)))
+            own_all: list[int] = []
+            for j, s in enumerate(b.sentences):
+                text = _trim(s.text)
+                cites, inherited = list(s.cite), False
+                if not cites and parent:
+                    cites, inherited = list(parent), True
+                intro = heads and j == len(b.sentences) - 1
+                units.append(Unit(raw=text, cites=cites, intro=intro, inherited=inherited,
+                                  scope=below if intro and not cites else [], text=text,
+                                  item=b.type == "item", section=section))
+                own_all += cites
+            own_all = list(dict.fromkeys(own_all))
+            if b.type == "item":
+                item_cites = {lv: c for lv, c in item_cites.items() if lv < b.level}
+                item_cites[b.level] = own_all
+            else:
+                last = b.sentences[-1]
+                lead = list(last.cite) if fmt.line_md(b).rstrip().endswith(":") else []
+                item_cites = {}
             continue
-        if u.item and not u.cites and not u.scope and not section_cites and lead and section:
-            u.cites, u.inherited = list(lead), True
+        if b.type == "code":
+            parent = _lead_of(blocks, k, lead, item_cites)
+            units.append(Unit(raw=b.code, cites=list(b.cite or parent or answer_cites), inherited=True, text=b.code,
+                              block="code", section=section))
+            continue
+        if b.type == "table":
+            parent = _lead_of(blocks, k, lead, item_cites)
+            rows_cites = sorted({n for r in b.rows for n in r.cite})
+            header = "| " + " | ".join(b.columns) + " |"
+            units.append(Unit(raw=_row_text(header), cites=[], intro=True, scope=rows_cites or parent or answer_cites,
+                              text=header, block="row", section=section))
+            for r in b.rows:
+                line = fmt.row_md(r)
+                units.append(Unit(raw=_CITE.sub("", _row_text(line, b.columns)).strip(),
+                                  cites=list(r.cite or rows_cites or parent or answer_cites), inherited=not r.cite,
+                                  text=line, block="row", section=section))
+    return [u for u in units if re.search(r"[^\W_]", u.plain)]
+
+
+def _below(blocks, k: int) -> list[int]:
+    """The passages cited under block k: the items nested in it, or for a heading or lead line, what
+    follows up to the next heading (or, after a lead line, the end of its list, code or table)."""
+    b, out = blocks[k], []
+    for x in blocks[k + 1:]:
+        if x.type == "heading":
+            break
+        if b.type == "item" and (x.type != "item" or x.level <= b.level):
+            break
+        if b.type == "paragraph" and x.type == "paragraph":
+            break
+        out += [n for s in [*x.sentences, *x.rows] for n in s.cite] + list(x.cite)
+    return sorted(set(out))
+
+
+def _lead_of(blocks, k: int, lead: list[int], item_cites: dict[int, list[int]]) -> list[int]:
+    """The cites of the line right above a code block or table: the lead paragraph, or the item it follows."""
+    if not k:
+        return []
+    prev = blocks[k - 1]
+    if prev.type == "item":
+        return item_cites.get(prev.level, [])
+    if prev.type in ("paragraph", "heading"):
+        return list(prev.sentences[-1].cite) or lead
+    return []
 
 
 # "Not documented" and the like: a statement about what the passages lack, not a fact to check
