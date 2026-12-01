@@ -254,7 +254,7 @@ def reindex_all() -> None:
         def one(v) -> None:
             for attempt in (1, 2):
                 try:
-                    indexing.index_version(db, v, cfg, active=v.is_active)
+                    indexing.index_version(db, v, cfg, active=v.is_active, background=True)
                     done_ids.add(v.id)
                     return
                 except Exception:  # noqa: BLE001 - retried once, then reported by name
@@ -398,7 +398,7 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
     # so deleting the document meanwhile never waits for the worker.
     title = indexing.version_title(db, version)
     db.commit()
-    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c, title) for c in new], retry=True)
+    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c, title) for c in new], retry=True, background=True)
     if db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == version.id)) != VersionStatus.READY:
         return  # deleted (or failed) while being read
     old_chunks = [c for (c,) in db.execute(select(Chunk.id).where(Chunk.version_id == version.id))]

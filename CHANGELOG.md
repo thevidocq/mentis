@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-01
+
+### Fixed
+- **Chat answers took over a minute while a reprocessing ran** (production, super-admin audit: Embeddings at 26 s on Service status, a search on one document 33 s). Reprocess and Reindex now send `MENTIS_EMBEDDING_BACKGROUND_BATCH_SIZE` texts per request (default 2, `embeddings.embed(background=True)`): a chat question waits for one small batch on the CPU embedding service, not for a batch of 16 long passages. Uploads keep `MENTIS_EMBEDDING_BATCH_SIZE`.
+
+### Docs
+- INSTALL: behind Cloudflare, add Cloudflare's ranges to `MENTIS_TRUSTED_PROXIES`; otherwise Logs show Cloudflare addresses (seen: 172.70.216.74 on every sign-in) and the sign-in rate limit counts all users of the same Cloudflare node together.
+
 ## [0.7.3] - 2026-12-01
 
 ### Changed

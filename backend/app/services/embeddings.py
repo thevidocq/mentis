@@ -138,10 +138,11 @@ class _Busy(Exception):
 _BUSY_CODES = {408, 425, 429, 500, 502, 503, 504}
 
 
-def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False) -> list[list[float]]:
+def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False, background: bool = False) -> list[list[float]]:
     """Embed texts in batches. Raises EmbeddingError with a readable message. `stop`, if given, is
     asked before every batch: True ends the work with ProcessingStopped. `retry` (the worker): a batch
-    the service could not take now (unreachable, timeout, 429/5xx) is tried again a few times."""
+    the service could not take now (unreachable, timeout, 429/5xx) is tried again a few times.
+    `background` (Reprocess, Reindex): small batches, so chat questions are not kept waiting."""
     if not texts:
         return []
     if stop is not None and stop():
@@ -153,10 +154,11 @@ def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False) -> list[l
     out: list[list[float]] = []
     try:
         with httpx.Client(timeout=s.embedding_timeout_seconds) as client:
-            for i in range(0, len(texts), s.embedding_batch_size):
+            size = s.embedding_background_batch_size if background else s.embedding_batch_size
+            for i in range(0, len(texts), max(size, 1)):
                 if i and stop is not None and stop():
                     raise ProcessingStopped()
-                batch = texts[i : i + s.embedding_batch_size]
+                batch = texts[i : i + max(size, 1)]
 
                 def send(batch=batch):
                     with client.stream("POST", f"{cfg['url']}/embeddings", json={"model": cfg["model"], "input": batch},
