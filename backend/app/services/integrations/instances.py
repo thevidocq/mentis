@@ -1,7 +1,7 @@
 """Integration instances: secrets, plugin availability, and running operations with the core's guards.
 
 Guards on every call: the instance belongs to the tenant the caller asked for (checked by the
-callers against the chat or the route), the plugin is installed and enabled by the super-admin,
+callers against the chat or the route), the plugin is installed and enabled by the Super Admin,
 arguments match the operation's declared parameters, the HTTP client only reads from the
 instance's origins, results are capped, and an `integration.called` entry goes to the Logs
 (which integration, which operation, which object; never search words or results).
@@ -49,7 +49,7 @@ SLOT_WAIT = 10  # seconds
 
 
 class IntegrationFailed(Exception):
-    """An operation failed. `public` is a plain message for analysts; `detail` goes to the logs."""
+    """An operation failed. `public` is a plain message for Users; `detail` goes to the logs."""
 
     def __init__(self, public: str, detail: str):
         super().__init__(detail)
@@ -57,7 +57,7 @@ class IntegrationFailed(Exception):
         self.detail = detail
 
 
-# --- Plugins enabled by the super-admin -----------------------------------------------------
+# --- Plugins enabled by the Super Admin -----------------------------------------------------
 
 def enabled_plugins(db: Session) -> set[str]:
     row = db.get(PlatformSetting, KEY)
@@ -203,7 +203,7 @@ def _clean(records: list[Record]) -> list[Record]:
                           url=r.url if _web(r.url) else None, links=links,
                           updated=str(r.updated)[:40] if r.updated else None))
     more = len(records) > MAX_RECORDS or any(getattr(r, "more", False) for r in records[:MAX_RECORDS])
-    if more and out:  # the model must not count a cut list as complete, nor the analyst
+    if more and out:  # the model must not count a cut list as complete, nor the User
         last = out[-1]
         last.more = True
         last.text = (last.text or "") + f"\n(Only the first {len(out)} results were read; there are more.)"
@@ -211,7 +211,7 @@ def _clean(records: list[Record]) -> list[Record]:
 
 
 def _web(url) -> bool:
-    """A link the analyst may open: http(s), no spaces or brackets that would break Markdown."""
+    """A link the User may open: http(s), no spaces or brackets that would break Markdown."""
     return (isinstance(url, str) and len(url) <= 1000 and url.lower().startswith(("https://", "http://"))
             and not any(ch in url for ch in " \t\r\n<>()[]\"'`\\"))
 
@@ -220,7 +220,7 @@ def _public(e: Exception, label: str, product: str = "") -> str:
     if isinstance(e, ConnectorError) and e.public:
         text = str(e)
         # "CrowdStrike timed out" → "CrowdStrike (EU) timed out": with two instances of a product the
-        # analyst must know which one failed.
+        # User must know which one failed.
         if product and text.startswith(product) and not text.startswith(label):
             return label + text[len(product):]
         return text if text.startswith(label) else f"{label}: {text}"

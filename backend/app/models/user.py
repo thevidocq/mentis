@@ -22,10 +22,10 @@ from app.models.base import Base, CreatedMixin, IdMixin
 class Role(enum.StrEnum):
     SUPER_ADMIN = "super_admin"    # platform administration
     TENANT_ADMIN = "tenant_admin"  # administers the customers assigned to it
-    ANALYST = "analyst"            # chat consultation on the customers assigned to it
+    USER = "user"                  # chat consultation on the customers assigned to it
 
 
-# Customers assigned to a tenant admin or an analyst. Super-admins have none: they see no content.
+# Customers assigned to a Tenant Admin or a User. Super Admins have none: they see no content.
 user_tenants = Table(
     "user_tenants",
     Base.metadata,
@@ -41,14 +41,14 @@ class User(IdMixin, CreatedMixin, Base):
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
-    # Tenant admins and analysts: the customers assigned (General included by default).
+    # Tenant Admins and Users: the customers assigned (General included by default).
     tenants: Mapped[list["Tenant"]] = relationship(secondary=user_tenants, lazy="selectin", order_by="Tenant.name")  # noqa: F821
     # "All customers, including future ones": every tenant, now and later, without ticking them.
     all_tenants: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     # TOTP secret, encrypted with app.core.crypto. 2FA is mandatory (enabled at first login) unless an
-    # admin set this analyst or tenant admin to sign in with the password only (never a super-admin).
+    # admin set this User or Tenant Admin to sign in with the password only (never a Super Admin).
     mfa_required: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     totp_secret_enc: Mapped[str | None] = mapped_column(Text)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

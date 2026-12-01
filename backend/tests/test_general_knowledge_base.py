@@ -25,7 +25,7 @@ def test_managing_needs_the_explicit_tick_and_approval(super_admin, fake_llm):  
     run_jobs(super_admin)
     got = kb.get(f"/api/tenants/{g['id']}/documents/versions/{v['id']}").json()
     assert got["approval"] == "pending" and got["is_active"] is False
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"]])
     a = an.post("/api/chats", json={"tenant_id": g["id"], "message": "phishing triage mail headers"}).json()["answer"]
     assert a["status"] == "not_found"
     assert kb.post(f"/api/tenants/{g['id']}/documents/versions/{v['id']}/approve").status_code == 200
@@ -41,7 +41,7 @@ def test_only_managers_hand_out_management(super_admin):
     assert ta.post("/api/invitations", json=body).status_code == 403
     assert kb.post("/api/invitations", json=body).status_code == 201
     # For an analyst the tick is meaningless: it is dropped, and the analyst still reads the GKB.
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"], g["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"], g["id"]])
     me = an.get("/api/auth/me").json()
     assert {t["name"] for t in me["tenants"]} == {"Alfa", "General Knowledge Base"} and me["can_manage_general"] is False
     users = {u["email"]: u for u in super_admin.get("/api/users").json()}

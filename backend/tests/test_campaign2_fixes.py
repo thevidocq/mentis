@@ -78,7 +78,7 @@ def test_names_drop_invisible_characters(super_admin):
 
 def test_unlock_and_self_protections(super_admin):
     t = _tenant(super_admin, "Alfa")
-    _invite_and_accept(super_admin, "an@example.com", "analyst", t["id"])
+    _invite_and_accept(super_admin, "an@example.com", "user", t["id"])
     users = {u["email"]: u for u in super_admin.get("/api/users").json()}
     anon = new_client(super_admin.app)
     for _ in range(5):
@@ -100,16 +100,16 @@ def test_errors_say_what_is_refused(super_admin):
     alfa = _tenant(super_admin, "Alfa")
     ta = _user(super_admin, "ta@example.com", "tenant_admin", tenant_ids=[alfa["id"]])
     r = ta.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "super_admin", "tenant_ids": []})
-    assert r.status_code == 403 and "super-admin role" in r.text
-    r = ta.post("/api/invitations", json={"email": "y@example.com", "full_name": "Y", "role": "analyst", "tenant_ids": []})
+    assert r.status_code == 403 and "Super Admin role" in r.text
+    r = ta.post("/api/invitations", json={"email": "y@example.com", "full_name": "Y", "role": "user", "tenant_ids": []})
     assert r.status_code == 403 and "without customers" in r.text
 
 
 def test_users_by_customer_and_general_knowledge_base_managers(super_admin):
     alfa, beta, g = _tenant(super_admin, "Alfa"), _tenant(super_admin, "Beta"), _general(super_admin)
     ta = _user(super_admin, "ta@example.com", "tenant_admin", tenant_ids=[alfa["id"], beta["id"], g["id"]])
-    _invite_and_accept(super_admin, "a@example.com", "analyst", alfa["id"])
-    _invite_and_accept(super_admin, "b@example.com", "analyst", beta["id"])
+    _invite_and_accept(super_admin, "a@example.com", "user", alfa["id"])
+    _invite_and_accept(super_admin, "b@example.com", "user", beta["id"])
     emails = {u["email"] for u in ta.get("/api/users", params={"tenant_id": alfa["id"]}).json()}
     assert "a@example.com" in emails and "b@example.com" not in emails
     # Who manages the knowledge base gives the same permission, also alone.
@@ -272,7 +272,7 @@ def test_all_customers_leave_out_a_customer_with_its_own_model(super_admin, fake
     _upload(super_admin, alfa["id"], "A.docx", _docx("Escalate brute force attacks to Mario Rossi phone 111"))
     _upload(super_admin, beta["id"], "B.docx", _docx("Escalate brute force attacks to Anna Verdi phone 222"))
     run_jobs(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"], beta["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"], beta["id"]])
     r = an.post("/api/chats", json={"tenant_id": None, "message": "who handles brute force attacks"})
     assert r.status_code == 201, r.text
     sent = fake_llm.requests[-1]["body"]
@@ -284,6 +284,6 @@ def test_all_customers_leave_out_a_customer_with_its_own_model(super_admin, fake
 def test_a_greeting_is_a_guide_not_a_not_found(super_admin, fake_llm, answer):
     alfa = _tenant(super_admin, "Alfa")
     _provider(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"]])
     r = an.post("/api/chats", json={"tenant_id": alfa["id"], "message": answer}).json()
     assert r["answer"]["status"] == "not_found" and r["answer"]["guide"] is True

@@ -102,9 +102,9 @@ export function App() {
       <Route path="/help" element={<RequireRole><Help /></RequireRole>} />
       <Route path="/admin/*" element={<RequireRole roles={["super_admin"]}><PlatformArea /></RequireRole>} />
       <Route path="/tenant/*" element={<RequireRole roles={["tenant_admin"]}><TenantArea /></RequireRole>} />
-      <Route path="/chat" element={<RequireRole roles={["tenant_admin", "analyst"]}><ChatPage /></RequireRole>} />
-      <Route path="/shared/:token" element={<RequireRole roles={["tenant_admin", "analyst"]}><SharedChatPage /></RequireRole>} />
-      <Route path="/chat/:chatId" element={<RequireRole roles={["tenant_admin", "analyst"]}><ChatPage /></RequireRole>} />
+      <Route path="/chat" element={<RequireRole roles={["tenant_admin", "user"]}><ChatPage /></RequireRole>} />
+      <Route path="/shared/:token" element={<RequireRole roles={["tenant_admin", "user"]}><SharedChatPage /></RequireRole>} />
+      <Route path="/chat/:chatId" element={<RequireRole roles={["tenant_admin", "user"]}><ChatPage /></RequireRole>} />
       <Route path="*" element={user ? <Navigate to={homePath(user)} replace /> : <Navigate to="/login" replace />} />
     </Routes>
   );

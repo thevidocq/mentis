@@ -1,12 +1,12 @@
 """Who can see which tenant. The single place for tenant access rules.
 
-- Super-admins manage the platform and see no customer content: no tenants here.
-- Tenant admins and analysts see the customers ticked for them, or every customer (present and
+- Super Admins manage the platform and see no customer content: no tenants here.
+- Tenant Admins and Users see the customers ticked for them, or every customer (present and
   future) with all_tenants.
 - The General Knowledge Base (the tenant with is_global) holds general knowledge only, no customer
-  context: every tenant admin and analyst reads it (chat). Only tenant admins with it ticked
+  context: every Tenant Admin and User reads it (chat). Only Tenant Admins with it ticked
   explicitly manage it; all_tenants does not include managing it.
-- Tenant admins administer (documents, settings, LLM, users) the customers they see.
+- Tenant Admins administer (documents, settings, LLM, users) the customers they see.
 """
 
 import uuid
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Role, Tenant, User
 
-CONTENT_ROLES = {Role.TENANT_ADMIN.value, Role.ANALYST.value}
+CONTENT_ROLES = {Role.TENANT_ADMIN.value, Role.USER.value}
 
 
 def _sorted(rows) -> list[Tenant]:
@@ -35,12 +35,12 @@ def tenants(db: Session, user: User) -> list[Tenant]:
 
 
 def manages_general(user: User) -> bool:
-    """Tenant admins with the General Knowledge Base ticked explicitly."""
+    """Tenant Admins with the General Knowledge Base ticked explicitly."""
     return user.role == Role.TENANT_ADMIN.value and any(t.is_global for t in user.tenants)
 
 
 def managed(db: Session, user: User) -> list[Tenant]:
-    """Tenants a tenant admin administers: its customers, plus the GKB only when ticked for it."""
+    """Tenants a Tenant Admin administers: its customers, plus the GKB only when ticked for it."""
     if user.role != Role.TENANT_ADMIN.value:
         return []
     return [t for t in tenants(db, user) if not t.is_global or manages_general(user)]
@@ -63,8 +63,8 @@ def sees(db: Session, user: User, tenant_id: uuid.UUID | None) -> bool:
 
 
 def administers(db: Session, user: User, tenant_id: uuid.UUID | None) -> bool:
-    """Documents and tenant settings: tenant admins of that tenant only (never super-admins).
-    The General Knowledge Base only for tenant admins who have it ticked explicitly."""
+    """Documents and tenant settings: Tenant Admins of that tenant only (never Super Admins).
+    The General Knowledge Base only for Tenant Admins who have it ticked explicitly."""
     if user.role != Role.TENANT_ADMIN.value or tenant_id is None:
         return False
     if _is_general(db, tenant_id):
@@ -78,8 +78,8 @@ def general(db: Session) -> Tenant | None:
 
 def covers_person(db: Session, actor: User, ids: set[uuid.UUID], all_tenants: bool) -> bool:
     """True if `actor` may manage a person (user or invitation) with these tenants. A person with no
-    customer (General Knowledge Base at most) belongs to no customer's admin: only super-admins and
-    tenant admins of all customers manage them (an empty set is inside every admin's customers)."""
+    customer (General Knowledge Base at most) belongs to no customer's admin: only Super Admins and
+    Tenant Admins of all customers manage them (an empty set is inside every admin's customers)."""
     if actor.role == Role.SUPER_ADMIN.value:
         return True
     gkb = general(db)

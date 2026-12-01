@@ -96,7 +96,7 @@ def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float
     if not todo:
         return Verdict([], unchecked=0, checked=0)
     # The customer's limit when set; else the default, or the provider's own limit when higher
-    # (a reasoning checker set to 16000 by the super-admin keeps it).
+    # (a reasoning checker set to 16000 by the Super Admin keeps it).
     limit = cfg.get("check_max_tokens") or max(DEFAULT_MAX_TOKENS, int((cfg.get("options") or {}).get("max_tokens") or 0))
     cfg = {**cfg, "options": {**(cfg.get("options") or {}), "max_tokens": limit}}
     if is_sentence_checker(cfg):

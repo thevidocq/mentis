@@ -66,13 +66,13 @@ export function IntegrationDialog({ tenantId, plugins, editing, onClose, onSaved
         <label className="field">Name *
           <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
             placeholder={plugin ? `${plugin.label} production` : ""} />
-          <span className="muted small">Shown to analysts after # in the chat.</span>
+          <span className="muted small">Shown to Users after # in the chat.</span>
         </label>
         {plugin ? (
           <ConfigForm plugin={plugin} values={values} secrets={secrets} stored={editing?.secrets_set}
             onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} onSecret={(k, v) => setSecrets((x) => ({ ...x, [k]: v }))} />
         ) : (
-          <div className="notice">This integration type is not enabled any more. Ask a super-admin.</div>
+          <div className="notice">This integration type is not enabled any more. Ask a Super Admin.</div>
         )}
         <p className="muted small" style={{ margin: 0 }}>
           Read only: Mentis never changes anything in this system. Use an account with read permissions only.

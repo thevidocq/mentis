@@ -276,7 +276,7 @@ def test_mode_is_chosen_by_who_chose_the_llm(super_admin, desk, fake_llm):
     alfa, beta, ta, inst = _world(super_admin)
     url = f"/api/tenants/{alfa['id']}/integration-mode"
     assert ta.get(url).json() == {"mode": "standard", "editable": False, "own_llm": False,
-                                  "reason": "This customer uses the platform's LLM: a super-admin chooses the mode."}
+                                  "reason": "This customer uses the platform's LLM: a Super Admin chooses the mode."}
     assert ta.put(url, json={"mode": "tools"}).status_code == 403
     # The customer gets its own LLM, chosen by its tenant admin: now the tenant admin decides.
     provider = super_admin.get("/api/llm/providers").json()[0]["id"]

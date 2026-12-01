@@ -36,7 +36,7 @@ def check_model(cfg: dict) -> None:
     if cfg["indexed_model"] and cfg["indexed_model"] != cfg["model"]:
         raise embeddings.EmbeddingModelChanged(
             f"The embedding model changed ({cfg['indexed_model']} → {cfg['model']}). "
-            "A super-admin must run Reindex in Embedding and Qdrant.", public=True,
+            "A Super Admin must run Reindex in Embedding and Qdrant.", public=True,
         )
 
 
@@ -76,7 +76,7 @@ def check_ready(db: Session, cfg: dict) -> None:
             f"The search index is being rebuilt ({done} of {total} documents): answers resume when it finishes.", public=True)
     if state.get("blocking"):  # failed, or interrupted, after the index was cleared
         raise embeddings.EmbeddingModelChanged(
-            "Rebuilding the search index failed, so some documents are missing from it: a super-admin must run "
+            "Rebuilding the search index failed, so some documents are missing from it: a Super Admin must run "
             "Reindex again in Embedding and Qdrant.", public=True)
 
 

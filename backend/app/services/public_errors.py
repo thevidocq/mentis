@@ -1,7 +1,7 @@
-"""What analysts and tenant admins are told when a service fails.
+"""What Users and Tenant Admins are told when a service fails.
 
 Errors from the LLM, the embedding service and Qdrant can carry internal addresses and the raw
-reply of a provider. Those details are for the super-admin (logs, Service status); everyone else
+reply of a provider. Those details are for the Super Admin (logs, Service status); everyone else
 gets a plain message, unless the error itself is marked `public`.
 """
 

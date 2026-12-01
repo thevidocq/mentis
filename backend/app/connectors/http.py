@@ -7,7 +7,7 @@ It enforces, whatever the plugin does:
   and redirects are not followed, so a server cannot bounce credentials elsewhere;
 - destination: HTTPS only, never to loopback, link-local (cloud metadata), multicast or reserved
   addresses nor to Mentis' own services (postgres, qdrant, minio, redis, embeddings, web, api);
-  private networks and plain HTTP only when the super-admin allows them. The address is resolved
+  private networks and plain HTTP only when the Super Admin allows them. The address is resolved
   once and the connection goes to that IP (with the right Host and TLS name), so DNS rebinding
   cannot swap it after the check;
 - limits: a total deadline per call (not only per read), a cap on the number of requests per call
@@ -147,7 +147,7 @@ class SafeHttp:
         if origin[0] not in ("http", "https") or origin[1] is None or origin not in self._origins:
             raise self._fail("request to an address outside this integration refused")
         if origin[0] == "http" and not self._allow_private:
-            raise ConnectorError(f"{self.product}: plain HTTP is refused, use https (or ask a super-admin to allow "
+            raise ConnectorError(f"{self.product}: plain HTTP is refused, use https (or ask a Super Admin to allow "
                                  "private addresses)", retryable=False, public=True)
         if method == "GET":
             return

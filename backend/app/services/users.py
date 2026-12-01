@@ -16,19 +16,19 @@ class RuleError(Exception):
         self.message = message
 
 
-CONTENT_ROLES = {Role.TENANT_ADMIN.value, Role.ANALYST.value}
+CONTENT_ROLES = {Role.TENANT_ADMIN.value, Role.USER.value}
 
 
 def resolve_tenants(db: Session, role: str, tenant_ids: list[uuid.UUID] | None, all_tenants: bool) -> list[Tenant]:
-    """Validate the tenants for a role. Tenant admins need at least one tenant, all_tenants or the
-    General Knowledge Base (which for them means managing it); analysts may have none (they still
-    read the GKB); super-admins have none."""
+    """Validate the tenants for a role. Tenant Admins need at least one tenant, all_tenants or the
+    General Knowledge Base (which for them means managing it); Users may have none (they still
+    read the GKB); Super Admins have none."""
     if role not in {r.value for r in Role}:
         raise RuleError(422, "Unknown role.")
     ids = list(dict.fromkeys(tenant_ids or []))
     if role not in CONTENT_ROLES:
         if ids or all_tenants:
-            raise RuleError(422, "Super-admins have no customers: they manage the platform.")
+            raise RuleError(422, "Super Admins have no customers: they manage the platform.")
         return []
     if not ids and not all_tenants and role == Role.TENANT_ADMIN.value:
         raise RuleError(422, "Choose at least one customer, all customers, or the General Knowledge Base.")
@@ -36,7 +36,7 @@ def resolve_tenants(db: Session, role: str, tenant_ids: list[uuid.UUID] | None, 
     if len(tenants) != len(ids):
         raise RuleError(404, "Tenant not found.")
     if role != Role.TENANT_ADMIN.value:
-        # Everyone reads the General Knowledge Base: for analysts ticking it means nothing.
+        # Everyone reads the General Knowledge Base: for Users ticking it means nothing.
         tenants = [t for t in tenants if not t.is_global]
     gkb = [t for t in tenants if t.is_global]
     if all_tenants:
@@ -50,19 +50,19 @@ def check_role_assignment(db: Session, actor: User, role: str, tenant_ids: list[
     tenants = resolve_tenants(db, role, tenant_ids, all_tenants)
     if actor.role == Role.SUPER_ADMIN.value:
         return tenants
-    # A tenant admin creates tenant admins and analysts, with only the customers it has itself.
+    # A Tenant Admin creates Tenant Admins and Users, with only the customers it has itself.
     if role not in CONTENT_ROLES:
-        raise RuleError(403, "Only a super-admin can give the super-admin role.")
+        raise RuleError(403, "Only a Super Admin can give the Super Admin role.")
     ids = {t.id for t in tenants}
     if access.covers_person(db, actor, ids, all_tenants):
         return tenants
     if not [t for t in tenants if not t.is_global] and not all_tenants and access.covers(db, actor, ids, False):
-        raise RuleError(403, "A user without customers can be managed only by a super-admin or an admin of all customers.")
+        raise RuleError(403, "A user without customers can be managed only by a Super Admin or an admin of all customers.")
     raise RuleError(403, "You can only give customers you have yourself.")
 
 
 def can_manage(db: Session, actor: User, target: User) -> bool:
-    """Super-admins manage everyone. A tenant admin manages tenant admins and analysts whose
+    """Super Admins manage everyone. A Tenant Admin manages Tenant Admins and Users whose
     customers it has all (all customers only if it has all customers too)."""
     if actor.role == Role.SUPER_ADMIN.value:
         return True

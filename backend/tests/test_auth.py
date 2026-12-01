@@ -123,7 +123,7 @@ def test_role_guard(client, admin_setup):
     app = client.app
 
     @app.get("/api/_test/analyst-only")
-    def analyst_only(user=Depends(require_roles(Role.ANALYST))):
+    def analyst_only(user=Depends(require_roles(Role.USER))):
         return {"ok": True}
 
     @app.get("/api/_test/admin-only")
@@ -157,5 +157,5 @@ def test_wrong_current_password_counts_as_failed_login(client, admin_setup):
 def test_blank_names_are_refused(client, admin_setup):
     _login_and_enroll(client)
     assert client.patch("/api/auth/me", json={"full_name": "   "}).status_code == 422
-    assert client.post("/api/invitations", json={"email": "x@example.com", "full_name": "  ", "role": "analyst"}).status_code == 422
+    assert client.post("/api/invitations", json={"email": "x@example.com", "full_name": "  ", "role": "user"}).status_code == 422
     assert client.patch("/api/auth/me", json={"full_name": "  Alex  "}).json()["full_name"] == "Alex"

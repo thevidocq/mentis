@@ -1,4 +1,4 @@
-export type Role = "super_admin" | "tenant_admin" | "analyst";
+export type Role = "super_admin" | "tenant_admin" | "user";
 export type Theme = "light" | "medium" | "dark";
 
 export interface User {
@@ -6,8 +6,8 @@ export interface User {
   email: string;
   full_name: string;
   role: Role;
-  tenants: TenantRef[]; // tenant admins and analysts: the customers they see, plus the General Knowledge Base (read)
-  can_manage_general?: boolean; // tenant admins who manage the General Knowledge Base
+  tenants: TenantRef[]; // Tenant Admins and Users: the customers they see, plus the General Knowledge Base (read)
+  can_manage_general?: boolean; // Tenant Admins who manage the General Knowledge Base
   all_tenants: boolean; // every customer, also future ones
   totp_enabled: boolean;
   mfa_required?: boolean; // false: signs in with the password only (set by an admin)
@@ -73,9 +73,9 @@ export interface Smtp {
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
-  super_admin: "Super-admin",
-  tenant_admin: "Tenant admin",
-  analyst: "Analyst",
+  super_admin: "Super Admin",
+  tenant_admin: "Tenant Admin",
+  user: "User",
 };
 
 export type VersionStatus = "queued" | "processing" | "ready" | "failed";
@@ -307,7 +307,7 @@ export interface LlmProvider {
   options: { reasoning_effort?: string; max_tokens?: number; price_in?: number; price_out?: number };
   is_default: boolean;
   role: "answers" | "checker"; // writes the answers, or checks them (one default per role)
-  // Tenant admins receive only id, name, model, is_default and role.
+  // Tenant Admins receive only id, name, model, is_default and role.
 }
 
 export interface LlmPreset {

@@ -53,7 +53,7 @@ If the vector index archive is lost or damaged, restore anyway and use **Embeddi
 - tenants, with their status, settings and chosen LLM
 - the enabled integration types, and each customer's integrations (address and options)
 
-It **never** contains passwords, API keys, integration credentials, users, documents, chats or logs. Imported integrations are added turned off, until the tenant admin enters their credentials; an existing one whose address or account changes is turned off too, with its credentials removed.
+It **never** contains passwords, API keys, integration credentials, users, documents, chats or logs. Imported integrations are added turned off, until the Tenant Admin enters their credentials; an existing one whose address or account changes is turned off too, with its credentials removed.
 
 **Import…** reads such a file and first shows the changes it would make. Click **Apply** to make them. Import only adds and updates: tenants and providers that are not in the file are left alone. Afterwards, enter the API keys of any new AI provider. An import that changes the embedding address or the email server removes the stored embedding key or email password (they are only sent where they were saved): enter them again.
 

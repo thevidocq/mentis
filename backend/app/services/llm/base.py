@@ -4,7 +4,7 @@ from dataclasses import dataclass
 class LLMError(RuntimeError):
     """A provider failed. `retryable` means another provider may succeed (network, 5xx, timeout, 429).
 
-    `public` marks a message safe to show to analysts and tenant admins (no URL, no provider reply).
+    `public` marks a message safe to show to Users and Tenant Admins (no URL, no provider reply).
     """
 
     def __init__(self, message: str, retryable: bool = True, public: bool = False):

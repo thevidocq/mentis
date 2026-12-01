@@ -175,7 +175,7 @@ PASSAGE_SHOWN = 20_000  # characters of a cited passage kept for "Sources" (a ch
 
 
 def _shown(text: str) -> str:
-    """The passage as the model read it, so the analyst finds every cited value in it."""
+    """The passage as the model read it, so the User finds every cited value in it."""
     return text if len(text) <= PASSAGE_SHOWN else text[:PASSAGE_SHOWN] + " …"
 
 
@@ -402,7 +402,7 @@ def _bare(known, removed: str = "[link removed]"):
 
 
 def _missing_links(text: str, citations: list[dict]) -> list[tuple[str, str]]:
-    """Cited live records whose page the answer does not link: the analyst still gets one click."""
+    """Cited live records whose page the answer does not link: the User still gets one click."""
     out = []
     for c in citations:
         if c.get("kind") == "integration" and c.get("url") and c["url"] not in text and (c["document"], c["url"]) not in out:

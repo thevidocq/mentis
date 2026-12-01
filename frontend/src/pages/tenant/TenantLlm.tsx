@@ -15,12 +15,12 @@ interface Choice {
 }
 
 const MODES: [CheckMode, string, string][] = [
-  ["warn", "Show a warning", "The analyst sees the answer with what may not match the sources underlined and a small warning sign after it."],
+  ["warn", "Show a warning", "The User sees the answer with what may not match the sources underlined and a small warning sign after it."],
   ["hide", "Hide the answer", "An answer that does not match the sources is written again once, then replaced by \"Not found\"."],
   ["off", "Don't check with a model", "Only level 1 runs: contacts, times and codes are still compared with the sources."],
 ];
 
-// The tenant's LLM and fallback. Used by the tenant admin page and by the super-admin Tenants list.
+// The tenant's LLM and fallback. Used by the Tenant Admin page and by the Super Admin Tenants list.
 export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved?: () => void }) {
   const [providers, setProviders] = useState<LlmProvider[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -80,7 +80,7 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
   );
 
   if (answering.length === 0) {
-    return <div className="notice">No AI provider is configured yet. A super-admin must add one in <strong>AI providers</strong>.</div>;
+    return <div className="notice">No AI provider is configured yet. A Super Admin must add one in <strong>AI providers</strong>.</div>;
   }
   async function setAdminCanSet(value: boolean) {
     setMsg(null);
@@ -99,7 +99,7 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
     const name = (id: string | null) => { const p = providers.find((x) => x.id === id); return p ? label(p) : null; };
     return (
       <div className="stack">
-        <div className="notice">The super-admin chooses the LLM of this customer.</div>
+        <div className="notice">The Super Admin chooses the LLM of this customer.</div>
         <div><span className="muted small">LLM for answers</span><br /><strong>{name(choice.provider_id) ?? `Platform default${def ? ` (${label(def)})` : ""}`}</strong></div>
         <div><span className="muted small">Fallback</span><br /><strong>{name(choice.fallback_id) ?? "None"}</strong></div>
         <div><span className="muted small">Model that checks the answers</span><br /><strong>{name(choice.checker_id)
@@ -119,7 +119,7 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
       {isSuper && (
         <label className="check">
           <input type="checkbox" checked={choice.admin_can_set_llm ?? true} onChange={(e) => setAdminCanSet(e.target.checked)} />
-          Tenant admins can choose the LLM of this customer
+          Tenant Admins can choose the LLM of this customer
         </label>
       )}
       <label className="field">LLM for answers
@@ -159,7 +159,7 @@ export function TenantLlm() {
     <>
       <PageHead title="LLM" narrow />
       <div className="page-body narrow">
-        <p className="muted" style={{ margin: 0 }}>Which AI model writes the answers about this customer. Analysts see the model's name under each answer.</p>
+        <p className="muted" style={{ margin: 0 }}>Which AI model writes the answers about this customer. Users see the model's name under each answer.</p>
         {current?.is_general && <div className="notice">The General Knowledge Base is shared by all customers. With a customer, answers use that customer's LLM; questions on the General Knowledge Base alone use the platform default.</div>}
         {current && !current.is_general && <div className="card"><div className="card-body"><TenantLlmForm key={current.id} tenantId={current.id} /></div></div>}
         {current && <TenantUsage tenantId={current.id} />}

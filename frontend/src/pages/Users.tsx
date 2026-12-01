@@ -7,7 +7,7 @@ import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { PageHead } from "../layouts/AdminShell";
 
-// Shared by the platform admin (all users) and the tenant admin (the users it can manage).
+// Shared by the platform admin (all users) and the Tenant Admin (the users it can manage).
 export function Users() {
   const { user: me } = useAuth();
   const isSuper = me?.role === "super_admin";
@@ -23,7 +23,7 @@ export function Users() {
   const [mfaChange, setMfaChange] = useState<AdminUser | null>(null);
 
   const { current } = useCurrentTenant();
-  // Tenant admins: the users of the customer chosen in the selector. Super-admins: everyone.
+  // Tenant Admins: the users of the customer chosen in the selector. Super Admins: everyone.
   const only = !isSuper && current ? current.id : null;
   const load = useCallback(() => {
     Promise.all([api<AdminUser[]>(only ? `/users?tenant_id=${only}` : "/users"), api<Invitation[]>("/invitations"), api<Tenant[]>("/tenants")])
@@ -37,7 +37,7 @@ export function Users() {
     if (role === "super_admin") return "Platform";
     const customers = all ? "All customers (also future)" : list.filter((t) => !t.is_general).map((t) => t.name).join(", ");
     const kb = role === "tenant_admin" && list.some((t) => t.is_general) ? "manages the Knowledge Base" : "";
-    return [customers, kb].filter(Boolean).join(" · ") || (role === "analyst" ? "Knowledge Base only" : "—");
+    return [customers, kb].filter(Boolean).join(" · ") || (role === "user" ? "Knowledge Base only" : "—");
   };
 
   async function resetTwoFactor(u: AdminUser) {
@@ -48,8 +48,8 @@ export function Users() {
     } catch (e) { setError(errorText(e)); }
   }
 
-  // Authenticator actions: super-admins on everyone but themselves, tenant admins on analysts only.
-  const canAuth = (u: AdminUser) => u.id !== me?.id && (isSuper || u.role === "analyst");
+  // Authenticator actions: Super Admins on everyone but themselves, Tenant Admins on Users only.
+  const canAuth = (u: AdminUser) => u.id !== me?.id && (isSuper || u.role === "user");
   const passwordOnly = (u: AdminUser) => u.mfa_required === false;
 
   async function setMfa(u: AdminUser, required: boolean) {
@@ -184,14 +184,14 @@ export function Users() {
 interface Access { tenantIds: string[]; all: boolean }
 
 /** Tenant ids to send: the customers (none with "all customers"), plus the General Knowledge Base
- *  only for a tenant admin who must manage it. */
+ *  only for a Tenant Admin who must manage it. */
 function accessIds(access: Access, role: Role, tenants: Tenant[]): string[] {
   const gkb = tenants.find((t) => t.is_global)?.id;
   const customers = access.all ? [] : access.tenantIds.filter((id) => id !== gkb);
   return role === "tenant_admin" && gkb && access.tenantIds.includes(gkb) ? [...customers, gkb] : customers;
 }
 
-/** Customers of a tenant admin or an analyst (ticks or all customers), and for a tenant admin the
+/** Customers of a Tenant Admin or a User (ticks or all customers), and for a Tenant Admin the
  *  permission to manage the General Knowledge Base. Everyone reads the knowledge base anyway. */
 function AccessPicker({ tenants, value, onChange, canGiveAll, role }: {
   tenants: Tenant[]; value: Access; onChange: (a: Access) => void; canGiveAll: boolean; role: Role;
@@ -251,15 +251,15 @@ function AccessPicker({ tenants, value, onChange, canGiveAll, role }: {
 }
 
 const ROLE_HELP: Record<Role, string> = {
-  analyst: "Analyst (chat on the chosen customers)",
-  tenant_admin: "Tenant admin (manages the chosen customers)",
-  super_admin: "Super-admin (platform only, no customer content)",
+  user: "User (chat on the chosen customers)",
+  tenant_admin: "Tenant Admin (manages the chosen customers)",
+  super_admin: "Super Admin (platform only, no customer content)",
 };
 
 function RoleAndAccess({ role, setRole, access, setAccess, tenants, isSuper, canGiveAll }: {
   role: Role; setRole: (r: Role) => void; access: Access; setAccess: (a: Access) => void; tenants: Tenant[]; isSuper: boolean; canGiveAll: boolean;
 }) {
-  const roles: Role[] = isSuper ? ["analyst", "tenant_admin", "super_admin"] : ["analyst", "tenant_admin"];
+  const roles: Role[] = isSuper ? ["user", "tenant_admin", "super_admin"] : ["user", "tenant_admin"];
   return (
     <>
       <label className="field">Role
@@ -277,8 +277,8 @@ function InviteForm({ isSuper, canGiveAll, tenants, myTenant, onClose, onDone }:
 }) {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<Role>("analyst");
-  // The customer the tenant admin is working on is ticked; managing the knowledge base never is by default.
+  const [role, setRole] = useState<Role>("user");
+  // The customer the Tenant Admin is working on is ticked; managing the knowledge base never is by default.
   const [access, setAccess] = useState<Access>({ tenantIds: myTenant ? [myTenant] : [], all: false });
   const [result, setResult] = useState<InvitationCreated | null>(null);
   const [error, setError] = useState<string | null>(null);

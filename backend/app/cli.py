@@ -29,7 +29,7 @@ def create_admin(db, email: str | None, name: str | None) -> None:
     from app.services import setup
 
     if not setup.needs_setup(db):
-        sys.exit("A user already exists. Add more super-admins from Users in the web interface.")
+        sys.exit("A user already exists. Add more Super Admins from Users in the web interface.")
     email = email or input("Email: ").strip()
     name = name or input("Full name: ").strip()
     password = getpass.getpass("Password (12+ chars, upper and lower case, a digit): ")
@@ -40,7 +40,7 @@ def create_admin(db, email: str | None, name: str | None) -> None:
     except setup.SetupError as e:
         sys.exit(str(e))
     log_event(db, "setup.completed", actor=admin, detail={"via": "cli"})
-    print(f"Super-admin {admin.email} created. Sign in: two-factor enrollment starts at the first login.")
+    print(f"Super Admin {admin.email} created. Sign in: two-factor enrollment starts at the first login.")
 
 
 def check_replay(db, days: int, limit: int) -> None:
@@ -61,7 +61,7 @@ def check_replay(db, days: int, limit: int) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
-    ca = sub.add_parser("create-admin", help="Create the first super-admin (only when no user exists yet)")
+    ca = sub.add_parser("create-admin", help="Create the first Super Admin (only when no user exists yet)")
     ca.add_argument("--email")
     ca.add_argument("--name")
     sub.add_parser("reset-2fa", help="Remove a user's authenticator; they enroll again at next login").add_argument("email")

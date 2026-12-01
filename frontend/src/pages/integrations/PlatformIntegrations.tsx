@@ -6,7 +6,7 @@ import { PageHead } from "../../layouts/AdminShell";
 import { integrationsApi, TYPE_LABEL } from "./integrationsApi";
 import "./integrations.css";
 
-/** Super-admin: which installed integration plugins tenant admins may use. */
+/** Super Admin: which installed integration plugins Tenant Admins may use. */
 export function PlatformIntegrations() {
   const [plugins, setPlugins] = useState<IntegrationPlugin[] | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -50,7 +50,7 @@ export function PlatformIntegrations() {
       <PageHead title="Integrations" />
       <div className="page-body">
         <p className="muted" style={{ margin: 0 }}>
-          Integration types installed with this release. Enable the ones tenant admins may configure for their customers;
+          Integration types installed with this release. Enable the ones Tenant Admins may configure for their customers;
           the credentials and addresses stay with each customer. Every integration is read only.
         </p>
         {msg && <div className={msg.ok ? "notice" : "error"} role="status">{msg.text}</div>}

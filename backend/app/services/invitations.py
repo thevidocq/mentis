@@ -15,7 +15,7 @@ from app.services import mail
 
 _log = logging.getLogger("mentis")
 
-ROLE_LABELS = {"super_admin": "super-admin", "tenant_admin": "tenant admin", "analyst": "analyst"}
+ROLE_LABELS = {"super_admin": "Super Admin", "tenant_admin": "Tenant Admin", "user": "User"}
 
 
 def _aware(dt: datetime) -> datetime:
@@ -110,7 +110,7 @@ def accept(db: Session, inv: Invitation, password: str) -> User | None:
         password_changed_at=utcnow(),
     )
     # Tenants deleted since the invitation are simply skipped.
-    # The General Knowledge Base ticked means "manages it": tenant admins only (everyone reads it).
+    # The General Knowledge Base ticked means "manages it": Tenant Admins only (everyone reads it).
     user.tenants = [t for t in _tenants(db, inv) if not t.is_global or inv.role == "tenant_admin"]
     user.all_tenants = inv.all_tenants
     db.add(user)

@@ -1,6 +1,6 @@
 """Share a chat by link with colleagues signed in to Mentis (read-only).
 
-A link is not a public page: the viewer must be signed in as a tenant admin or analyst and must see
+A link is not a public page: the viewer must be signed in as a Tenant Admin or User and must see
 the chat's customer (for an "All customers" chat: every customer of the owner). Answers that used a customer the viewer does not see are hidden together with
 their question. Links expire, can be revoked, and every creation, revocation and view is logged.
 """
@@ -24,7 +24,7 @@ from app.services import access, chat_visibility
 from app.services.logs import log_event
 
 router = APIRouter(tags=["chat sharing"])
-readers = require_roles(Role.TENANT_ADMIN, Role.ANALYST)
+readers = require_roles(Role.TENANT_ADMIN, Role.USER)
 NOT_AVAILABLE = "This link is invalid, revoked or expired, or the chat is not available to you."
 
 
@@ -59,7 +59,7 @@ def _may_view(db: Session, viewer: User, owner: User, chat: Chat) -> bool:
             return False
         return access.sees(db, viewer, chat.scope_tenant_id)
     # "All customers": the owner's customers now must all be the viewer's; an owner left with none
-    # (customers removed, or made super-admin) proves nothing, so the link closes. Each answer is
+    # (customers removed, or made Super Admin) proves nothing, so the link closes. Each answer is
     # then also checked against the customers it actually read (Visibility, per viewer).
     owner_ids = access.tenant_ids(db, owner)
     gkb = access.general(db)

@@ -68,7 +68,7 @@ export function ChatSidebar({ chats, query, onQuery, onNew, onRename, onDelete, 
           </div>
         ))}
       </nav>
-      {user.role !== "analyst" && (
+      {user.role !== "user" && (
         <Link to={homePath(user)} className="user-link" style={{ padding: "10px 16px" }}><Icon name="sliders" />Administration</Link>
       )}
       <SidebarFooter />

@@ -37,7 +37,7 @@ The API refuses to start while a secret is missing or still a `CHANGE_ME` placeh
 - **Images** have fixed versions (Qdrant `v1.20.0`, Redis `7.4`, PostgreSQL `16`, nginx `1.30`). To pick up security fixes of the base images: `docker compose build --pull && docker compose pull --ignore-buildable && docker compose up -d`.
 - **Request size.** The web container accepts bodies up to 10 MB, 100 MB only for document uploads.
 
-## Create the super-admin
+## Create the Super Admin
 
 On the server, from the Mentis folder:
 
@@ -53,7 +53,7 @@ Next steps in the interface:
 1. **Email (SMTP)**: so invitations are emailed. Without it, the invitation link is shown to you to share. `MENTIS_PUBLIC_URL` must be the address users open.
 2. **Tenants**: onboard each customer.
 3. **AI providers**: add the LLM that writes the answers (for example preset **Anthropic**: paste the API key, **Load models**, pick one) and click **Test**.
-4. **Users**: invite tenant admins and analysts, ticking their customers (or **All customers, including future ones**). Give **General** to at least one tenant admin: General documents are managed by tenant admins, not by the super-admin.
+4. **Users**: invite Tenant Admins and Users, ticking their customers (or **All customers, including future ones**). Give **General** to at least one Tenant Admin: General documents are managed by Tenant Admins, not by the Super Admin.
 
 ## Publish it with HTTPS
 
@@ -141,7 +141,7 @@ Parser: `MENTIS_PARSER=standard` (default). Docling reads PDF and Office files o
 
 ### Downloads
 
-Tenant admins can download one document, or every document in use of a customer as a ZIP, as originals, Markdown or JSON. A ZIP (any format) is limited to `MENTIS_EXPORT_MAX_MB` of content (default 300) and is built in the api's `/tmp` (`MENTIS_API_TMP_SIZE`, default 512m): raise both together. One ZIP is prepared at a time; nginx streams downloads without buffering them.
+Tenant Admins can download one document, or every document in use of a customer as a ZIP, as originals, Markdown or JSON. A ZIP (any format) is limited to `MENTIS_EXPORT_MAX_MB` of content (default 300) and is built in the api's `/tmp` (`MENTIS_API_TMP_SIZE`, default 512m): raise both together. One ZIP is prepared at a time; nginx streams downloads without buffering them.
 
 ## Chat and LLM
 
@@ -151,7 +151,7 @@ Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can
 
 ## Integrations
 
-The integration plugins in `plugins/` (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID) are installed into the `api` image at build time. They are off until a super-admin enables them in **Integrations**; tenant admins then configure them for their customers.
+The integration plugins in `plugins/` (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID) are installed into the `api` image at build time. They are off until a Super Admin enables them in **Integrations**; Tenant Admins then configure them for their customers.
 
 The `api` container needs outbound HTTPS to each customer's systems: the ServiceNow instance or Jira site (on-premise Jira Data Center may need a route or VPN from the VPS), `api.crowdstrike.com` (or the customer's region), `login.microsoftonline.com` and `api*.securitycenter.microsoft.com`, `api*.xdr.trendmicro.com`, `graph.microsoft.com`. Customers that restrict API access by source IP must allow the VPS's public address.
 
@@ -163,7 +163,7 @@ docker compose exec api python -c "from app.connectors import registry; print(so
 
 Plugin tests run from a checkout, without services: `python -m pytest plugins/` (Python 3.12 and pytest).
 
-Destinations: integrations reach only public HTTPS addresses unless a super-admin allows private network addresses (Integrations page). Mentis' own services, loopback and cloud metadata are always refused. As a second barrier on the host, block the metadata address for containers:
+Destinations: integrations reach only public HTTPS addresses unless a Super Admin allows private network addresses (Integrations page). Mentis' own services, loopback and cloud metadata are always refused. As a second barrier on the host, block the metadata address for containers:
 
 ```bash
 sudo iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
@@ -234,7 +234,7 @@ docker image prune -f && docker builder prune -f   # space left by the previous 
 ## Operator commands
 
 ```bash
-# First super-admin (only while no user exists)
+# First Super Admin (only while no user exists)
 docker compose exec api python -m app.cli create-admin
 # User lost the authenticator: remove 2FA, they enroll again at next login
 docker compose exec api python -m app.cli reset-2fa user@example.com

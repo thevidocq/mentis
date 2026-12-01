@@ -54,7 +54,7 @@ _BY_EXTENSION = {"md": "md", "markdown": "md", "txt": "md", "text": "md", "pdf":
 
 
 class LinkError(ValueError):
-    """A link that cannot be added or read; the message is safe to show to tenant admins."""
+    """A link that cannot be added or read; the message is safe to show to Tenant Admins."""
 
 
 @dataclass

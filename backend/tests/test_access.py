@@ -54,14 +54,14 @@ def test_super_admin_sees_no_content(super_admin, fake_llm):
 def test_analyst_sees_only_its_customers(super_admin, fake_llm):
     _provider(super_admin)
     alfa, beta, g = _world(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"], g["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"], g["id"]])
     assert [s["name"] for s in an.get("/api/chats/scopes").json()] == ["Alfa", "General Knowledge Base"]
     assert an.post("/api/chats", json={"tenant_id": beta["id"], "message": "x"}).status_code == 403
     an.post("/api/chats", json={"tenant_id": None, "message": "brute force attacks escalate"})
     sent = fake_llm.requests[-1]["body"]["messages"][-1]["content"]
     assert "Mario Rossi" in sent and "Anna Verdi" not in sent and "lock the account" in sent  # General included
     # Everyone reads the General Knowledge Base, nothing to tick; turning it off for a chat is explicit.
-    an2 = _user(super_admin, "an2@example.com", "analyst", tenant_ids=[alfa["id"]])
+    an2 = _user(super_admin, "an2@example.com", "user", tenant_ids=[alfa["id"]])
     c = an2.post("/api/chats", json={"tenant_id": alfa["id"], "message": "brute force attacks escalate"}).json()
     assert "lock the account" in fake_llm.requests[-1]["body"]["messages"][-1]["content"] and c["chat"]["use_general"] is True
     assert an2.patch(f"/api/chats/{c['chat']['id']}", json={"use_general": False}).json()["use_general"] is False
@@ -74,20 +74,20 @@ def test_analyst_sees_only_its_customers(super_admin, fake_llm):
 def test_all_customers_includes_future_ones(super_admin, fake_llm):
     _provider(super_admin)
     _world(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", all_tenants=True)
+    an = _user(super_admin, "an@example.com", "user", all_tenants=True)
     assert [s["name"] for s in an.get("/api/chats/scopes").json()] == ["All customers", "Alfa", "Beta", "General Knowledge Base"]
     _tenant(super_admin, "Gamma")
     assert "Gamma" in [s["name"] for s in an.get("/api/chats/scopes").json()]
     # A ticked analyst does not get the new customer.
     alfa = next(t for t in super_admin.get("/api/tenants").json() if t["name"] == "Alfa")
-    an2 = _user(super_admin, "an2@example.com", "analyst", tenant_ids=[alfa["id"]])
+    an2 = _user(super_admin, "an2@example.com", "user", tenant_ids=[alfa["id"]])
     assert "Gamma" not in [s["name"] for s in an2.get("/api/chats/scopes").json()]
 
 
 def test_removing_a_customer_makes_its_chats_read_only(super_admin, fake_llm):
     _provider(super_admin)
     alfa, beta, g = _world(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"], beta["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"], beta["id"]])
     cid = an.post("/api/chats", json={"tenant_id": beta["id"], "message": "brute force"}).json()["chat"]["id"]
     uid = next(u["id"] for u in super_admin.get("/api/users").json() if u["email"] == "an@example.com")
     super_admin.patch(f"/api/users/{uid}", json={"tenant_ids": [alfa["id"]]})
@@ -107,12 +107,12 @@ def test_removing_a_customer_makes_its_chats_read_only(super_admin, fake_llm):
 def test_tenant_admin_invites_analysts_within_its_customers(super_admin):
     alfa, beta, g = _world(super_admin)
     ta = _user(super_admin, "ta@example.com", "tenant_admin", tenant_ids=[alfa["id"], g["id"]])
-    ok = ta.post("/api/invitations", json={"email": "a1@example.com", "full_name": "A1", "role": "analyst", "tenant_ids": [alfa["id"], g["id"]]})
+    ok = ta.post("/api/invitations", json={"email": "a1@example.com", "full_name": "A1", "role": "user", "tenant_ids": [alfa["id"], g["id"]]})
     assert ok.status_code == 201
-    assert ta.post("/api/invitations", json={"email": "a2@example.com", "full_name": "A2", "role": "analyst", "tenant_ids": [beta["id"]]}).status_code == 403
+    assert ta.post("/api/invitations", json={"email": "a2@example.com", "full_name": "A2", "role": "user", "tenant_ids": [beta["id"]]}).status_code == 403
     # Users it cannot manage are not even listed.
-    _invite_and_accept(super_admin, "other@example.com", "analyst", tenant_ids=[alfa["id"], beta["id"]])
-    _invite_and_accept(super_admin, "mine@example.com", "analyst", tenant_ids=[alfa["id"]])
+    _invite_and_accept(super_admin, "other@example.com", "user", tenant_ids=[alfa["id"], beta["id"]])
+    _invite_and_accept(super_admin, "mine@example.com", "user", tenant_ids=[alfa["id"]])
     emails = {u["email"] for u in ta.get("/api/users").json()}
     assert "mine@example.com" in emails and "other@example.com" not in emails and "admin@example.com" not in emails
     mine = next(u for u in ta.get("/api/users").json() if u["email"] == "mine@example.com")
@@ -126,7 +126,7 @@ def test_tenant_admin_invites_analysts_within_its_customers(super_admin):
 def test_tenant_admin_of_all_customers_can_give_all(super_admin):
     _world(super_admin)
     boss = _user(super_admin, "boss@example.com", "tenant_admin", all_tenants=True)
-    r = boss.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "analyst", "all_tenants": True})
+    r = boss.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "user", "all_tenants": True})
     assert r.status_code == 201 and r.json()["all_tenants"] is True
 
 
@@ -161,13 +161,13 @@ def test_llm_choice_allowed_per_tenant_and_minimal_provider_view(super_admin, fa
 def test_invitation_edge_cases(super_admin):
     alfa, beta = _tenant(super_admin, "Alfa"), _tenant(super_admin, "Beta")
     # The super-admin invites for Beta; a tenant admin of Alfa cannot replace that invitation.
-    r = super_admin.post("/api/invitations", json={"email": "x@example.com", "full_name": "X Y", "role": "analyst", "tenant_ids": [beta["id"]]})
+    r = super_admin.post("/api/invitations", json={"email": "x@example.com", "full_name": "X Y", "role": "user", "tenant_ids": [beta["id"]]})
     assert r.status_code == 201
     ta = _user(super_admin, "ta@example.com", "tenant_admin", tenant_ids=[alfa["id"]])
-    r = ta.post("/api/invitations", json={"email": "x@example.com", "full_name": "X Y", "role": "analyst", "tenant_ids": [alfa["id"]]})
+    r = ta.post("/api/invitations", json={"email": "x@example.com", "full_name": "X Y", "role": "user", "tenant_ids": [alfa["id"]]})
     assert r.status_code == 409
     # An invitation whose customers were all deleted cannot be accepted.
-    r = super_admin.post("/api/invitations", json={"email": "z@example.com", "full_name": "Z Y", "role": "analyst", "tenant_ids": [beta["id"]]})
+    r = super_admin.post("/api/invitations", json={"email": "z@example.com", "full_name": "Z Y", "role": "user", "tenant_ids": [beta["id"]]})
     token = r.json()["invite_url"].rsplit("/", 1)[1]
     from app.core import db as db_module
     from app.models import Invitation

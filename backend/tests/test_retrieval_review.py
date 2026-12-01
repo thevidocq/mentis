@@ -23,7 +23,7 @@ def _world(c, text=f"Brute force attacks: the vault password is {SECRET}"):
     beta = _tenant(c, "Beta")
     _upload(c, beta["id"], "Mistake.docx", _docx(text))
     run_jobs(c)
-    return beta, _user(c, "an@example.com", "analyst", tenant_ids=[beta["id"]])
+    return beta, _user(c, "an@example.com", "user", tenant_ids=[beta["id"]])
 
 
 def _delete_doc(name="Mistake.docx"):

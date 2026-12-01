@@ -5,7 +5,7 @@ from app.models.base import Base, CreatedMixin, IdMixin
 
 
 class LlmProvider(IdMixin, CreatedMixin, Base):
-    """An LLM endpoint configured by the super-admin; tenants pick one (and a fallback)."""
+    """An LLM endpoint configured by the Super Admin; tenants pick one (and a fallback)."""
 
     __tablename__ = "llm_providers"
 

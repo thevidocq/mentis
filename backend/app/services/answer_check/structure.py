@@ -4,7 +4,7 @@ statement or cannot run; commands are exact.
 
 - commands: every line of a code block must be in the cited passages as written; otherwise the
   words of it the passages do not have are issues ("-Force", "Full" where the runbook says
-  "Selective"): an invented flag or argument changes what the analyst runs;
+  "Selective"): an invented flag or argument changes what the User runs;
 - negation: a statement saying the opposite of the passage piece it repeats ("closes a P1 incident
   without approval" where the source says "never closes"; "isolate the domain controllers" where it
   says "do not isolate");

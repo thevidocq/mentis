@@ -98,7 +98,7 @@ def _well_in(text: str, passage: str) -> bool:
 
 def _customer_also(statement: str, nums: list[int], passages: dict[int, str], general: set[int]) -> str | None:
     """A statement taken from the General Knowledge Base alone while a passage of the customer's own
-    documentation is about the same thing: on conflicts the customer's procedure wins, so the analyst
+    documentation is about the same thing: on conflicts the customer's procedure wins, so the User
     must look at it ("reset the password" from the playbook, "do not reset passwords" for this customer)."""
     if not general or not nums or not set(nums) <= general:
         return None
@@ -267,7 +267,7 @@ def settle(l1: list[dict], l2: list[dict], verdict) -> list[dict]:
 
 def _level2_issue(u, reason) -> dict:
     if u.block == "row":
-        # A table row is marked on its first cell, inside the row the analyst sees ("Role: ..." is not in the text).
+        # A table row is marked on its first cell, inside the row the User sees ("Role: ..." is not in the text).
         first = next((c.strip() for c in u.text.strip().strip("|").split("|") if c.strip()), u.text)
         return {"level": [2], "kind": "statement", "text": units_mod.plain(first), "statement": u.text, "reason": reason}
     return {"level": [2], "kind": "statement", "text": u.raw, "statement": u.text or u.raw, "reason": reason}

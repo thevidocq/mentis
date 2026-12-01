@@ -223,7 +223,7 @@ def _table(b: dict) -> Block | None:
 
 
 def texts(blocks: list[Block], fn) -> None:
-    """Applies `fn` to every text the analyst will read (statements, code, cells), in place."""
+    """Applies `fn` to every text the User will read (statements, code, cells), in place."""
     for b in blocks:
         for s in b.sentences:
             s.text = fn(s.text)

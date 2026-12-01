@@ -114,7 +114,7 @@ function TenantForm({ tenant, onClose, onSaved }: { tenant: Tenant | null; onClo
             </select>
           </label>
         )}
-        {!tenant && <span className="muted small">Then invite the customer's tenant admin from Users.</span>}
+        {!tenant && <span className="muted small">Then invite the customer's Tenant Admin from Users.</span>}
         {error && <div className="error" role="alert">{error}</div>}
       </form>
     </Modal>

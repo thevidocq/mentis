@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [0.7.5] - 2026-12-01
 
+### Changed
+- **Role names: Super Admin, Tenant Admin, User** (were super-admin, tenant admin, analyst) everywhere: interface, invitation e-mail, error messages, Help (the analyst guide is now `help/user/`), DESIGN, README, INSTALL. The role value `analyst` is now `user` in the code, the API and the database (**migration 0019** renames existing users and invitations; downgrade restores it). `super_admin` and `tenant_admin` keep their values. Not changed: the AI prompts, "SOC analyst" in the product description, release history.
+
 ### Fixed
 - **Document names are source labels, like customer names**: the names of the documents cited (also without extension) are blanked before checking, so a digit in "Procedura #7" or "v2" in a file name is never a value; in the chat they are shown in italics like customer names.
 - The checker reads each passage with its document **version** ("Document: ScalpGuard Rapporto.docx (version 1)"): "versione 1" in an answer was "not supported" (seen as analyst on 0.7.4).

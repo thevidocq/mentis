@@ -25,7 +25,7 @@ def _token(body: str) -> str:
 
 
 def test_forgot_password_by_email_keeps_2fa(super_admin, monkeypatch):
-    an = _user(super_admin, "an@example.com", "analyst", all_tenants=True)
+    an = _user(super_admin, "an@example.com", "user", all_tenants=True)
     sent = _smtp(super_admin, monkeypatch)
     anon = new_client(super_admin.app)
     # Same answer for unknown and known emails.
@@ -53,8 +53,8 @@ def test_forgot_password_by_email_keeps_2fa(super_admin, monkeypatch):
 
 def test_admin_link_without_smtp(super_admin):
     alfa, beta = _tenant(super_admin, "Alfa"), _tenant(super_admin, "Beta")
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"]])
-    other = _user(super_admin, "other@example.com", "analyst", tenant_ids=[beta["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"]])
+    other = _user(super_admin, "other@example.com", "user", tenant_ids=[beta["id"]])
     ta = _user(super_admin, "ta@example.com", "tenant_admin", tenant_ids=[alfa["id"]])
     users = {u["email"]: u["id"] for u in super_admin.get("/api/users").json()}
     r = ta.post(f"/api/users/{users['an@example.com']}/password-reset")
@@ -73,7 +73,7 @@ def test_admin_link_without_smtp(super_admin):
 
 
 def test_reset_unlocks_and_disabled_users_get_no_link(super_admin, monkeypatch):
-    _user(super_admin, "an@example.com", "analyst", all_tenants=True)
+    _user(super_admin, "an@example.com", "user", all_tenants=True)
     sent = _smtp(super_admin, monkeypatch)
     anon = new_client(super_admin.app)
     for _ in range(5):

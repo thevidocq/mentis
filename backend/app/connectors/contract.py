@@ -65,7 +65,7 @@ class Record:
     """One normalized object read from a customer system."""
 
     kind: str                      # ticket | device | alert | indicator | user
-    id: str                        # as the analyst knows it: INC0012345, ABC-123, host name, alert id
+    id: str                        # as the User knows it: INC0012345, ABC-123, host name, alert id
     title: str
     url: str | None = None         # link to the object in the product's console
     fields: dict[str, str] = field(default_factory=dict)  # ordered label -> value
@@ -88,7 +88,7 @@ def capped(records: list["Record"], limit: int) -> list["Record"]:
 
 
 class ConnectorError(Exception):
-    """A plugin failed. `public` messages are safe to show to analysts (no address, no reply body)."""
+    """A plugin failed. `public` messages are safe to show to Users (no address, no reply body)."""
 
     def __init__(self, message: str, *, retryable: bool = True, public: bool = False):
         super().__init__(message)

@@ -1,4 +1,4 @@
-"""The single Logs section (super-admin only) and syslog forwarding to a SIEM."""
+"""The single Logs section (Super Admin only) and syslog forwarding to a SIEM."""
 
 import csv
 import io

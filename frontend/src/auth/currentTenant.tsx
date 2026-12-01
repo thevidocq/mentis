@@ -1,4 +1,4 @@
-// The customer a tenant admin is working on, when it administers several. Kept per browser and user.
+// The customer a Tenant Admin is working on, when it administers several. Kept per browser and user.
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { TenantRef } from "../api/types";

@@ -1,6 +1,6 @@
 """How long chats, log events and old document versions are kept, and the purge that enforces it.
 
-0 = keep forever (all versions). The worker runs the purge once a day; the super-admin can run it now.
+0 = keep forever (all versions). The worker runs the purge once a day; the Super Admin can run it now.
 The purge also runs the storage sweep (files and vectors left by deletions while MinIO or Qdrant
 were down).
 """

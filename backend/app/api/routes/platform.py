@@ -1,4 +1,4 @@
-"""Platform settings for super-admins: SMTP."""
+"""Platform settings for Super Admins: SMTP."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field

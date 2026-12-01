@@ -1,8 +1,8 @@
-"""Integrations: plugins enabled by the super-admin, instances configured by the customer's tenant admins.
+"""Integrations: plugins enabled by the Super Admin, instances configured by the customer's Tenant Admins.
 
-- Super-admins: which installed plugins may be used (`/platform/integrations`). They see no
+- Super Admins: which installed plugins may be used (`/platform/integrations`). They see no
   instance configuration (customer systems), only counts and the Service status.
-- Tenant admins of a customer: its instances (create, edit, test, try a lookup, delete). The
+- Tenant Admins of a customer: its instances (create, edit, test, try a lookup, delete). The
   General Knowledge Base has no integrations. Secrets are write-only.
 """
 
@@ -56,8 +56,8 @@ class PluginOut(BaseModel):
     description: str
     operations: list[OperationOut]
     enabled: bool = True
-    instances: int | None = None          # super-admins: how many customers use it
-    config_schema: dict | None = None     # tenant admins: the form
+    instances: int | None = None          # Super Admins: how many customers use it
+    config_schema: dict | None = None     # Tenant Admins: the form
 
 
 class PluginsIn(BaseModel):
@@ -84,7 +84,7 @@ class IntegrationOut(BaseModel):
     config: dict
     secrets_set: dict[str, bool]
     enabled: bool
-    available: bool   # plugin installed and enabled by the super-admin
+    available: bool   # plugin installed and enabled by the Super Admin
     updated_at: datetime
 
 
@@ -118,7 +118,7 @@ def _out(db: Session, inst: Integration) -> IntegrationOut:
 
 
 def _tenant(db: Session, user: User, tenant_id: uuid.UUID) -> Tenant:
-    """A customer this tenant admin administers (404 otherwise, like documents)."""
+    """A customer this Tenant Admin administers (404 otherwise, like documents)."""
     t = db.get(Tenant, tenant_id)
     if t is None or not access.administers(db, user, t.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Customer not found.")
@@ -142,7 +142,7 @@ def _active(t: Tenant) -> None:
 def _connector(db: Session, plugin: str) -> Connector:
     c = integrations.usable_connector(db, plugin)
     if c is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "This integration type is not enabled. Ask a super-admin.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "This integration type is not enabled. Ask a Super Admin.")
     return c
 
 
@@ -159,7 +159,7 @@ def _address_problem(db: Session, origins: set[str]) -> str | None:
         u = urlsplit(o)
         host = (u.hostname or "").lower()
         if u.scheme == "http" and not private:
-            return "Plain HTTP is refused: use https (or ask a super-admin to allow private addresses)."
+            return "Plain HTTP is refused: use https (or ask a Super Admin to allow private addresses)."
         if host == "localhost" or host.endswith(".localhost"):
             return "The address points to a local, link-local (cloud metadata) or reserved address."
         try:
@@ -180,7 +180,7 @@ def _origins(c: Connector, config: dict) -> set[str] | None:
         return None
 
 
-# --- Super-admin: plugins ------------------------------------------------------
+# --- Super Admin: plugins ------------------------------------------------------
 
 @router.get("/platform/integrations", response_model=list[PluginOut])
 def list_plugins(db: Session = Depends(get_db), _: User = Depends(super_admin)) -> list[PluginOut]:
@@ -221,11 +221,11 @@ def put_integration_settings(body: IntegrationSettingsIn, request: Request, db: 
     return {"allow_private": body.allow_private}
 
 
-# --- Tenant admin: instances ---------------------------------------------------
+# --- Tenant Admin: instances ---------------------------------------------------
 
 @router.get("/tenants/{tenant_id}/integrations")
 def list_integrations(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(tenant_admin)) -> dict:
-    """The customer's integrations, and the types that can be added (enabled by the super-admin)."""
+    """The customer's integrations, and the types that can be added (enabled by the Super Admin)."""
     t = _tenant(db, user, tenant_id)
     on = integrations.enabled_plugins(db)
     plugins = [] if t.is_global else [
@@ -364,7 +364,7 @@ def try_lookup(tenant_id: uuid.UUID, integration_id: uuid.UUID, body: RunIn, req
 # --- Lookup mode (standard or function calling), per customer ----------------------------
 
 def _mode_tenant(db: Session, user: User, tenant_id: uuid.UUID) -> Tenant:
-    """Super-admins: any tenant; tenant admins: the customers they administer (404 otherwise)."""
+    """Super Admins: any tenant; Tenant Admins: the customers they administer (404 otherwise)."""
     if user.role == Role.SUPER_ADMIN.value:
         t = db.get(Tenant, tenant_id)
         if t is None:
@@ -374,7 +374,7 @@ def _mode_tenant(db: Session, user: User, tenant_id: uuid.UUID) -> Tenant:
 
 
 def _mode_out(t: Tenant, user: User) -> dict:
-    """The mode, and whether this user may change it: super-admins always; tenant admins only when
+    """The mode, and whether this user may change it: Super Admins always; Tenant Admins only when
     the customer uses its own LLM chosen by them (function calling depends on the model)."""
     s = t.settings or {}
     own_llm = bool(s.get("llm_provider_id"))
@@ -384,8 +384,8 @@ def _mode_out(t: Tenant, user: User) -> dict:
     if t.is_global:
         reason = "The General Knowledge Base has no integrations."
     elif not editable:
-        reason = ("This customer uses the platform's LLM: a super-admin chooses the mode." if not own_llm
-                  else "The LLM of this customer is chosen by a super-admin, who also chooses the mode.")
+        reason = ("This customer uses the platform's LLM: a Super Admin chooses the mode." if not own_llm
+                  else "The LLM of this customer is chosen by a Super Admin, who also chooses the mode.")
     from app.services.integrations.live import mode_of
 
     return {"mode": mode_of(s), "editable": editable, "reason": reason, "own_llm": own_llm}

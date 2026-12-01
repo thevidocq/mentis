@@ -4,10 +4,10 @@ An answer in blocks (services/answer_format.py) gives its statements directly, e
 passages it cites: `from_blocks`. An answer in Markdown (a model that ignored the block format) is
 read as the chat renders it: `split`.
 
-In Markdown, every line the analyst sees becomes a unit, so nothing shown escapes the check:
+In Markdown, every line the User sees becomes a unit, so nothing shown escapes the check:
 - a paragraph (its lines joined, as the chat shows them) or a list item, split at sentence ends; a
   heading (`#` to `###`, or a bold line standing alone);
-- a code block (fenced with three backticks), as one unit: commands are what analysts copy;
+- a code block (fenced with three backticks), as one unit: commands are what Users copy;
 - a table row, as one unit (the header row is an introduction).
 Blocks are recognised exactly as the chat renders them (components/Markdown.tsx): a code block opens
 and closes on a line starting with three backticks; a table row starts and ends with "|". Text the
@@ -71,7 +71,7 @@ _EM_STAR = re.compile(r"(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])")
 
 
 def plain(md: str) -> str:
-    """The text as the analyst reads it: citations and the Markdown markers the chat renders removed
+    """The text as the User reads it: citations and the Markdown markers the chat renders removed
     (bold, *italic*, inline code), nothing else ("_x_", "svc_backup", "*.exe" and paths keep theirs)."""
     text = re.sub(r"^\s*#{1,6}\s+", "", _CITE.sub("", md))
     text = _BOLD.sub(r"\1", text)
@@ -97,7 +97,7 @@ _PARA_STOP = re.compile(r"^(?:#|>|```|\s*\||\s*(?:-|\d+\.)\s)")  # a line that e
 def _lines(answer: str) -> list[_Line]:
     """The answer's blocks as the chat builds them (components/Markdown.tsx): a paragraph joins its
     lines with a space, and so does a ">" note, so "Do not\nisolate the host" is one statement, as
-    the analyst reads it; list items, headings, code blocks and table rows are lines of their own."""
+    the User reads it; list items, headings, code blocks and table rows are lines of their own."""
     out: list[_Line] = []
     rows = answer.replace("\r", "").split("\n")
     i, table, in_table, head = 0, -1, False, False
@@ -257,7 +257,7 @@ def split(answer: str) -> list[Unit]:
         if p is not None:
             below.setdefault(p, set()).update(effective[i])
     # Code and table rows citing nothing (not even through their lead line): checked against every
-    # passage the answer cites, as their values must come from somewhere the analyst can open.
+    # passage the answer cites, as their values must come from somewhere the User can open.
     answer_cites = sorted({n for line in lines for n in line.cites})
     headers = {line.table: _cells(line.text) for line in lines if line.kind == "rowhead"}
     units: list[Unit] = []

@@ -9,7 +9,7 @@ DEFAULT_TENANT_SETTINGS = {
     "approval_by_another": False,  # a version waiting for approval is approved by someone other than its uploader
     "read_hidden_sheets": False,   # hidden Excel sheets are read too (off: left out, with a warning)
     "suggested_followups": True,   # 2-3 follow-up questions under each answer
-    "admin_can_set_llm": True,     # tenant admins may choose the tenant's LLM (set by super-admins)
+    "admin_can_set_llm": True,     # Tenant Admins may choose the tenant's LLM (set by Super Admins)
     "chat_passages": None,         # passages read per answer; None = platform default (MENTIS_CHAT_PASSAGES)
     "passage_variety": "normal",   # off | normal | high: varied passages, for questions asking several things
     "check_max_tokens": None,      # token limit of each level-2 check call; None = default (2500)
@@ -19,7 +19,7 @@ CHAT_PASSAGES_RANGE = (3, 20)      # fewer misses context, more adds noise and t
 NUMBER_SETTINGS = {"chat_passages": CHAT_PASSAGES_RANGE, "check_max_tokens": (500, 16000)}  # integer settings (None = default)
 CHOICE_SETTINGS = {"passage_variety": ("off", "normal", "high")}  # one of a list; the others are true/false
 
-# Settings only super-admins may change.
+# Settings only Super Admins may change.
 PLATFORM_SETTINGS = {"admin_can_set_llm"}
 
 

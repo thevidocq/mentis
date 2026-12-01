@@ -27,9 +27,9 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     role: str
-    tenants: list[TenantRef] = []  # tenant admins and analysts: the customers they see
+    tenants: list[TenantRef] = []  # Tenant Admins and Users: the customers they see
     all_tenants: bool = False      # every customer, including future ones
-    can_manage_general: bool = False  # tenant admins who manage the General Knowledge Base
+    can_manage_general: bool = False  # Tenant Admins who manage the General Knowledge Base
     totp_enabled: bool
     mfa_required: bool = True  # False: signs in with the password only (set by an admin)
     preferences: dict = {}
