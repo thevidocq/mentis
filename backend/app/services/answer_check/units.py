@@ -445,6 +445,15 @@ def source_note(text: str) -> bool:
     return len(text.split()) <= 14 and not re.search(r"[\d:;]", text) and bool(SOURCE_NOTE.search(text.strip()))
 
 
+_PRIORITY = re.compile(r"\b(?:P|SEV|Sev|sev)[- ]?[0-5]\b")
+
+
+def absence(text: str) -> bool:
+    """A sentence saying what the documentation does not cover ("I numeri di reperibilità per P1 non
+    sono presenti nella documentazione"). Read after the source names are blanked."""
+    return bool(_ABSENCE.search(text))
+
+
 def not_a_claim(u: Unit, blank=None) -> bool:
     """A heading naming a topic, with no value of its own (a number, an address, a contact), or a
     sentence saying what the documentation does not cover: nothing the checker could find wrong.
@@ -452,6 +461,7 @@ def not_a_claim(u: Unit, blank=None) -> bool:
     if u.block:
         return False
     text = blank(u.plain) if blank else u.plain  # "Customer #2" is a label: its "2" is not a value
-    if re.search(r"\d|@|https?://", text):  # a value of its own: always checked
+    # A value of its own: always checked. A priority ("per un P1") names the topic, not a value.
+    if re.search(r"\d|@|https?://", _PRIORITY.sub(" ", text)):
         return False
     return u.heading or bool(_ABSENCE.search(text)) or source_note(text)

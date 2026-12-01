@@ -162,6 +162,12 @@ def _cited(answer_text: str, passages) -> tuple[str, list[dict]]:
     return text, citations
 
 
+def checked_text(text: str, heading: str | None) -> str:
+    """A passage as the check reads it: with its section heading, which the model also read
+    ("Remote Desktop Network Brute force" names the alert the passage is about)."""
+    return f"Section: {heading}\n{text}" if heading else text
+
+
 PASSAGE_SHOWN = 20_000  # characters of a cited passage kept for "Sources" (a chunk is ~1,500)
 
 
@@ -297,7 +303,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         tenants=names or [scope_label],
         title=(title or question)[:60] if first else None,
         provider_name=used["name"], model=used["model"], latency_ms=latency,
-        passage_texts={i: p.text for i, p in enumerate(passages, start=1)}, used=used,
+        passage_texts={i: checked_text(p.text, getattr(p, "heading", None)) for i, p in enumerate(passages, start=1)}, used=used,
         general_passages={i for i, p in enumerate(passages, start=1) if getattr(p, "is_general", False)},
         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
         passages=len(passages), searched=[str(t) for t in dict.fromkeys(p.tenant_id for p in passages)],

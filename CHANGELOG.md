@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-01
+
+### Fixed
+Found by asking the production chat 18 questions on 0.7.0 (P1–P4 times now pass with no warning; the P3/P4 answer that had 8 warnings on 0.6.x has none):
+- **The check did not read the passage's section heading**, which the model reads: "brute force su Remote Desktop" was "a name not in the sources" (Level 1 + 2) and "accesso a file sensibili su NGINX" was "not supported", while both are the heading of the cited passage ("Remote Desktop Network Brute force", "NGINX - Request to sensitive files"). Both levels now read a passage with its heading (`answer.checked_text`; also in the replay).
+- **Sentences saying what the documentation lacks** were flagged: "Numeri di telefono ... non sono presenti nella documentazione" as uncited (level 1 now accepts the same "absence" sentences as level 2), "La documentazione non indica chi contattare per un P1" sent to the checker because of the digit in "P1" (a priority names the topic), and "non copre la chiusura di un incidente P1" as "P1 not in the sources".
+- A table row's citation now goes before the cell's closing stop ("ogni tentativo [2].").
+
 ## [0.7.0] - 2026-12-01
 
 ### Changed

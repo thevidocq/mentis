@@ -266,7 +266,7 @@ def line_md(b: Block) -> str:
 def row_md(row: Row) -> str:
     cells = list(row.cells)
     if row.cite:
-        cells[-1] = f"{cells[-1]} {marks(row.cite)}".strip()
+        cells[-1] = sentence_md(Sentence(cells[-1], row.cite)).strip() if cells[-1] else marks(row.cite)
     return "| " + " | ".join(cells) + " |"
 
 
