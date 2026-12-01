@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-01
+
+### Fixed
+- **Reindex looked stuck at "0 of 81"**: its progress was saved every 10 versions, and with the small batches of 0.7.4 ten versions took minutes. Progress is now saved after every version, and Reindex uses full batches again (answers are paused during a reindex, so no question waits behind it; only Reprocess, which keeps answers running, uses small batches).
+
 ## [0.7.5] - 2026-12-01
 
 ### Changed

@@ -254,7 +254,8 @@ def reindex_all() -> None:
         def one(v) -> None:
             for attempt in (1, 2):
                 try:
-                    indexing.index_version(db, v, cfg, active=v.is_active, background=True)
+                    # Full batches: answers are paused during a reindex anyway, so no question waits.
+                    indexing.index_version(db, v, cfg, active=v.is_active)
                     done_ids.add(v.id)
                     return
                 except Exception:  # noqa: BLE001 - retried once, then reported by name
@@ -266,8 +267,8 @@ def reindex_all() -> None:
 
         for i, v in enumerate(ready, start=1):
             one(v)
-            if i % 10 == 0 or i == len(ready):
-                state(status="running", done=i, total=len(ready), error=None, blocking=True)
+            # After every version: on a small host one can take a minute, and the page shows the progress.
+            state(status="running", done=i, total=len(ready), error=None, blocking=True)
         # Versions that became ready while the index was cleared and rebuilt.
         for v in db.scalars(select(DocumentVersion).where(DocumentVersion.status == VersionStatus.READY)).all():
             if v.id not in done_ids and v.id not in {r.id for r in ready}:
