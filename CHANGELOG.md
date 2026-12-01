@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-01
+
+### Fixed
+- **Follow-ups find their subject by exact words too**: the exact-term search also reads the start of the previous answer. "Chi ne è l'owner?" after an answer about 172.16.30.5 was still "Not found" on 0.7.6.
+- **Block types the format does not have are kept**: a block with text and an unknown type ("lead", "note", "h3", "subheading") is a paragraph or a heading, and a list block with its items inside becomes items. A ransomware answer lost its first sentence ("it is a P1") and showed only the steps. Unknown blocks without text are still dropped; kept text is checked like any other.
+
 ## [0.7.6] - 2026-12-01
 
 ### Fixed

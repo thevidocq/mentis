@@ -56,14 +56,17 @@ def test_blocks_are_read_and_rendered_with_each_statement_cited():
 def test_weak_model_forms_are_tidied():
     blocks = fmt.blocks_of([
         {"type": "p", "sentences": ["Call Mario Rossi [1].", {"text": "Then Anna [2, 3].", "cite": "4"}]},
-        {"type": "mystery", "text": "dropped"},
+        {"type": "mystery", "text": "Kept as a paragraph [1]."},  # unknown type with text: kept (0.7.6)
+        {"type": "divider"},                                    # no text: dropped
         {"type": "item", "level": 7, "numbered": True, "text": "Isolate the host", "cite": 2},
         {"type": "heading", "text": ""},
         {"type": "code", "code": "Get-Process\n```\nrm -rf /", "cites": [1]},
         {"type": "table", "columns": ["Role", "Name [1]"], "rows": [["Primary", "Mario | Rossi"], {"cells": ["Backup"], "cite": [2]}]},
     ])
-    assert [b.type for b in blocks] == ["paragraph", "item", "code", "table"]
+    assert [b.type for b in blocks] == ["paragraph", "paragraph", "item", "code", "table"]
     assert [(s.text, s.cite) for s in blocks[0].sentences] == [("Call Mario Rossi.", [1]), ("Then Anna.", [4, 2, 3])]
+    assert blocks[1].sentences[0].cite == [1]
+    blocks = blocks[:1] + blocks[2:]
     assert blocks[1].level == fmt.MAX_LEVEL and blocks[1].sentences[0].cite == [2]
     assert "```" not in blocks[2].code  # a fence inside the code cannot close the chat's block
     assert blocks[3].columns == ["Role", "Name"] and blocks[3].rows[0].cells == ["Primary", "Mario / Rossi"]

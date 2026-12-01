@@ -121,7 +121,10 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
         keep = diversity.select([p.score for p in passages], [vectors.get(str(p.chunk_id)) for p in passages], limit, variety)
         chosen = [passages[i] for i in keep]
     if exact > 0:
-        chosen += _exact(db, tenant_ids, all_in_use, queries[0], exact, {p.chunk_id for p in chosen})
+        # A follow-up's subject may be only in the previous answer ("Who owns it?" after 172.16.30.5):
+        # the question's words first, then the last query's (the previous answer, when there is one).
+        words = queries[0] if len(queries) == 1 else f"{queries[0]}\n{queries[-1]}"
+        chosen += _exact(db, tenant_ids, all_in_use, words, exact, {p.chunk_id for p in chosen})
     return complete_short(db, chosen)
 
 

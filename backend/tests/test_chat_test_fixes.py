@@ -140,3 +140,30 @@ def test_exact_search_respects_tenants(super_admin):
     run_jobs(super_admin)
     hits = retrieval.search_tenants(_db(), [uuid.UUID(a["id"])], "Who owns NTR-ZZ99?", limit=2, exact=3)
     assert not any("NTR-ZZ99" in p.text for p in hits)
+
+
+def test_unknown_text_blocks_are_kept():
+    """A ransomware answer lost its first sentence ("it is a P1") and kept only its steps: the model
+    had written it as a block type the format does not have."""
+    blocks = fmt.blocks_of([
+        {"type": "lead", "sentences": [{"text": "An active ransomware is a P1.", "cite": [1]}]},
+        {"type": "h3", "text": "P1 handling", "cite": [1]},
+        {"type": "list", "numbered": True, "items": [{"text": "Take it within 15 minutes.", "cite": [1]}, "Notify the customer."]},
+        {"type": "divider"},
+    ])
+    md = fmt.render(blocks)
+    assert md.startswith("An active ransomware is a P1 [1].")
+    assert "### P1 handling" in md and "1. Take it within 15 minutes [1]." in md and "2. Notify the customer." in md
+
+
+def test_follow_up_exact_words_come_from_the_previous_answer(super_admin):
+    """"Who owns it?" after an answer about 172.16.30.5: the subject is only in that answer."""
+    t = _tenant(super_admin, "Chain")
+    for i in range(6):
+        _upload(super_admin, t["id"], f"owners_{i}.md", f"# Owners {i}\n\nEvery owner of team {i} owns the systems of team {i}.\n".encode())
+    _upload(super_admin, t["id"], "assets.csv", b"host,ip,owner\nNTR-WEB01,172.16.30.5,Team Web\nNTR-FS01,10.20.2.40,Paolo Greco\n")
+    run_jobs(super_admin)
+    tid = [uuid.UUID(t["id"])]
+    queries = ["Who owns it?", "Which rule exposes it?\nWho owns it?", "Rule 101 allows traffic to 172.16.30.5 on port 443\nWho owns it?"]
+    hits = retrieval.search_tenants(_db(), tid, queries, limit=1, exact=3)
+    assert any("Team Web" in p.text for p in hits)
