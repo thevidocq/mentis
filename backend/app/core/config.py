@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     # Chat retrieval: passages sent to the LLM and the minimum similarity to keep one.
     chat_passages: int = 8
     chat_min_score: float = 0.3
+    # Passages added because they contain the question's rare words as written (a command flag, a host
+    # name, an ID), when the search by meaning missed them. 0 turns the exact-term search off.
+    chat_exact_passages: int = 3
 
     # Base URL users open in the browser; used to build invitation links.
     public_url: str = "http://localhost"

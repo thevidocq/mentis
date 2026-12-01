@@ -241,7 +241,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     variety = tset.get("passage_variety") if tset.get("passage_variety") in diversity.LEVELS else diversity.DEFAULT
     docs = retrieval.search_tenants(db, [t.id for t in tenants], _retrieval_query(question, history),
                                     limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
-                                    variety=variety) if tenants else []
+                                    variety=variety, exact=s.chat_exact_passages) if tenants else []
     passages = [*live.passages, *docs]
     if _GREETING.fullmatch(question.strip()):
         passages = []  # a greeting is answered with what to ask, never with passages it happened to match

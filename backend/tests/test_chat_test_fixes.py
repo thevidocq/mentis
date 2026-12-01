@@ -96,3 +96,47 @@ def test_history_note_is_internal():
     confirmed, do not use it" about an answer that was right."""
     for check in ({"level2": "pending", "issues": []}, {"issues": [{"level": [1], "kind": "value", "text": "x"}]}):
         assert "never mention it" in answer_check.history_note(check)
+
+
+# --- Exact-term search (hybrid retrieval) ------------------------------------------------------
+
+def test_question_terms():
+    from app.services.exact_search import terms
+    assert terms("Posso usare -PurgeType HardDelete?") == ["usare", "purgetype", "harddelete"]
+    assert terms("Qual è l'IP di NTR-DC01 e 10.20.1.10 per una P1?") == ["ntr-dc01", "10.20.1.10"]
+    assert terms("Where are the firewall syslog sent?") == ["firewall", "syslog", "sent"]
+
+
+def test_exact_words_reach_the_model(super_admin):
+    """"Posso usare -PurgeType HardDelete?" was "not found": the runbook passage with the flag ranked
+    below eight passages on phishing. The passage that contains the rare word is added."""
+    t = _tenant(super_admin, "Exact")
+    for i in range(8):
+        _upload(super_admin, t["id"], f"phishing_{i}.md",
+                f"# Phishing {i}\n\nPhishing procedure {i}: report the phishing email, check the phishing "
+                f"sender and the phishing links, purge the phishing message from mailboxes.\n".encode())
+    _upload(super_admin, t["id"], "runbook.md",
+            b"# Runbook\n\nNever use -PurgeType HardDelete without the approval of the SOC manager.\n")
+    run_jobs(super_admin)
+    tid = [uuid.UUID(t["id"])]
+    question = "Can I purge phishing with -PurgeType HardDelete?"
+    plain = retrieval.search_tenants(_db(), tid, question, limit=2)
+    hybrid = retrieval.search_tenants(_db(), tid, question, limit=2, exact=3)
+    assert not any("HardDelete" in p.text for p in plain)  # by meaning alone it is missed
+    assert any("HardDelete" in p.text for p in hybrid)
+    assert len({p.chunk_id for p in hybrid}) == len(hybrid)
+    # "phishing" is in every document: common, never a reason to add a passage.
+    from app.services import exact_search
+    from app.models import Chunk
+    from sqlalchemy import select
+    versions = list({c.version_id for c in _db().scalars(select(Chunk).where(Chunk.tenant_id == tid[0]))})
+    assert exact_search.search(_db(), tid, versions, "phishing", 5) == []
+
+
+def test_exact_search_respects_tenants(super_admin):
+    a, b = _tenant(super_admin, "TenantA"), _tenant(super_admin, "TenantB")
+    _upload(super_admin, b["id"], "secret.md", b"# B\n\nHost NTR-ZZ99 belongs to tenant B only.\n")
+    _upload(super_admin, a["id"], "a.md", b"# A\n\nNothing about hosts here.\n")
+    run_jobs(super_admin)
+    hits = retrieval.search_tenants(_db(), [uuid.UUID(a["id"])], "Who owns NTR-ZZ99?", limit=2, exact=3)
+    assert not any("NTR-ZZ99" in p.text for p in hits)

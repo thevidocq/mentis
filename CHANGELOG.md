@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [0.7.6] - 2026-12-01
 
 ### Fixed
+### Added
+- **Exact-term search next to the search by meaning (hybrid retrieval)**: the rare words of the question are looked up as written in the customer's passages, and up to `MENTIS_CHAT_EXACT_PASSAGES` (3) passages that contain them, missed by the vector search, are added. "Posso usare -PurgeType HardDelete?" and "Dove vengono inviati i syslog del firewall?" were "Not found" in the chat test although the words were in the runbook and in the firewall rules: on 22 documents, eight passages on the same topic ranked higher. A word found in many passages ("firewall") is ignored. **Migration 0020**: trigram index on the passage text (PostgreSQL `pg_trgm`; without it the search works, unindexed).
+
+### Fixed
 - **Fixes from the chat test of 1 Dec** (66 questions on Customer #2 with eight test documents in seven formats, a second version, chained questions, missing facts, false premises, customer isolation):
   - **A short document comes whole**: when a passage of a document of at most 4 passages and 4,000 characters is found, its other passages follow it. The model saw "At weekends call the CISO" without the contacts table of the same document and answered "the documentation does not give the CISO's number" (also the proxy retention in the same policy, and the Service Manager in "All customers").
   - **Chained follow-ups**: a short question is also searched with the start of the previous answer. "Who owns it?" after "Which rule exposes it?" found nothing, because the subject (172.16.30.5) was only in the answer.
