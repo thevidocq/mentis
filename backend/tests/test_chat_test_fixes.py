@@ -184,3 +184,14 @@ def test_uncited_heading_value_from_another_cited_passage():
     # A value no cited passage gives is still reported.
     blocks[1].sentences[0].text = "Contatto CISO per P3 nel weekend"
     assert answer_check.level1(fmt.render(blocks), cits, passages, units=units.from_blocks(blocks))
+
+
+def test_documentation_statements_and_customer_names_in_prompts():
+    """"La documentazione descrive l'escalation delle P1 in due documenti di Nordica Trasporti" was
+    "Not supported": the judge took "Nordica Trasporti" (the customer's own name in its documents)
+    as different from "Customer #2", and checked a document count as a procedure fact."""
+    from app.services import prompts
+    from app.services.answer_check import judge
+    assert '"Customer #2"' in judge.SYSTEM and '"Nordica Trasporti"' in judge.SYSTEM
+    assert "not a fact of the procedure" in judge.SYSTEM
+    assert "Do not count the documents" in prompts.system_prompt(followups=True, title=False)
