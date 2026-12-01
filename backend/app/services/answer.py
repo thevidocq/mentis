@@ -274,8 +274,10 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         text, citations = _cited(answer_format.render(reply_data.blocks), passages)
         units = answer_check.units.from_blocks(reply_data.blocks)
     else:
-        markdown = reply_data.markdown if reply_data is not None else reply.text.strip()
-        text, citations = _cited(tidy(markdown), passages)
+        if reply_data is None:
+            reply_data = answer_format.loose(reply.text)  # Markdown, its trailing field lines taken off
+            reply_data.cut = reply.stop in llm_adapters.CUT
+        text, citations = _cited(tidy(reply_data.markdown), passages)
     flag = reply_data.not_found if reply_data is not None else False
     is_not_found = bool(flag) or not text.strip()
     if is_not_found and citations:

@@ -83,6 +83,29 @@ def parse(text: str) -> Reply | None:
     return _partial(cleaned)
 
 
+_META_LINE = re.compile(r"^\s*[_*`]*(followups|not_found|title)[_*`]*\s*[:=]\s*(.*?)\s*$", re.I)
+
+
+def loose(text: str) -> Reply:
+    """A reply that is not JSON (a weak model wrote Markdown and put the fields as lines at the end:
+    "_followups: []"): the Markdown without those lines, and the followups they list."""
+    lines = (text or "").strip().split("\n")
+    meta: dict[str, str] = {}
+    while lines and (m := _META_LINE.match(lines[-1]) or (None if lines[-1].strip() else True)):
+        if m is not True:
+            meta[m.group(1).lower()] = m.group(2)
+        lines.pop()
+    followups = []
+    if "followups" in meta:
+        try:
+            value = json.loads(meta["followups"])
+            followups = [f for f in value if isinstance(f, str)] if isinstance(value, list) else []
+        except ValueError:
+            followups = []
+    return Reply(blocks=None, markdown="\n".join(lines).strip(), followups=followups,
+                 not_found=meta.get("not_found", "").strip().lower() == "true")
+
+
 def _from_dict(data: dict, cut: bool = False) -> Reply | None:
     flag = data.get("not_found")
     if isinstance(flag, str):  # weak models write "false" / "true"
