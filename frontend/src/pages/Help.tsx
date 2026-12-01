@@ -24,7 +24,7 @@ export function Help() {
       <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden="true" />
       <aside className="sidebar">
         <div className="brand">
-          <Brand />
+          <Brand version />
           <button className="icon-btn drawer-close" style={{ border: 0 }} aria-label="Close menu" onClick={() => setDrawer(false)}><Icon name="x" /></button>
         </div>
         <div className="sidebar-block">

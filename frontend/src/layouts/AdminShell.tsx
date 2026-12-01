@@ -25,7 +25,7 @@ export function AdminShell({ eyebrow, title, titleControl, nav, children }: {
       <div className="drawer-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
       <aside className="sidebar" aria-label="Menu">
         <div className="brand">
-          <Brand />
+          <Brand version />
           <button className="icon-btn drawer-close" style={{ border: 0 }} aria-label="Close menu" onClick={() => setOpen(false)}><Icon name="x" /></button>
         </div>
         <div className="sidebar-block sidebar-context">
