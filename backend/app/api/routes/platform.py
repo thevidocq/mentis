@@ -188,11 +188,13 @@ def get_embedding(db: Session = Depends(get_db), _: User = Depends(super_admin))
 
     out = embeddings.public_config(embeddings.get_config(db))
     row = db.get(PlatformSetting, REINDEX_STATE)
-    out["reindex"] = row.value if row else None
+    from app.services.indexing import job_active
     from app.worker.tasks import REPROCESS_STATE
 
     again = db.get(PlatformSetting, REPROCESS_STATE)
-    out["reprocess"] = again.value if again else None
+    # "active": queued or running and recent; a job left "running" by a stopped worker is not.
+    out["reindex"] = {**row.value, "active": job_active("reindex", row.value)} if row and row.value else None
+    out["reprocess"] = {**again.value, "active": job_active("reprocess", again.value)} if again and again.value else None
     try:
         out["index"] = vector_index.stats()
     except Exception:  # noqa: BLE001 - shown as unavailable

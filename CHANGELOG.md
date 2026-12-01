@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-01
+
+### Fixed
+- **A reprocessing (or reindex) stopped by a worker restart stayed "running" for ever** (production: "20 of 57 versions" for a day, Reprocess and Reindex disabled). The worker now checks at start: an interrupted reprocessing continues where it stopped (its remaining work was saved); an interrupted reindex is reported as failed ("Interrupted by a restart: run Reindex everything again"), answers staying paused if it had cleared the index (`tasks.recover_interrupted`). The Embedding page gets `active` from the server (queued or running and recent, as `indexing.job_active`): a job left "running" by a stopped worker shows **interrupted** and no longer disables the buttons.
+
 ## [0.7.1] - 2026-12-01
 
 ### Fixed
