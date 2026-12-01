@@ -65,6 +65,7 @@ def clear(m: ChatMessage) -> None:
     m.followups = []
     check = dict(m.check or {})
     check.pop("hidden_answer", None)
+    check.pop("blocks", None)
     check.update(issues=[], redacted=True)
     m.check = check
     for name in ("citations", "followups", "check"):

@@ -57,7 +57,7 @@ def _run_level2(cfg: dict | None, result) -> tuple[list[dict], str, object]:
         return [], "unavailable", None
     try:
         issues, verdict = answer_check.level2(cfg, result.content, answer_check.labelled(result.passage_texts, result.citations),
-                                              names=getattr(result, "source_names", None))
+                                              names=getattr(result, "source_names", None), units=getattr(result, "units", None))
         # "Matches the sources" needs the checker to have read the answer: with nothing it could
         # check against, the answer is not verified.
         return issues, "ok" if verdict.checked else "unavailable", verdict
@@ -101,13 +101,14 @@ def _problem(issue: dict) -> str:
 
 def _run_level1(result) -> list[dict]:
     try:
+        units = getattr(result, "units", None)
         issues = answer_check.level1(result.content, result.citations, result.passage_texts,
                                      general=getattr(result, "general_passages", None) or set(),
-                                     names=getattr(result, "source_names", None))
+                                     names=getattr(result, "source_names", None), units=units)
         if getattr(result, "cut", False):
             # The last statement of an answer cut by the token limit lost its citation to the cut, not
             # to the model: flagging it would blame the sources (the answer already says it was cut).
-            units = answer_check.units.split(result.content)
+            units = units if units is not None else answer_check.units.split(result.content)
             last = units[-1].raw if units else None
             issues = [i for i in issues if not (i["kind"] == "uncited" and i["text"] == last)]
         return issues
@@ -166,7 +167,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         # Nothing wrong found, but nothing verified either: hidden as unchecked (never fails open).
         return (*_hide(db, chat, tenant, result, l1, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
     # Level 1 found problems (no citations, a wrong value): written again with them, whatever the checker.
-    issues = answer_check.merge(l1, l2) + _too_long(verdict)
+    issues = answer_check.merge(answer_check.settle(l1, l2, verdict), l2) + _too_long(verdict)
     if issues:
         problems = "; ".join(_problem(i) for i in issues)[:900]
         try:
@@ -182,7 +183,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
             if state == "unavailable":
                 text = HIDDEN_TEXT if l1b else UNCHECKED_TEXT
                 return (*_hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, text), False)
-            issues_b = answer_check.merge(l1b, l2b) + _too_long(verdict)
+            issues_b = answer_check.merge(answer_check.settle(l1b, l2b, verdict), l2b) + _too_long(verdict)
             if not issues_b:
                 check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), "rewritten": True, **_unchecked(verdict)}
                 _log_check(db, chat, check, cfg, verdict, mode, commit=False)
@@ -225,7 +226,8 @@ def after_save(message_id: uuid.UUID, chat_id: uuid.UUID, result) -> None:
         if msg is None or not msg.check or msg.check.get("redacted") or msg.content != content:
             db.rollback()
             return
-        check = {**msg.check, "level2": state, "issues": answer_check.merge(msg.check.get("issues") or [], l2),
+        check = {**msg.check, "level2": state,
+                 "issues": answer_check.merge(answer_check.settle(msg.check.get("issues") or [], l2, verdict), l2),
                  **_unchecked(verdict)}
         msg.check = check
         db.commit()

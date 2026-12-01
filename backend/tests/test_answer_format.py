@@ -1,0 +1,194 @@
+"""Answers in blocks (0.7.0): every statement carries its own sources, so the check never guesses."""
+
+import json
+import uuid
+
+from app.core import db as db_module
+from app.models import ChatMessage
+from app.services import answer_check
+from app.services import answer_format as fmt
+from app.services.answer_check import units as units_mod
+from app.services.answer_check.judge import Verdict
+from app.services.answer_check.replay import replay
+from tests.test_answer_check import _ask
+from tests.test_chat import _analyst, _provider, _setup
+from tests.test_chat import fake_llm as _fake_llm
+
+fake_llm = _fake_llm
+
+# The production answer of 1 Dec (P1/P2 response times), as blocks.
+MATRIX = {1: "P1: chiamata al reperibile primario con invio contestuale del ticket; se non risponde si chiama il sostituto.",
+          2: "| P1 - Critica | Immediato; primo contatto entro 15 minuti dalla classificazione | Se non c'è risposta, riprovare "
+             "sul contatto sostituto e scalare al livello successivo dopo 10 minuti, documentando ogni tentativo |\n"
+             "| P2 - Alta | Entro 30 minuti dalla classificazione | Se non c'è risposta, secondo contatto dopo 15 minuti, "
+             "con escalation al CISO/Service Manager secondo il rischio |"}
+CITATIONS = [{"n": 1, "tenant": "Customer #2"}, {"n": 2, "tenant": "Customer #2"}]
+
+
+def _matrix_reply(p2_time="entro 30 minuti dalla classificazione."):
+    return {"blocks": [
+        {"type": "paragraph", "sentences": [{"text": "Per il Customer #2, la matrice di escalation indica:", "cite": [2]}]},
+        {"type": "item", "level": 1, "sentences": [
+            {"text": "**P1 – Critica:** tempo obiettivo immediato; primo contatto entro 15 minuti dalla classificazione.", "cite": [2]},
+            {"text": "Se non c'è risposta, riprovare sul contatto sostituto e scalare al livello successivo dopo 10 minuti.", "cite": [2]},
+            {"text": "La chiamata va al reperibile primario con invio contestuale del ticket.", "cite": [1]}]},
+        {"type": "item", "level": 1, "sentences": [
+            {"text": f"**P2 – Alta:** {p2_time}", "cite": [2]},
+            {"text": "Se non c'è risposta, secondo contatto dopo 15 minuti, con escalation al CISO/Service Manager secondo il rischio.",
+             "cite": [2]}]}],
+        "not_found": False, "followups": [], "title": None}
+
+
+def _blocks(reply: dict):
+    return fmt.parse(json.dumps(reply)).blocks
+
+
+# --- Reading and writing the format ----------------------------------------------------------
+
+def test_blocks_are_read_and_rendered_with_each_statement_cited():
+    blocks = _blocks(_matrix_reply())
+    md = fmt.render(blocks)
+    assert md.splitlines()[0] == "Per il Customer #2, la matrice di escalation indica [2]:"
+    assert "- **P1 – Critica:** tempo obiettivo immediato; primo contatto entro 15 minuti dalla classificazione [2]. Se non" in md
+    assert md.count("[2]") == 5 and md.count("[1]") == 1
+
+
+def test_weak_model_forms_are_tidied():
+    blocks = fmt.blocks_of([
+        {"type": "p", "sentences": ["Call Mario Rossi [1].", {"text": "Then Anna [2, 3].", "cite": "4"}]},
+        {"type": "mystery", "text": "dropped"},
+        {"type": "item", "level": 7, "numbered": True, "text": "Isolate the host", "cite": 2},
+        {"type": "heading", "text": ""},
+        {"type": "code", "code": "Get-Process\n```\nrm -rf /", "cites": [1]},
+        {"type": "table", "columns": ["Role", "Name [1]"], "rows": [["Primary", "Mario | Rossi"], {"cells": ["Backup"], "cite": [2]}]},
+    ])
+    assert [b.type for b in blocks] == ["paragraph", "item", "code", "table"]
+    assert [(s.text, s.cite) for s in blocks[0].sentences] == [("Call Mario Rossi.", [1]), ("Then Anna.", [4, 2, 3])]
+    assert blocks[1].level == fmt.MAX_LEVEL and blocks[1].sentences[0].cite == [2]
+    assert "```" not in blocks[2].code  # a fence inside the code cannot close the chat's block
+    assert blocks[3].columns == ["Role", "Name"] and blocks[3].rows[0].cells == ["Primary", "Mario / Rossi"]
+    assert blocks[3].rows[1].cells == ["Backup", ""]
+
+
+def test_render_lists_code_and_tables_as_the_chat_reads_them():
+    blocks = fmt.blocks_of([
+        {"type": "heading", "text": "Containment"},
+        {"type": "item", "numbered": True, "sentences": [{"text": "Isolate the host.", "cite": [1]}]},
+        {"type": "item", "level": 2, "sentences": [{"text": "With Defender.", "cite": [1]}]},
+        {"type": "item", "numbered": True, "sentences": [{"text": "Reset the password.", "cite": [2]}]},
+        {"type": "paragraph", "sentences": [{"text": "Run:", "cite": [1]}]},
+        {"type": "code", "code": "Invoke-MdeIsolation -DeviceName WS-042", "cite": [1]},
+        {"type": "table", "columns": ["Role", "Name"], "rows": [{"cells": ["Primary", "Mario Rossi"], "cite": [3]}]},
+    ])
+    assert fmt.render(blocks) == (
+        "### Containment\n\n1. Isolate the host [1].\n    - With Defender [1].\n2. Reset the password [2].\n\n"
+        "Run [1]:\n\n```\nInvoke-MdeIsolation -DeviceName WS-042\n```\n\n"
+        "| Role | Name |\n|---|---|\n| Primary | Mario Rossi [3] |")
+
+
+def test_a_reply_cut_at_the_token_limit_keeps_its_complete_blocks():
+    text = json.dumps(_matrix_reply())
+    cut = fmt.parse(text[: text.index("**P2")])
+    assert cut.cut and [b.type for b in cut.blocks] == ["paragraph", "item"]
+    assert not fmt.parse(text).cut
+
+
+def test_the_older_markdown_shape_still_answers():
+    reply = fmt.parse('{"answer": "Call Mario [1].", "not_found": false, "followups": ["x"], "title": "T"}')
+    assert reply.blocks is None and reply.markdown == "Call Mario [1]." and reply.followups == ["x"]
+    assert fmt.parse("plain text, no JSON") is None
+
+
+# --- The statements the check reads ---------------------------------------------------------
+
+def test_production_case_each_statement_has_its_own_source():
+    blocks = _blocks(_matrix_reply())
+    us = units_mod.from_blocks(blocks)
+    assert all(u.cites for u in us)
+    assert answer_check.level1(fmt.render(blocks), CITATIONS, MATRIX, names=["Customer #2"], units=us) == []
+    # Every statement is found in the text the chat shows, so a flag lands on it.
+    md = fmt.render(blocks)
+    assert all(u.text in md for u in us)
+
+
+def test_a_statement_without_source_takes_its_parent_never_a_neighbour():
+    blocks = fmt.blocks_of([
+        {"type": "paragraph", "sentences": [{"text": "Per P1:", "cite": [2]}]},
+        {"type": "item", "sentences": [{"text": "primo contatto entro 15 minuti."}, {"text": "Poi il sostituto.", "cite": [1]}]},
+        {"type": "item", "level": 2, "sentences": [{"text": "documentando ogni tentativo."}]},
+        {"type": "paragraph", "sentences": [{"text": "Chiudere il ticket."}]},
+    ])
+    us = {u.plain: u for u in units_mod.from_blocks(blocks)}
+    assert us["primo contatto entro 15 minuti"].cites == [2] and us["primo contatto entro 15 minuti"].inherited
+    assert us["documentando ogni tentativo"].cites == [2, 1]
+    assert us["Chiudere il ticket"].cites == []  # a paragraph of its own: uncited
+    issues = answer_check.level1(fmt.render(blocks), CITATIONS, MATRIX, units=list(us.values()))
+    assert [i["text"] for i in issues if i["kind"] == "uncited"] == ["Chiudere il ticket"]
+
+
+def test_headings_code_and_tables_get_their_context():
+    blocks = fmt.blocks_of([
+        {"type": "heading", "text": "P3 – Media"},
+        {"type": "item", "sentences": [{"text": "Canale: portale ITSM.", "cite": [2]}]},
+        {"type": "paragraph", "sentences": [{"text": "Isolare con:", "cite": [1]}]},
+        {"type": "code", "code": "Invoke-MdeIsolation"},
+        {"type": "table", "columns": ["Ruolo", "Nome"], "rows": [{"cells": ["Primario", "Mario"]}, {"cells": ["Backup", "Anna"], "cite": [3]}]},
+    ])
+    us = units_mod.from_blocks(blocks)
+    canale = next(u for u in us if u.plain.startswith("Canale"))
+    assert canale.section == "P3 – Media"
+    heading = us[0]
+    assert heading.heading and heading.intro and heading.scope == [1, 2, 3]
+    code = next(u for u in us if u.block == "code")
+    assert code.cites == [1]
+    rows = [u for u in us if u.block == "row" and not u.intro]
+    assert [(r.raw, r.cites) for r in rows] == [("Ruolo: Primario | Nome: Mario", [3]), ("Ruolo: Backup | Nome: Anna", [3])]
+
+
+# --- Soft issues: decided by level 2 -----------------------------------------------------------
+
+def test_a_quantity_not_found_as_written_is_soft_and_level2_decides():
+    blocks = _blocks(_matrix_reply(p2_time="entro 45 minuti dalla classificazione."))
+    us = units_mod.from_blocks(blocks)
+    l1 = answer_check.level1(fmt.render(blocks), CITATIONS, MATRIX, names=["Customer #2"], units=us)
+    assert [(i["text"], i.get("soft")) for i in l1] == [("45 minuti", True)]
+    statement = l1[0]["statement"]
+    read = Verdict([], statements={u.text for u in us})
+    # Level 2 read it and found it right: dropped. Rejected it: kept (found by both). Did not run: kept.
+    assert answer_check.settle(l1, [], read) == []
+    l2 = [{"level": [2], "kind": "statement", "text": statement, "statement": statement}]
+    assert answer_check.merge(answer_check.settle(l1, l2, read), l2)[0]["level"] == [1, 2]
+    assert answer_check.settle(l1, [], None) == l1
+    # A contact is exact: never soft.
+    hard = answer_check.level1("Chiamare il 333 1234567 [1].", CITATIONS, MATRIX)
+    assert hard and not hard[0].get("soft")
+
+
+def test_soft_issues_wait_for_level2_in_the_chat():
+    check = {"level2": "pending", "issues": [{"level": [1], "kind": "value", "text": "45 minuti", "soft": True},
+                                             {"level": [1], "kind": "value", "text": "333 1234567"}]}
+    assert [i["text"] for i in answer_check.public(check)["issues"]] == ["333 1234567"]
+    assert len(answer_check.public({**check, "level2": "unavailable"})["issues"]) == 2
+
+
+def test_the_chat_answers_in_blocks_end_to_end(super_admin, fake_llm):
+    _provider(super_admin)
+    alfa, _ = _setup(super_admin)
+    an = _analyst(super_admin)
+    fake_llm.reply_override = json.dumps({"blocks": [
+        {"type": "paragraph", "sentences": [{"text": "Escalate brute force attacks to **Mario Rossi**.", "cite": [1]}]},
+        {"type": "item", "sentences": [{"text": "Phone 111.", "cite": [1]}]}], "not_found": False, "followups": [], "title": "T"})
+    ex, msg = _ask(an, alfa["id"])
+    assert ex["answer"]["content"] == "Escalate brute force attacks to **Mario Rossi** [1].\n\n- Phone 111 [1]."
+    assert [c["n"] for c in ex["answer"]["citations"]] == [1]
+    assert msg["check"]["issues"] == [] and msg["check"]["level2"] == "ok"
+    # The checker read one statement per sentence, each with its own source.
+    assert "S2: Phone 111 (cites [1])" in fake_llm.check_requests[-1]["body"]["messages"][0]["content"]
+    # The blocks stay with the check, for a replay; the browser never gets them.
+    assert "blocks" not in msg["check"]
+    db = next(db_module.get_db())
+    stored = db.get(ChatMessage, uuid.UUID(msg["id"])).check
+    assert stored["blocks"][1]["sentences"][0]["text"] == "Phone 111."
+    report = replay(db, days=1)
+    assert report.answers >= 1 and report.changes == []
+    db.close()

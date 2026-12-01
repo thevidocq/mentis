@@ -1,7 +1,14 @@
 """Answer check: is every statement of an answer in its sources?
 
-Level 1 (values.py) always runs, at once and without a model. Level 2 (judge.py) asks a model,
-chosen by llm_config.checker_for. Per customer (tenant settings "answer_check"):
+The statements come with their sources (an answer in blocks, units.from_blocks), or are read from
+the Markdown (units.split) when the model ignored the block format.
+
+Level 1 (values.py, structure.py) always runs, at once and without a model, and checks what rules
+check exactly: values (contacts, codes, commands, times) must be in the passages a statement cites,
+and every statement needs a source. What needs reading (an equivalent quantity, a value that may
+belong to another fact or row, a flipped meaning, the wrong source) is a "soft" issue: kept only when
+level 2 also rejects the statement, or when level 2 cannot run. Level 2 (judge.py) asks a model,
+chosen by llm_config.checker_for, and judges the meaning. Per customer (tenant settings "answer_check"):
 - "warn" (default): the answer is shown at once; level 2 runs after it and its result is added;
 - "hide": both levels run before the answer is shown; an answer that fails is written again once,
   then replaced by "Not found" (the hidden text is kept for audit, never sent to the browser);
@@ -9,9 +16,9 @@ chosen by llm_config.checker_for. Per customer (tenant settings "answer_check"):
 
 The result is stored on the message (ChatMessage.check):
   {"level2": "pending" | "ok" | "unavailable" | "off", "issues": [...], "checker": {"name", "model"},
-   "hidden": bool, "hidden_answer": str (audit only)}
+   "hidden": bool, "hidden_answer": str (audit only), "blocks": [...] (the answer in blocks, for replay.py)}
 Issues: {"level": [1] | [2] | [1, 2], "kind": "value" | "statement" | "uncited" | "no_citations", "text",
-         "statement"?, "expected"?, "reason"?}
+         "statement"?, "expected"?, "reason"?, "soft"?}
 "level2" is "ok" only when the checker read at least one statement ("unavailable" otherwise).
 """
 
@@ -135,9 +142,23 @@ def labelled(passages: dict[int, str], citations: list[dict]) -> dict[int, str]:
     return {n: (f"Source: {label[n]}\n{t}" if label.get(n) else t) for n, t in passages.items()}
 
 
+# Values level 1 cannot settle alone: a quantity written another way ("un quarto d'ora"), a number.
+_QUANTITY = {"duration", "wduration", "range", "hm", "bdays", "number"}
+
+
+def _soft(issue: dict) -> bool:
+    """Needs reading, not matching: a quantity not found as written, a value that may belong to
+    another fact or row, a flipped meaning ("not", "only", opposite words), a right statement under
+    the wrong source, an item whose words are not in its parent's passage."""
+    if issue.get("kind") == "value":
+        return issue.get("value_kind") in _QUANTITY or issue.get("value_kind") == "role" or bool(issue.get("elsewhere"))
+    return issue.get("kind") == "statement" and not issue.get("customer")
+
+
 def level1(content: str, citations: list[dict], passages: dict[int, str], general: set[int] | None = None,
-           names: list[str] | None = None) -> list[dict]:
-    """Values and citations, no model.
+           names: list[str] | None = None, units: list | None = None) -> list[dict]:
+    """Values and citations, no model. `units`: the statements of an answer in blocks (else read
+    from `content`).
 
     - Each statement's values (prose, code blocks, table rows) must be in the passages **that
       statement** cites (a value found only in another passage, e.g. an attacker's ticket or another
@@ -146,6 +167,7 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
     - Code blocks line by line (an invented flag or argument), table cells under their column (a
       role swap), and a statement saying the opposite of the passage piece it repeats (negation):
       see structure.py.
+    - Issues that need reading are marked "soft" (see `settle`).
     - A statement with a value, or of at least three words (six for a label line with ":"), and no
       citation is an issue ("uncited"), except the sentence saying what the documentation does not cover.
       Every uncited statement also goes to level 2, which accepts it only if it states no fact of its
@@ -162,7 +184,7 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
     all_cited = {int(c["n"]): passages[int(c["n"])] for c in citations
                  if isinstance(c, dict) and c.get("n") is not None and int(c["n"]) in passages}
     cited_texts = [passages[int(c["n"])] for c in citations if isinstance(c, dict) and int(c.get("n", 0)) in passages]
-    for u in units_mod.split(content):
+    for u in units if units is not None else units_mod.split(content):
         statement = u.text or u.raw
         nums = u.cites or u.scope
         before = len(issues)
@@ -181,11 +203,12 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 issues += _in(statement, structure.prose_rows(plain, texts), nums)
                 conflict = _customer_also(plain, nums, passages, general or set())
                 if conflict:
-                    issues += _in(statement, [{"level": [1], "kind": "statement", "text": statement, "reason": conflict}], nums)
+                    issues += _in(statement, [{"level": [1], "kind": "statement", "text": statement, "reason": conflict,
+                                               "customer": True}], nums)
                 if u.inherited and not _mostly_in(plain, texts):
                     # An item that borrows its parent's citation but whose words are not there ("Wipe the
                     # SCADA historian." under "When ransomware is confirmed [1]:"): an order of its own.
-                    issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
+                    issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement, "soft": True})
             if len(issues) > before and not u.block and not u.intro:
                 moved = _right_source(plain, nums, passages, {int(c["n"]) for c in citations if isinstance(c, dict)})
                 if moved is not None:
@@ -209,15 +232,30 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         key = (i["kind"], i["text"], i.get("statement"))
         if key not in seen:
             seen.add(key)
-            out.append(i)
+            out.append({**i, "soft": True} if _soft(i) else i)
     return out
 
 
-def level2(cfg: dict, content: str, passages: dict[int, str], names: list[str] | None = None) -> tuple[list[dict], judge_mod.Verdict]:
-    """Statements the checker rejects, as issues (raises llm.LLMError when it cannot check)."""
-    units = units_mod.split(content)
+def level2(cfg: dict, content: str, passages: dict[int, str], names: list[str] | None = None,
+           units: list | None = None) -> tuple[list[dict], judge_mod.Verdict]:
+    """Statements the checker rejects, as issues (raises llm.LLMError when it cannot check). The
+    verdict also lists the statements it read (`verdict.statements`), for `settle`."""
+    units = units if units is not None else units_mod.split(content)
     verdict = judge_mod.judge(cfg, units, passages, blank=names_blank([], names))
+    verdict.statements = {units[i].text or units[i].raw for i in verdict.judged}
     return [_level2_issue(units[v["unit"]], v["reason"]) for v in verdict.unsupported], verdict
+
+
+def settle(l1: list[dict], l2: list[dict], verdict) -> list[dict]:
+    """Level 1's soft issues once level 2 has read the answer: one on a statement level 2 read and
+    accepted is dropped ("quindici minuti" for "15 min" is the same time); one level 2 rejected, or
+    did not read, stays. Without a verdict (level 2 off or not available) every issue stays."""
+    read = getattr(verdict, "statements", None)
+    if not read:
+        return l1
+    rejected = {s.get("statement") or s["text"] for s in l2}
+    return [i for i in l1 if not i.get("soft") or (i.get("statement") or i["text"]) in rejected
+            or (i.get("statement") or i["text"]) not in read]
 
 
 def _level2_issue(u, reason) -> dict:
@@ -247,16 +285,19 @@ def merge(l1: list[dict], l2: list[dict]) -> list[dict]:
 
 
 def public(check: dict | None, created_at=None) -> dict | None:
-    """What the browser gets: never the hidden answer; a check left pending too long is unavailable."""
+    """What the browser gets: never the hidden answer; a check left pending too long is unavailable;
+    soft issues only once level 2 has decided on them (while it reads, they are not shown)."""
     if not check:
         return None
-    out = {k: v for k, v in check.items() if k != "hidden_answer"}
+    out = {k: v for k, v in check.items() if k not in ("hidden_answer", "blocks")}
     if out.get("level2") == "pending" and created_at is not None:
         from app.models.base import utcnow
 
         created = created_at if created_at.tzinfo else created_at.replace(tzinfo=utcnow().tzinfo)
         if (utcnow() - created).total_seconds() > PENDING_TIMEOUT_S:
             out["level2"] = "unavailable"
+    if out.get("level2") == "pending" and out.get("issues"):
+        out["issues"] = [i for i in out["issues"] if not i.get("soft")]
     return out
 
 

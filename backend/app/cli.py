@@ -3,6 +3,7 @@
     docker compose exec api python -m app.cli create-admin
     docker compose exec api python -m app.cli reset-2fa user@example.com
     docker compose exec api python -m app.cli unlock user@example.com
+    docker compose exec api python -m app.cli check-replay --days 30
 """
 
 import argparse
@@ -42,6 +43,21 @@ def create_admin(db, email: str | None, name: str | None) -> None:
     print(f"Super-admin {admin.email} created. Sign in: two-factor enrollment starts at the first login.")
 
 
+def check_replay(db, days: int, limit: int) -> None:
+    from app.services.answer_check.replay import replay
+
+    r = replay(db, days, limit)
+    print(f"Answers of the last {days} days checked again by level 1: {r.answers}; unchanged: {r.unchanged}; changed: {len(r.changes)}")
+    for c in r.changes:
+        print(f"\nchat {c.chat_id} / answer {c.message_id}")
+        for k in c.gone:
+            print(f"  - no longer flagged: {k}")
+        for k in c.new:
+            print(f"  + now flagged:       {k}")
+        for k in c.soft:
+            print(f"  ? level 2 decides:   {k}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -50,11 +66,17 @@ def main() -> None:
     ca.add_argument("--name")
     sub.add_parser("reset-2fa", help="Remove a user's authenticator; they enroll again at next login").add_argument("email")
     sub.add_parser("unlock", help="Clear a login lockout").add_argument("email")
+    cr = sub.add_parser("check-replay", help="Check recent answers again with level 1 and list what would change")
+    cr.add_argument("--days", type=int, default=30)
+    cr.add_argument("--limit", type=int, default=1000)
     args = parser.parse_args()
 
     db = next(get_db())
     if args.command == "create-admin":
         create_admin(db, args.email, args.name)
+        return
+    if args.command == "check-replay":
+        check_replay(db, args.days, args.limit)
         return
     user = _user(db, args.email)
     if args.command == "reset-2fa":

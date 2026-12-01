@@ -11,7 +11,7 @@ import json
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.services import llm
 from app.services.answer_check.units import Unit, not_a_claim
@@ -29,6 +29,13 @@ You check the answers of an assistant for SOC analysts. Each STATEMENT cites num
 A statement is SUPPORTED only if every fact in it (names, phone numbers, e-mails, times, durations,
 steps, conditions, who does what) is stated in, or directly follows from, the passages it cites.
 Different wording or language is fine; added facts, changed numbers and invented steps are not.
+A value may be written another way and still be the same: "15 min" = "quindici minuti" = "un quarto d'ora",
+"1 h" = "60 minutes", "9:00 PM" = "21:00". Only the same quantity counts: "10 minutes" where the passage
+says 15, "within 2 hours" where it says 4, or "at most" where it says "at least" is not supported.
+Meaning counts as much as values: "allowed" where the passage says "forbidden", "confirmed" where it
+says "suspected", a step without the condition the passage puts on it, or "always" where it says
+"only when ..." is not supported. A condition with "not" ("if the contact does not answer, call the
+deputy") is not a negation of the fact.
 Statements that only introduce or connect ("The procedure is as follows:") are supported.
 A statement may start with (under the heading "..."): it is said of that heading only ("Channel: ITSM portal" under "P3" means the channel for P3).
 A passage may start with "Source: <name>", the customer (or the General Knowledge Base) it belongs to: saying that a fact comes from that customer's documentation, or from the General Knowledge Base, is supported.
@@ -58,6 +65,8 @@ class Verdict:
     latency_ms: int = 0
     unchecked: int = 0             # statements beyond MAX_STATEMENTS, never sent to the checker
     checked: int = 0               # statements the checker read
+    judged: list[int] = field(default_factory=list)  # their indexes in units
+    statements: set[str] = field(default_factory=set)  # their texts (set by answer_check.level2)
 
 
 def is_sentence_checker(cfg: dict) -> bool:
@@ -104,7 +113,7 @@ def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float
             tin, tout = tin + (reply.input_tokens or 0), tout + (reply.output_tokens or 0)
             if not reply.text.strip().lower().startswith("yes"):
                 out.append({"unit": i, "reason": "Not supported by the cited passage."})
-        return Verdict(out, tin, tout, int((time.monotonic() - t0) * 1000), unchecked, len(todo))
+        return Verdict(out, tin, tout, int((time.monotonic() - t0) * 1000), unchecked, len(todo), [i for i, _ in todo])
 
     # Long answers in groups: each call stays small, fast and well inside the token limit.
     out, tin, tout = [], 0, 0
@@ -116,7 +125,7 @@ def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float
     ms = int((time.monotonic() - t0) * 1000)
     _log.info("level 2 check by %s (%s): %d statements in %d group(s), %d unsupported, tokens in/out %d/%d, limit %s, %d ms",
               cfg.get("name"), cfg.get("model"), len(todo), len(groups), len(out), tin, tout, limit, ms)
-    return Verdict(out, tin, tout, ms, unchecked, len(todo))
+    return Verdict(out, tin, tout, ms, unchecked, len(todo), [i for i, _ in todo])
 
 
 def _groups(todo: list) -> list[list]:

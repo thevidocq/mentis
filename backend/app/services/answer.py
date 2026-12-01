@@ -1,6 +1,5 @@
 """Answering a chat question: scope → retrieval → LLM → validated answer with citations."""
 
-import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -14,6 +13,7 @@ from app.services import (
     access,
     all_customers,
     answer_check,
+    answer_format,
     chat_visibility,
     diversity,
     llm,
@@ -57,6 +57,10 @@ class Answer:
     live_links: list[tuple[str, str]] = field(default_factory=list)
     cut: bool = False        # cut at the provider's token limit (Max answer tokens)
     live: object | None = None  # the integration data used (not stored): a rewrite reuses it, no second lookup
+    # The statements with their sources, from an answer in blocks (not stored): what the check reads.
+    # None for an answer in Markdown (a model that ignored the block format): the check reads the text.
+    units: list | None = None
+    blocks: list | None = None  # the blocks themselves, kept with the check for a later replay
 
 
 GUIDE_START = "I answer questions about"  # the reply to a greeting (shown as a guide, not as "not found")
@@ -118,39 +122,6 @@ def _retrieval_query(question: str, history: list[ChatMessage]) -> list[str]:
     keeps each passage's best score over both."""
     previous = next((m.content for m in reversed(history) if m.role == "user"), None)
     return [question, f"{previous}\n{question}"] if previous and len(question.split()) <= 8 else [question]
-
-
-def _partial_answer(text: str) -> tuple[str, bool] | None:
-    """The "answer" string of a JSON reply cut short, and whether that string itself was cut (the
-    model may have hit its token limit later, in the follow-ups or the title)."""
-    m = re.search(r'\{\s*"answer"\s*:\s*"((?:[^"\\]|\\.)*)("\s*[,}])?', text, re.S)
-    if m is None:
-        return None
-    raw = re.sub(r"\\(u[0-9a-fA-F]{0,3})?$", "", m.group(1))  # drop an escape cut in half
-    try:
-        return json.loads(f'"{raw}"', strict=False), not m.group(2)
-    except ValueError:
-        return None
-
-
-def _parse_json(text: str) -> dict | None:
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    for candidate in (cleaned, cleaned[cleaned.find("{"): cleaned.rfind("}") + 1] if "{" in cleaned else ""):
-        try:
-            # strict=False: many models put raw line breaks inside the answer string.
-            data = json.loads(candidate, strict=False)
-            if isinstance(data, dict) and isinstance(data.get("answer"), str):
-                return data
-        except (ValueError, TypeError):
-            continue
-    partial = _partial_answer(cleaned)
-    if partial is None:
-        return None
-    data = {"answer": partial[0], "_cut": partial[1]}
-    flag = re.search(r'"not_found"\s*:\s*"?(true|false)', cleaned, re.IGNORECASE)
-    if flag:
-        data["not_found"] = flag.group(1).lower() == "true"
-    return data
 
 
 def _cited(answer_text: str, passages) -> tuple[str, list[dict]]:
@@ -278,14 +249,25 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
 
     reply, used, latency = llm.call_with_failover(primary, fallback, system, turns)
 
-    data = _parse_json(reply.text)
-    # PostgreSQL text columns refuse NUL (raw or written as \u0000 in the JSON).
-    raw_answer = clean_text(data["answer"] if data else reply.text.strip())
+    reply_data = answer_format.parse(reply.text)
     allowed = _allowed_links(live.passages)
-    text, citations = _cited(_safe_links(raw_answer, allowed, [p.text for p in passages]), passages)
-    flag = data.get("not_found") if data else False
-    if isinstance(flag, str):  # weak models write "false" / "true"
-        flag = flag.strip().lower() in ("true", "yes", "1")
+    sources = [p.text for p in passages]
+
+    def tidy(t: str) -> str:
+        # PostgreSQL text columns refuse NUL; only the live records' own pages stay links.
+        return _safe_links(clean_text(t), allowed, sources)
+
+    units = blocks = None
+    if reply_data is not None and reply_data.blocks is not None:
+        blocks = reply_data.blocks
+        answer_format.texts(reply_data.blocks, tidy)
+        answer_format.keep_cites(reply_data.blocks, lambda n: 1 <= n <= len(passages))
+        text, citations = _cited(answer_format.render(reply_data.blocks), passages)
+        units = answer_check.units.from_blocks(reply_data.blocks)
+    else:
+        markdown = reply_data.markdown if reply_data is not None else reply.text.strip()
+        text, citations = _cited(tidy(markdown), passages)
+    flag = reply_data.not_found if reply_data is not None else False
     is_not_found = bool(flag) or not text.strip()
     if is_not_found and citations:
         # "Not found" with cited facts is a partial answer: shown and checked like any answer.
@@ -293,12 +275,11 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         is_not_found = False
     elif is_not_found and answer_check.values.extract(text):
         text = ""  # uncited values in a "not found" reply are never shown (nothing checks them)
-    raw_followups = data.get("followups") if data else None
-    followups = [clean_text(f).strip() for f in raw_followups if isinstance(f, str) and f.strip()][:3] \
-        if isinstance(raw_followups, list) and want_followups else []
-    title = clean_text(data["title"]) if data and isinstance(data.get("title"), str) else None
+    raw_followups = reply_data.followups if reply_data is not None else []
+    followups = [clean_text(f).strip() for f in raw_followups if isinstance(f, str) and f.strip()][:3] if want_followups else []
+    title = clean_text(reply_data.title) if reply_data is not None and reply_data.title else None
     # The model hit its token limit: the answer ends mid-sentence (whatever shape the reply had).
-    cut = bool(data.get("_cut")) if data else reply.stop in llm_adapters.CUT
+    cut = reply_data.cut if reply_data is not None else reply.stop in llm_adapters.CUT
     if cut:
         _log.warning("answer by %s (%s) cut at the token limit: %s output tokens, stop %s; raise Max answer tokens",
                      used.get("name"), used.get("model"), reply.output_tokens, reply.stop)
@@ -324,6 +305,8 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         live_notes=live.notes, live_calls=live.calls, live=live,
         live_links=[] if is_not_found else _missing_links(text, citations),
         cut=cut and not is_not_found,
+        units=None if is_not_found else units,
+        blocks=None if is_not_found else blocks,
     )
 
 

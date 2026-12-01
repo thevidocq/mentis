@@ -31,6 +31,7 @@ from app.models.base import utcnow
 from app.services import (
     access,
     answer_check,
+    answer_format,
     chat_redaction,
     chat_visibility,
     integrations,
@@ -224,6 +225,9 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
         _log.exception("answer check failed")
         check, later = {"level2": "unavailable", "issues": [], "checker": None}, False
 
+    if check is not None and result.status == "ok" and result.blocks:
+        # The statements with their sources, for replaying the check after a change (never sent to the browser).
+        check = {**check, "blocks": answer_format.dump(result.blocks)}
     q = ChatMessage(chat_id=chat.id, role="user", content=question)
     db.add(q)
     db.flush()

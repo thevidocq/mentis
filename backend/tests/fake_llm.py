@@ -39,8 +39,10 @@ class FakeLLM:
         system = body.get("system") or body.get("instructions") or body["messages"][0]["content"]
         followups = ["What is the SLA?", "Who is the backup contact?"] if "always an empty list" not in system else []
         title = "Escalation procedure" if '"title": always null' not in system else None
-        return json.dumps({"answer": f"For **{m.group(1)}**: {m.group(2)[:200]} [1] [9]", "not_found": False,
-                           "followups": followups, "title": title})
+        # The block format of the answering prompt; [9] is a passage that does not exist (dropped).
+        return json.dumps({"blocks": [{"type": "paragraph", "sentences": [
+                               {"text": f"For **{m.group(1)}**: {m.group(2)[:200]}", "cite": [1, 9]}]}],
+                           "not_found": False, "followups": followups, "title": title})
 
     def judge_unsupported(self, user: str) -> list[int]:
         """Statement numbers (S1, S2...) the fake checker rejects."""

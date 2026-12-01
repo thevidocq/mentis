@@ -90,10 +90,10 @@ def test_sentences_on_the_same_line_do_not_inherit():
 
 
 def test_cut_answer_is_recognised():
-    from app.services.answer import _parse_json
-    data = _parse_json('{"answer": "Step one [1]. Step two and then ve')
-    assert data == {"answer": "Step one [1]. Step two and then ve", "_cut": True}
-    assert "_cut" not in _parse_json('{"answer": "ok [1]", "not_found": false}')
+    from app.services.answer_format import parse
+    data = parse('{"answer": "Step one [1]. Step two and then ve')
+    assert (data.blocks, data.markdown, data.cut) == (None, "Step one [1]. Step two and then ve", True)
+    assert not parse('{"answer": "ok [1]", "not_found": false}').cut
 
 
 # --- In the chat -----------------------------------------------------------------------
@@ -386,9 +386,9 @@ def test_value_forms(answer, flagged):
 
 
 def test_verdicts_labelled_like_the_statements_and_cut_not_found():
-    from app.services.answer import _parse_json
-    data = _parse_json('{"answer": "Not in the documents.", "not_found": true, "followups": ["Who')
-    assert data == {"answer": "Not in the documents.", "_cut": False, "not_found": True}
+    from app.services.answer_format import parse
+    data = parse('{"answer": "Not in the documents.", "not_found": true, "followups": ["Who')
+    assert (data.markdown, data.cut, data.not_found) == ("Not in the documents.", False, True)
 
 
 # --- Headings and "not documented" sentences are not claims (0.6.9) -------------------------
@@ -423,31 +423,7 @@ def test_headings_and_absence_sentences_are_not_sent_to_the_checker():
     assert not any(s.startswith("Non c'è documentazione su come") for s in sent)
 
 
-# --- Conditions are not negations; a right statement under the wrong citation (0.6.10) ---------
-
-P1_ROW = ("| P1 - Critica | Aprire ticket prioritario, avviare chiamata e inviare notifica contestuale. | "
-          "Security Manager + IT on-call; CSIRT; OT se coinvolto; CISO secondo impatto | Entro 15 m | "
-          "In assenza di risposta chiamare il sostituto e scalare al livello successivo dopo 10 minuti documentando ogni tentativo |")
-P2_ROW = ("| P2 - Alta | Aprire ticket alta priorità e contattare il referente tecnico. | Security Manager + owner del "
-          "sistema; CSIRT se confermato/probabile. | Entro 30 m | Secondo contatto dopo 15 minuti senza risposta, poi "
-          "escalation al CISO o Service Manager in base al rischio |")
-
-
-@pytest.mark.parametrize("statement, row", [
-    ("Se non risponde, chiamare il sostituto e scalare al livello successivo dopo 10 minuti, documentando ogni tentativo", P1_ROW),
-    ("Se non c'è risposta, secondo contatto dopo 15 minuti ed escalation al CISO o Service Manager in base al rischio", P2_ROW),
-    ("If there is no answer, call the deputy and escalate after 10 minutes", "No answer within 10 minutes: call the deputy and escalate."),
-])
-def test_a_condition_with_not_is_not_the_opposite(statement, row):
-    from app.services.answer_check import structure
-    assert structure.negation(statement, [row]) == []
-
-
-def test_a_real_negation_is_still_the_opposite():
-    from app.services.answer_check import structure
-    assert structure.negation("Non avviare chiamata e non inviare notifica contestuale per P1 Critica al Security Manager", [P1_ROW])
-    assert structure.negation("Do not isolate the domain controllers during an incident", ["Isolate the domain controllers during an incident."])
-
+# --- A right statement under the wrong citation (0.6.10) ---------------------------------------
 
 def test_right_statement_under_the_wrong_citation():
     from app.services import answer_check
@@ -523,44 +499,6 @@ def test_a_customer_named_in_a_general_knowledge_base_answer_is_a_label():
     finally:
         judge_mod._judge_group = real
     assert not any("non descrive" in s for s in sent)
-
-
-# --- Production 1 Dec: clause vs a longer row, sections under a cited lead line (0.6.14) --------
-
-def test_a_clause_is_not_the_opposite_of_a_longer_row():
-    from app.services.answer_check import structure
-    row = ("| P2 - Alta | Attività fortemente sospetta o riuscita su asset/identità rilevanti, impatto potenziale elevato "
-           "ma non ancora confermato. | Malware rilevato su server, accesso anomalo a VPN, persistenza sospetta. |")
-    ok = "P2: attività fortemente sospetta o riuscita su asset o identità rilevanti, con impatto potenziale elevato ma non ancora confermato"
-    assert structure.negation(ok, [row]) == []
-    assert structure.negation("P2: attività fortemente sospetta su asset rilevanti con impatto potenziale elevato e già confermato", [row])
-
-
-def test_a_cited_lead_line_covers_the_sections_below_and_the_checker_sees_the_heading():
-    from app.services import answer_check
-    from app.services.answer_check import judge as judge_mod
-    from app.services.answer_check.units import split
-    passages = {1: "| P3 - Media | Ticket standard con evidenze e richiesta puntuale | Referente SOC cliente o owner tecnico | Entro 4 ore lavorative o SLA contrattuale applicabile |\n"
-                   "| P4 - Bassa | Registrare e gestire nel flusso ordinario, con eventuale report periodico | Coda SOC cliente | Nel ciclo ordinario / report |",
-                2: "Per i ticket P3/P4 usare il portale ITSM, salvo indicazioni differenti del cliente."}
-    citations = [{"n": 1, "tenant": "Customer #2"}, {"n": 2, "tenant": "Customer #2"}]
-    content = ("Per il Cliente #2 [1]:\n\n**P3 – Media**\n\n- Prima azione: ticket standard con evidenze e richiesta puntuale.\n"
-               "- Tempo obiettivo: entro 4 ore lavorative o SLA contrattuale applicabile.\n- Canale: portale ITSM, salvo indicazioni differenti del cliente [2].\n\n"
-               "**P4 – Bassa**\n\n- Prima azione: registrare e gestire nel flusso ordinario, con eventuale report periodico.\n- Destinatari: coda SOC cliente.")
-    issues = answer_check.level1(content, citations, passages, names=["Customer #2"])
-    assert not [i for i in issues if i["kind"] == "uncited"], issues
-    seen = []
-    real = judge_mod._judge_group
-    try:
-        judge_mod.llm.call_provider = judge_mod.llm.call_provider  # untouched
-        def capture(cfg, group, units, p, t, label, deadline):
-            seen.extend(judge_mod._under(units[i]) + units[i].plain for i, _ in group)
-            return [], 0, 0
-        judge_mod._judge_group = capture
-        judge_mod.judge({"name": "x", "model": "m"}, split(content), passages)
-    finally:
-        judge_mod._judge_group = real
-    assert any(s.startswith('(under the heading "P3 – Media") Canale') for s in seen)
 
 
 # --- A sentence of a cited item takes its lead line's citation (0.6.14) ----------------------------
