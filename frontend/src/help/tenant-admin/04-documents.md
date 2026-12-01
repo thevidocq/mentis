@@ -105,7 +105,7 @@ Text inside images in slides (screenshots, diagrams) is read with OCR and shown 
 
 ## Test a question
 
-In **Test a question**, type a question a User would ask (for example "who is the on-call contact for high severity?") and select **Find passages**. Mentis shows the passages of the version on screen it would use, with the page and how well they match. Select the page button to open it in the preview.
+In **Test a question**, type a question a User would ask (for example "who is the on-call contact for high severity?") and select **Find passages**. Mentis shows the passages of the version on screen it would use, with the page and how they were found: **meaning** with the similarity in percent, **words** when they contain words of the question (a host name, a command, an ID), or both. Select the page button to open it in the preview.
 
 - Use it before approving a new version, to check that the important answers are found.
 - If nothing relevant comes back, the text may be poorly read (check the warnings) or the answer is not in the document.

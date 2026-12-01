@@ -14,7 +14,7 @@ from app.ingestion.chunking import chunk_pages
 from app.ingestion.isolated import parse_isolated
 from app.models import Chunk, DocumentVersion, Tenant, VersionPage, VersionStatus
 from app.models.base import utcnow
-from app.services import embeddings, indexing, jobs, storage, vector_index, versions
+from app.services import embeddings, indexing, jobs, lexical, storage, vector_index, versions
 from app.services.logs import log_event
 from app.services.public_errors import public_message
 
@@ -399,7 +399,8 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
     # so deleting the document meanwhile never waits for the worker.
     title = indexing.version_title(db, version)
     db.commit()
-    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c, title) for c in new], retry=True, background=True)
+    texts = [indexing.chunk_text_for_embedding(c, title) for c in new]
+    vectors = embeddings.embed(cfg, texts, retry=True, background=True)
     if db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == version.id)) != VersionStatus.READY:
         return  # deleted (or failed) while being read
     old_chunks = [c for (c,) in db.execute(select(Chunk.id).where(Chunk.version_id == version.id))]
@@ -415,7 +416,7 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
     db.add_all(new)
     db.flush()
     vector_index.upsert_chunks(version.tenant_id, version.document_id, version.id, version.is_active,
-                               [(c.id, v) for c, v in zip(new, vectors, strict=True)])
+                               [(c.id, v, lexical.document_vector(t)) for c, v, t in zip(new, vectors, texts, strict=True)])
     try:
         db.execute(delete(Chunk).where(Chunk.id.in_(old_chunks)))
         stats = result.stats()

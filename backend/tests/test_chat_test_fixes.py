@@ -98,18 +98,20 @@ def test_history_note_is_internal():
         assert "never mention it" in answer_check.history_note(check)
 
 
-# --- Exact-term search (hybrid retrieval) ------------------------------------------------------
+# --- Hybrid search: by meaning and by words (BM25) ------------------------------------------------
 
-def test_question_terms():
-    from app.services.exact_search import terms
-    assert terms("Posso usare -PurgeType HardDelete?") == ["usare", "purgetype", "harddelete"]
-    assert terms("Qual è l'IP di NTR-DC01 e 10.20.1.10 per una P1?") == ["ntr-dc01", "10.20.1.10"]
-    assert terms("Where are the firewall syslog sent?") == ["firewall", "syslog", "sent"]
+def test_bm25_words():
+    from app.services import lexical
+    assert lexical.words("Posso usare -PurgeType HardDelete su NTR-DC01 (10.20.1.10)?") == [
+        "posso", "usare", "purgetype", "harddelete", "su", "ntr-dc01", "ntr", "dc01", "10.20.1.10", "10", "20", "1", "10"]
+    q, d = lexical.query_vector("RDP regola 102"), lexical.document_vector("rdp-block regola 102 regola")
+    assert set(q.indices) <= set(d.indices) and all(v == 1.0 for v in q.values)
+    assert len(set(lexical.query_vector("1020").indices) & set(d.indices)) == 0  # whole words: 102 is not 1020
 
 
-def test_exact_words_reach_the_model(super_admin):
+def test_words_reach_the_model(super_admin):
     """"Posso usare -PurgeType HardDelete?" was "not found": the runbook passage with the flag ranked
-    below eight passages on phishing. The passage that contains the rare word is added."""
+    below eight passages on phishing by meaning. By words (BM25) it comes first."""
     t = _tenant(super_admin, "Exact")
     for i in range(8):
         _upload(super_admin, t["id"], f"phishing_{i}.md",
@@ -119,27 +121,40 @@ def test_exact_words_reach_the_model(super_admin):
             b"# Runbook\n\nNever use -PurgeType HardDelete without the approval of the SOC manager.\n")
     run_jobs(super_admin)
     tid = [uuid.UUID(t["id"])]
-    question = "Can I purge phishing with -PurgeType HardDelete?"
-    plain = retrieval.search_tenants(_db(), tid, question, limit=2)
-    hybrid = retrieval.search_tenants(_db(), tid, question, limit=2, exact=3)
-    assert not any("HardDelete" in p.text for p in plain)  # by meaning alone it is missed
-    assert any("HardDelete" in p.text for p in hybrid)
-    assert len({p.chunk_id for p in hybrid}) == len(hybrid)
-    # "phishing" is in every document: common, never a reason to add a passage.
-    from app.services import exact_search
-    from app.models import Chunk
-    from sqlalchemy import select
-    versions = list({c.version_id for c in _db().scalars(select(Chunk).where(Chunk.tenant_id == tid[0]))})
-    assert exact_search.search(_db(), tid, versions, "phishing", 5) == []
+    hits = retrieval.search_tenants(_db(), tid, "Can I purge phishing with -PurgeType HardDelete?", limit=2)
+    assert any("HardDelete" in p.text and p.keywords for p in hits)
+    assert len({p.chunk_id for p in hits}) == len(hits)
 
 
-def test_exact_search_respects_tenants(super_admin):
+def test_word_search_respects_tenants(super_admin):
     a, b = _tenant(super_admin, "TenantA"), _tenant(super_admin, "TenantB")
     _upload(super_admin, b["id"], "secret.md", b"# B\n\nHost NTR-ZZ99 belongs to tenant B only.\n")
     _upload(super_admin, a["id"], "a.md", b"# A\n\nNothing about hosts here.\n")
     run_jobs(super_admin)
-    hits = retrieval.search_tenants(_db(), [uuid.UUID(a["id"])], "Who owns NTR-ZZ99?", limit=2, exact=3)
+    hits = retrieval.search_tenants(_db(), [uuid.UUID(a["id"])], "Who owns NTR-ZZ99?", limit=2)
     assert not any("NTR-ZZ99" in p.text for p in hits)
+
+
+def test_reciprocal_rank_fusion():
+    fused = retrieval.fuse([["a", "b", "c"], ["c", "d"]])
+    assert max(fused, key=fused.get) == "c"  # high in both lists beats first in one
+    assert set(fused) == {"a", "b", "c", "d"}
+
+
+def test_collection_without_bm25_is_searched_by_meaning(super_admin):
+    """A collection built before 0.7.8 has no BM25 vectors: it is searched by meaning, written to
+    without them, and counted on the Embedding page until a Reindex."""
+    from qdrant_client import models
+
+    from app.services import lexical, vector_index
+    tid = uuid.uuid4()
+    name = vector_index.collection_name(tid)
+    vector_index.client().create_collection(name, vectors_config=models.VectorParams(size=3, distance=models.Distance.COSINE))
+    vector_index.upsert_chunks(tid, uuid.uuid4(), uuid.uuid4(), True, [(uuid.uuid4(), [1.0, 0, 0], lexical.document_vector("x y"))])
+    assert vector_index.keyword_search(tid, lexical.query_vector("x"), 5) == []
+    assert len(vector_index.search(tid, [1.0, 0, 0], 5)) == 1
+    assert vector_index.stats()["without_keywords"] >= 1
+    vector_index.delete_collection(name)
 
 
 def test_unknown_text_blocks_are_kept():
@@ -156,16 +171,16 @@ def test_unknown_text_blocks_are_kept():
     assert "### P1 handling" in md and "1. Take it within 15 minutes [1]." in md and "2. Notify the customer." in md
 
 
-def test_follow_up_exact_words_come_from_the_previous_answer(super_admin):
+def test_follow_up_words_come_from_the_previous_answer(super_admin):
     """"Who owns it?" after an answer about 172.16.30.5: the subject is only in that answer."""
     t = _tenant(super_admin, "Chain")
     for i in range(6):
-        _upload(super_admin, t["id"], f"owners_{i}.md", f"# Owners {i}\n\nEvery owner of team {i} owns the systems of team {i}.\n".encode())
+        _upload(super_admin, t["id"], f"backups_{i}.md", f"# Backups {i}\n\nTeam {i} runs the nightly backups of the storage.\n".encode())
     _upload(super_admin, t["id"], "assets.csv", b"host,ip,owner\nNTR-WEB01,172.16.30.5,Team Web\nNTR-FS01,10.20.2.40,Paolo Greco\n")
     run_jobs(super_admin)
     tid = [uuid.UUID(t["id"])]
     queries = ["Who owns it?", "Which rule exposes it?\nWho owns it?", "Rule 101 allows traffic to 172.16.30.5 on port 443\nWho owns it?"]
-    hits = retrieval.search_tenants(_db(), tid, queries, limit=1, exact=3)
+    hits = retrieval.search_tenants(_db(), tid, queries, limit=3)
     assert any("Team Web" in p.text for p in hits)
 
 

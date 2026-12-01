@@ -12,6 +12,7 @@ from functools import lru_cache
 from qdrant_client import QdrantClient, models
 
 from app.core.config import get_settings
+from app.services import lexical
 from app.services import retry as _retry
 
 _override: QdrantClient | None = None
@@ -59,25 +60,38 @@ def ensure_collection(tenant_id, dim: int) -> str:
         return name
     # Vectors on disk (memory-mapped): the index grows with the documents without growing the RAM it
     # needs; the HNSW graph stays in memory, so searches stay fast.
-    c.create_collection(name, vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE, on_disk=True))
+    # Each passage has two vectors: its meaning (dense, from the embedding model) and its words
+    # (sparse BM25, services/lexical; Qdrant computes the IDF over this customer's passages).
+    c.create_collection(name, vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE, on_disk=True),
+                        sparse_vectors_config={lexical.NAME: models.SparseVectorParams(modifier=models.Modifier.IDF)})
     for key in ("document_id", "version_id"):
         c.create_payload_index(name, key, models.PayloadSchemaType.KEYWORD)
     c.create_payload_index(name, "active", models.PayloadSchemaType.BOOL)
     return name
 
 
-def upsert_chunks(tenant_id, document_id, version_id, active: bool, chunks: list[tuple[uuid.UUID, list[float]]]) -> None:
+def has_keywords(name: str) -> bool:
+    """Whether a collection has the BM25 vectors (created by 0.7.8 or later, or by a Reindex)."""
+    sparse = client().get_collection(name).config.params.sparse_vectors or {}
+    return lexical.NAME in sparse
+
+
+def upsert_chunks(tenant_id, document_id, version_id, active: bool,
+                  chunks: list[tuple[uuid.UUID, list[float], models.SparseVector]]) -> None:
+    """`chunks`: (chunk id, dense vector, BM25 vector). In a collection created before BM25 the
+    words are left out (search by meaning only) until a Reindex rebuilds it."""
     if not chunks:
         return
-    points = [
-        models.PointStruct(id=str(chunk_id), vector=vec, payload={
-            "tenant_id": str(tenant_id), "document_id": str(document_id), "version_id": str(version_id),
-            "chunk_id": str(chunk_id), "active": active,
-        })
-        for chunk_id, vec in chunks
-    ]
     try:
         name = ensure_collection(tenant_id, len(chunks[0][1]))
+        words = has_keywords(name)
+        points = [
+            models.PointStruct(id=str(chunk_id), vector={"": vec, lexical.NAME: sparse} if words else vec, payload={
+                "tenant_id": str(tenant_id), "document_id": str(document_id), "version_id": str(version_id),
+                "chunk_id": str(chunk_id), "active": active,
+            })
+            for chunk_id, vec, sparse in chunks
+        ]
         for i in range(0, len(points), 256):
             # Qdrant restarting or overloaded: a few more attempts before the version fails.
             _retry.run(lambda part=points[i : i + 256]: client().upsert(name, points=part, wait=True),
@@ -188,34 +202,62 @@ def sync_active(tenant_id, document_id, active_version_id) -> None:
         raise VectorIndexError(f"The vector index (Qdrant) could not be updated: {e.__class__.__name__}") from e
 
 
-def search(tenant_id, vector: list[float], limit: int, version_id=None, active_only: bool = True,
-           with_vectors: bool = False, version_ids: list | None = None) -> list[models.ScoredPoint]:
-    """Raises VectorIndexError when Qdrant is unreachable or refuses the query (e.g. wrong vector size).
-
-    `version_ids`: the versions in use, as the database says: the search is limited to them, so a
-    stale `active` flag in the index can neither hide a version in use nor show another one."""
+def _filter(tenant_id, version_id, active_only: bool, version_ids: list | None) -> models.Filter | None:
     must = [_match("tenant_id", tenant_id)]
     if version_id is not None:
         must.append(_match("version_id", version_id))
     elif version_ids is not None:
         if not version_ids:
-            return []
+            return None
         must.append(models.FieldCondition(key="version_id", match=models.MatchAny(any=[str(v) for v in version_ids])))
     elif active_only:
         must.append(_match("active", True))
+    return models.Filter(must=must)
+
+
+def search(tenant_id, vector: list[float], limit: int, version_id=None, active_only: bool = True,
+           with_vectors: bool = False, version_ids: list | None = None) -> list[models.ScoredPoint]:
+    """By meaning. Raises VectorIndexError when Qdrant is unreachable or refuses the query (e.g. wrong
+    vector size).
+
+    `version_ids`: the versions in use, as the database says: the search is limited to them, so a
+    stale `active` flag in the index can neither hide a version in use nor show another one."""
+    flt = _filter(tenant_id, version_id, active_only, version_ids)
+    if flt is None:
+        return []
     try:
         if not _exists(tenant_id):
             return []
-        return client().query_points(collection_name(tenant_id), query=vector, query_filter=models.Filter(must=must),
+        return client().query_points(collection_name(tenant_id), query=vector, query_filter=flt,
                                      limit=limit, with_payload=True, with_vectors=with_vectors).points
     except Exception as e:  # noqa: BLE001 - connection errors and Qdrant rejections alike
         raise VectorIndexError(f"The vector index (Qdrant) could not be searched: {e.__class__.__name__}") from None
 
 
+def keyword_search(tenant_id, query: models.SparseVector, limit: int, version_id=None, active_only: bool = True,
+                   with_vectors: bool = False, version_ids: list | None = None) -> list[models.ScoredPoint]:
+    """By words (BM25), same filters as `search`. Empty for a collection without BM25 vectors (built
+    before 0.7.8: a Reindex adds them) and for a query without words."""
+    flt = _filter(tenant_id, version_id, active_only, version_ids)
+    if flt is None or not query.indices:
+        return []
+    try:
+        name = collection_name(tenant_id)
+        if not _exists(tenant_id) or not has_keywords(name):
+            return []
+        # The dense vector ("") is returned for the variety choice (services/diversity), not the sparse one.
+        return client().query_points(name, query=query, using=lexical.NAME, query_filter=flt, limit=limit,
+                                     with_payload=True, with_vectors=[""] if with_vectors else False).points
+    except Exception as e:  # noqa: BLE001 - connection errors and Qdrant rejections alike
+        raise VectorIndexError(f"The vector index (Qdrant) could not be searched: {e.__class__.__name__}") from None
+
+
 def stats() -> dict:
+    """`without_keywords`: collections built before BM25 (search by meaning only until a Reindex)."""
     c = client()
     names = [col.name for col in c.get_collections().collections if col.name.startswith("mentis_")]
-    return {"collections": len(names), "points": sum(c.count(n, exact=False).count for n in names)}
+    return {"collections": len(names), "points": sum(c.count(n, exact=False).count for n in names),
+            "without_keywords": sum(1 for n in names if not has_keywords(n))}
 
 
 # A forked job process gets its own Qdrant client instead of the parent's HTTP connections.

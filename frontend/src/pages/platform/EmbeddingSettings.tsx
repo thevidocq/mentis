@@ -13,7 +13,7 @@ interface EmbeddingState {
   reindex_needed: boolean;
   reindex: Reindex | null;
   reprocess: Reindex | null;
-  index: { collections: number; points: number } | null;
+  index: { collections: number; points: number; without_keywords?: number } | null;
 }
 
 export function EmbeddingSettings() {
@@ -145,6 +145,12 @@ export function EmbeddingSettings() {
               <div><div className="muted small">Collections</div>{state.index ? state.index.collections : "Qdrant not reachable"}</div>
               <div><div className="muted small">Vectors</div>{state.index ? state.index.points : "—"}</div>
             </div>
+            {!!state.index?.without_keywords && (
+              <div className="notice small" role="status">
+                {state.index.without_keywords} of {state.index.collections} customer collections have no keyword (BM25) vectors yet: they are
+                searched by meaning only. Run <strong>Reindex everything</strong> once to add them.
+              </div>
+            )}
             {r && <JobLine label="Last reindex" job={r} />}
             {state.reprocess && <JobLine label="Last reprocessing" job={state.reprocess} />}
             <span className="muted small">

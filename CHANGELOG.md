@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-01
+
+### Changed
+- **Hybrid search with BM25** replaces the exact-term search of 0.7.6. Each passage now has two vectors in its customer's Qdrant collection: its meaning (the embedding model, as before) and its words (sparse BM25 vector, `services/lexical.py`; IDF computed by Qdrant over the customer's collection). Every question is searched both ways and the rankings are merged by Reciprocal Rank Fusion (k = 60), the standard method: no thresholds, no stop-word list, no substring matching. Words joined by `-._/:@` (NTR-DC01, 10.20.1.10, -PurgeType) count whole and by their parts; acronyms, numbers and IDs are words like any other. On the 160-question test of 0.7.7 the misses were all of this kind ("Responsabile IT", "regola 102", "RDP"): a word too common or too short for the 0.7.6 rules, or found inside another number.
+- **Test a question** uses the chat's search and shows how each passage was found: by meaning (with its similarity), by words, or both.
+- The Embedding page says how many collections have no keyword vectors yet (built before 0.7.8): they are searched by meaning only until **Reindex everything**.
+
+### Removed
+- The exact-term search of 0.7.6 (`services/exact_search.py`, `MENTIS_CHAT_EXACT_PASSAGES`) and its trigram index (**migration 0021** drops it).
+
 ## [0.7.7] - 2026-12-01
 
 ### Fixed

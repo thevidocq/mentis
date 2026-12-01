@@ -9,7 +9,7 @@ from app.core import db as db_module
 from app.ingestion.chunking import MAX_CHARS, chunk_pages
 from app.ingestion.types import ExtractedPage
 from app.models import DocumentVersion, VersionStatus
-from app.services import jobs, vector_index
+from app.services import jobs, lexical, vector_index
 from app.worker import tasks
 from tests.conftest import run_jobs
 from tests.test_chat import _analyst, _provider, fake_llm  # noqa: F401 - fixture
@@ -464,7 +464,8 @@ def test_qdrant_upsert_is_retried(monkeypatch):
                 raise ConnectionError("restarting")
     monkeypatch.setattr(vector_index, "client", lambda: Flaky())
     monkeypatch.setattr(vector_index, "ensure_collection", lambda t, d: "c")
-    vector_index.upsert_chunks(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), False, [(uuid.uuid4(), [0.1])])
+    monkeypatch.setattr(vector_index, "has_keywords", lambda name: True)
+    vector_index.upsert_chunks(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), False, [(uuid.uuid4(), [0.1], lexical.document_vector("x"))])
     assert len(tries) == 3
 
 
