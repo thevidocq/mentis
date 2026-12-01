@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.15] - 2026-12-01
+
+### Fixed
+- **"No source cited" on the first sentence of a cited item** ("P1 – Critica: … entro 15 minuti dalla classificazione. Se non c'è risposta … [2]." under "La matrice di escalation indica [2]:"): a sentence of an item without its own citation now takes the lead line's citation (not its neighbours'), and is still checked against that passage: a wrong value is caught, and with no cited lead line it stays uncited. Test from the production screenshot of 1 Dec.
+
 ## [0.6.14] - 2026-12-01
 
 ### Fixed
