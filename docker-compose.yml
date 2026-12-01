@@ -90,7 +90,7 @@ services:
       MENTIS_EMBEDDING_MODEL: ${MENTIS_EMBEDDING_MODEL:-BAAI/bge-m3}
       # Texts per request to the embedding service: lower it (e.g. 4) on hosts with little RAM.
       MENTIS_EMBEDDING_BATCH_SIZE: ${MENTIS_EMBEDDING_BATCH_SIZE:-16}
-      # Reprocess and Reindex: small batches, so chat questions do not wait behind them.
+      # Reprocess: small batches, so chat questions do not wait behind it (Reindex pauses answers: full batches).
       MENTIS_EMBEDDING_BACKGROUND_BATCH_SIZE: ${MENTIS_EMBEDDING_BACKGROUND_BATCH_SIZE:-2}
       # Longest wait of a database statement for a row in use, then HTTP 409 "busy" (never a stalled app).
       MENTIS_DB_LOCK_TIMEOUT: ${MENTIS_DB_LOCK_TIMEOUT:-15s}
@@ -104,6 +104,7 @@ services:
       MENTIS_AUTH_RATE_PER_MINUTE: ${MENTIS_AUTH_RATE_PER_MINUTE:-30}
       MENTIS_CHAT_PASSAGES: ${MENTIS_CHAT_PASSAGES:-8}
       MENTIS_CHAT_MIN_SCORE: ${MENTIS_CHAT_MIN_SCORE:-0.3}
+      MENTIS_CHAT_EXACT_PASSAGES: ${MENTIS_CHAT_EXACT_PASSAGES:-3}
     # Lets AI providers reach a model server on the host (e.g. Ollama at http://host.docker.internal:11434/v1).
     extra_hosts:
       - "host.docker.internal:host-gateway"

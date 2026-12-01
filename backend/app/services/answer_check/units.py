@@ -73,10 +73,11 @@ _EM_STAR = re.compile(r"(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])")
 
 def plain(md: str) -> str:
     """The text as the User reads it: citations and the Markdown markers the chat renders removed
-    (bold, *italic*, inline code), nothing else ("_x_", "svc_backup", "*.exe" and paths keep theirs)."""
+    (bold, *italic*, inline code), nothing else ("_x_", "svc_backup", "*.exe" and paths keep theirs).
+    Inside inline code nothing is a marker: `url="*<dominio>*"` keeps its wildcards."""
     text = re.sub(r"^\s*#{1,6}\s+", "", _CITE.sub("", md))
-    text = _BOLD.sub(r"\1", text)
-    text = _EM_STAR.sub(r"\1", text)
+    parts = re.split(r"(`[^`]*`)", text)  # odd parts: inline code, kept as written
+    text = "".join(p[1:-1] if i % 2 else _EM_STAR.sub(r"\1", _BOLD.sub(r"\1", p)) for i, p in enumerate(parts))
     text = text.replace("`", "")
     return re.sub(r"\s+", " ", text).strip()
 

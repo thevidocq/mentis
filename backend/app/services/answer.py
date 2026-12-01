@@ -119,9 +119,18 @@ def _history(db: Session, chat: Chat) -> list[ChatMessage]:
 def _retrieval_query(question: str, history: list[ChatMessage]) -> list[str]:
     """The question alone, and for a short question also with the previous one: a follow-up ("and
     for medium severity?") needs it, a new short question must not be pulled towards it. The search
-    keeps each passage's best score over both."""
+    keeps each passage's best score over all of them. A third query adds the start of the previous
+    answer: in a chain ("the customer portal's IP?" → "which rule exposes it?" → "who owns it?") the
+    subject is only there (NTR-WEB01, 172.16.30.5)."""
     previous = next((m.content for m in reversed(history) if m.role == "user"), None)
-    return [question, f"{previous}\n{question}"] if previous and len(question.split()) <= 8 else [question]
+    if not previous or len(question.split()) > 8:
+        return [question]
+    queries = [question, f"{previous}\n{question}"]
+    reply = next((m for m in reversed(history) if m.role == "assistant"), None)
+    if reply is not None and reply.status == "ok" and reply.content:
+        said = re.sub(r"\s+", " ", _OLD_CITE.sub("", reply.content).replace("*", "").replace("`", "")).strip()
+        queries.append(f"{said[:300]}\n{question}")
+    return queries
 
 
 def _cited(answer_text: str, passages) -> tuple[str, list[dict]]:
@@ -232,7 +241,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     variety = tset.get("passage_variety") if tset.get("passage_variety") in diversity.LEVELS else diversity.DEFAULT
     docs = retrieval.search_tenants(db, [t.id for t in tenants], _retrieval_query(question, history),
                                     limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
-                                    variety=variety) if tenants else []
+                                    variety=variety, exact=s.chat_exact_passages) if tenants else []
     passages = [*live.passages, *docs]
     if _GREETING.fullmatch(question.strip()):
         passages = []  # a greeting is answered with what to ask, never with passages it happened to match

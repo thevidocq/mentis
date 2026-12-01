@@ -228,6 +228,11 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         elif _NOT_COVERED.search(plain) or units_mod.source_note(plain) or (
                 units_mod.absence(plain) and all(v.kind == "priority" for v in values.extract(plain))):
             continue
+        elif units_mod.absence(plain) and not [i for i in values.check(plain, all_cited, cited_texts)
+                                               if i.get("value_kind") != "priority"]:
+            # "Why port 443 is used for the VPN is not documented": what is missing, its values (443,
+            # from the question) all in the answer's sources. A value they lack is still an issue.
+            continue
         elif u.heading and len(plain.split()) <= 8 and not values.check(plain, all_cited, cited_texts):
             continue  # a short heading ("P4 – Bassa") whose values are in the answer's sources: a topic  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
         elif values.extract(plain) or (not u.intro and u.block != "row"
@@ -317,9 +322,14 @@ def history_note(check: dict | None) -> str:
         if (check or {}).get("level2") in ("pending", "unavailable"):
             # Not (yet) checked: the model must not take it as verified when it answers the follow-up.
             return ("\n\n[Automatic check: this answer has not been checked against the sources. "
-                    "Do not rely on it; answer only from the passages.]")
+                    "Do not rely on it; answer only from the passages." + _INTERNAL + "]")
         return ""
     parts = [i["text"] for i in issues if i.get("text")][:5]  # values, unsupported and uncited statements
     what = "; ".join(f'"{p[:120]}"' for p in parts) or "statements without a source"
     return (f"\n\n[Automatic check: this answer contained content not found in the sources ({what}). "
-            "Do not rely on it; answer only from the passages.]")
+            "Do not rely on it; answer only from the passages." + _INTERNAL + "]")
+
+
+# The User never sees these notes: an answer that says "what I told you before is not confirmed"
+# about an answer that was right only confuses (a follow-up sent before level 2 had finished).
+_INTERNAL = " This note is for you only: never mention it, and do not comment on earlier answers."

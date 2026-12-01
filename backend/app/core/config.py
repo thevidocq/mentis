@@ -89,7 +89,7 @@ class Settings(BaseSettings):
     # admin page; empty = any. Every document and question is sent there, so pin it in production.
     embedding_allowed_urls: str = ""
     embedding_batch_size: int = 16  # texts per request to the embedding service: lower = less memory on small hosts
-    # Texts per request for Reprocess and Reindex: small, so a chat question waits for one small batch
+    # Texts per request for Reprocess (answers keep running meanwhile): small, so a chat question waits for one small batch
     # at most, not for a whole document (on a CPU embedding service a batch of 16 takes ~20-30 s).
     embedding_background_batch_size: int = 2
     embedding_timeout_seconds: int = 120
@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     # Chat retrieval: passages sent to the LLM and the minimum similarity to keep one.
     chat_passages: int = 8
     chat_min_score: float = 0.3
+    # Passages added because they contain the question's rare words as written (a command flag, a host
+    # name, an ID), when the search by meaning missed them. 0 turns the exact-term search off.
+    chat_exact_passages: int = 3
 
     # Base URL users open in the browser; used to build invitation links.
     public_url: str = "http://localhost"

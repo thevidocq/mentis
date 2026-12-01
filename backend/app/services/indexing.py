@@ -81,8 +81,8 @@ def check_ready(db: Session, cfg: dict) -> None:
 
 
 def index_version(db: Session, version: DocumentVersion, cfg: dict, active: bool, stop=None, background: bool = False) -> int:
-    """(Re)write a version's points. Returns the number of chunks indexed. `background`: Reindex,
-    in small embedding batches (embeddings.embed)."""
+    """(Re)write a version's points. Returns the number of chunks indexed. `background`: in small
+    embedding batches, so chat questions do not wait behind it (embeddings.embed)."""
     chunks = db.scalars(select(Chunk).where(Chunk.version_id == version.id).order_by(Chunk.ordinal)).all()
     vector_index.delete_version(version.tenant_id, version.id)
     if not chunks:
