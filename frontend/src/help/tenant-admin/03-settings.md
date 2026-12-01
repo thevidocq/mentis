@@ -31,7 +31,7 @@ Empty by default: the platform value (8, set by the operator) applies. For each 
 
 More passages mean slightly slower and more expensive answers. Use **Test a question** on a document to see which passages a question finds.
 
-Passages are found by meaning. Words that have little meaning for the search but identify one passage (a command flag such as `-PurgeType HardDelete`, a host name, an IP address, a rule or ticket ID, "syslog") are also looked up as written: up to 3 passages that contain the rarest of them are added to the ones above. A word found in many of the customer's passages ("firewall") is ignored. Nothing to set; the platform administrator can change the number (`MENTIS_CHAT_EXACT_PASSAGES`).
+Passages are found **by meaning and by words** together (hybrid search). The search by meaning finds "who do I call at night" in "on-call contacts"; the search by words finds what has little meaning but identifies one passage: a command flag such as `-PurgeType HardDelete`, a host name, an IP address, a rule or ticket ID, an acronym. Words that appear in many of your passages count little, rare ones count a lot. The two rankings are merged, nothing to set. **Test a question** shows for each passage whether it was found by meaning, by words, or both.
 
 ## Questions that ask several things
 

@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.core import db as db_module
 from app.models import Chunk, DocumentVersion, VersionPage
-from app.services import storage, vector_index
+from app.services import lexical, storage, vector_index
 from tests import samples
 from tests.conftest import run_jobs
 from tests.test_documents import _docx_variant, _tenant, _upload
@@ -61,7 +61,7 @@ def test_sweep_removes_only_leftovers(super_admin):
     ghost_version, ghost_tenant = uuid.uuid4(), uuid.uuid4()
     store.put(f"tenants/{t['id']}/versions/{ghost_version}/original.pdf", b"x", "application/pdf")
     store.put(f"tenants/{ghost_tenant}/versions/{uuid.uuid4()}/original.pdf", b"x", "application/pdf")
-    vector_index.upsert_chunks(t["id"], uuid.uuid4(), ghost_version, False, [(uuid.uuid4(), [0.1] * len(_any_vector(t["id"])))])
+    vector_index.upsert_chunks(t["id"], uuid.uuid4(), ghost_version, False, [(uuid.uuid4(), [0.1] * len(_any_vector(t["id"])), lexical.document_vector("x"))])
     kept = set(_keys(f"tenants/{t['id']}/"))
 
     r = super_admin.post("/api/platform/retention/purge").json()
@@ -76,8 +76,9 @@ def test_sweep_removes_only_leftovers(super_admin):
 
 def _any_vector(tenant_id):
     c = vector_index.client()
-    p, _ = c.scroll(vector_index.collection_name(tenant_id), limit=1, with_vectors=True)
-    return p[0].vector
+    p, _ = c.scroll(vector_index.collection_name(tenant_id), limit=1, with_vectors=[""])
+    v = p[0].vector
+    return v.get("") if isinstance(v, dict) else v  # the dense vector (the BM25 one is sparse)
 
 
 def test_old_versions_retention(super_admin):

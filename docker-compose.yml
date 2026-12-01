@@ -104,7 +104,6 @@ services:
       MENTIS_AUTH_RATE_PER_MINUTE: ${MENTIS_AUTH_RATE_PER_MINUTE:-30}
       MENTIS_CHAT_PASSAGES: ${MENTIS_CHAT_PASSAGES:-8}
       MENTIS_CHAT_MIN_SCORE: ${MENTIS_CHAT_MIN_SCORE:-0.3}
-      MENTIS_CHAT_EXACT_PASSAGES: ${MENTIS_CHAT_EXACT_PASSAGES:-3}
     # Lets AI providers reach a model server on the host (e.g. Ollama at http://host.docker.internal:11434/v1).
     extra_hosts:
       - "host.docker.internal:host-gateway"

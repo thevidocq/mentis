@@ -20,7 +20,7 @@ from app.models import (
     VersionPage,
     VersionStatus,
 )
-from app.services import diversity, embeddings, exact_search, indexing, vector_index
+from app.services import diversity, embeddings, indexing, lexical, vector_index
 
 
 @dataclass
@@ -38,6 +38,7 @@ class Passage:
     heading: str | None
     text: str
     chunk_id: uuid.UUID | None = None
+    keywords: bool = False  # found by its words (BM25), not only by meaning
 
 
 def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[Passage]:
@@ -68,8 +69,8 @@ def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[
 
 def _vector(hit) -> list[float] | None:
     v = getattr(hit, "vector", None)
-    if isinstance(v, dict):  # named vectors: the collection has one
-        v = next(iter(v.values()), None)
+    if isinstance(v, dict):  # named vectors: the dense one is "" (the BM25 one is sparse)
+        v = v.get("", next(iter(v.values()), None))
     return list(v) if isinstance(v, list | tuple) and v else None
 
 
@@ -80,66 +81,111 @@ def _in_use(db: Session, tenant_id: uuid.UUID) -> list[uuid.UUID]:
         DocumentVersion.status == VersionStatus.READY)))
 
 
+RRF_K = 60  # Reciprocal Rank Fusion constant (Cormack, Clarke & Büttcher, SIGIR 2009)
+
+
+def fuse(rankings: list[list[str]]) -> dict[str, float]:
+    """Reciprocal Rank Fusion: each list adds 1 / (RRF_K + rank) to the items it ranks. The standard
+    way to merge a search by meaning and a search by words, whose scores are not comparable."""
+    out: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, key in enumerate(ranking, start=1):
+            out[key] = out.get(key, 0.0) + 1.0 / (RRF_K + rank)
+    return out
+
+
+def _hybrid(tid, queries: list[str], query_vectors: list[list[float]], limit: int, min_score: float, *,
+            with_vectors: bool = False, **where) -> tuple[list[list[str]], dict[str, object], dict[str, float], set[str]]:
+    """One tenant, each query by meaning and by words (BM25): the rankings to fuse, the hits by chunk,
+    the best similarity of each chunk found by meaning, and the chunks found by words."""
+    rankings, hits, dense, words = [], {}, {}, set()
+    for text, vector in zip(queries, query_vectors, strict=True):
+        found = [h for h in vector_index.search(tid, vector, limit=limit, with_vectors=with_vectors, **where)
+                 if h.score >= min_score and h.payload and h.payload.get("chunk_id")]
+        by_words = [h for h in vector_index.keyword_search(tid, lexical.query_vector(text), limit=limit,
+                                                           with_vectors=with_vectors, **where)
+                    if h.payload and h.payload.get("chunk_id")]
+        for group, is_words in ((found, False), (by_words, True)):
+            ranking = []
+            for h in group:
+                key = str(uuid.UUID(h.payload["chunk_id"]))
+                ranking.append(key)
+                hits.setdefault(key, h)
+                if _vector(h) is not None and _vector(hits[key]) is None:
+                    hits[key] = h
+                if is_words:
+                    words.add(key)
+                else:
+                    dense[key] = max(dense.get(key, 0.0), h.score)
+            rankings.append(ranking)
+    return rankings, hits, dense, words
+
+
+def _fused_passages(db: Session, rankings, hits, dense, words, *, active_only: bool, version_id=None):
+    """The passages in fused order, each with its similarity (0 when found by words only), its
+    fused relevance (0-1) and its dense vector."""
+    fused = fuse(rankings)
+    if not fused:
+        return [], [], []
+    top = max(fused.values())
+    points = [SimpleNamespace(payload={"chunk_id": k}, score=round(dense.get(k, 0.0), 4)) for k in fused]
+    passages = _passages(db, points, active_only=active_only, version_id=version_id)
+    for p in passages:
+        p.keywords = str(p.chunk_id) in words
+    passages.sort(key=lambda p: fused[str(p.chunk_id)], reverse=True)
+    return (passages, [fused[str(p.chunk_id)] / top for p in passages],
+            [_vector(hits[str(p.chunk_id)]) for p in passages])
+
+
 def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | list[str], limit: int = 8,
-                   min_score: float = 0.0, variety: str = "off", exact: int = 0) -> list[Passage]:
+                   min_score: float = 0.0, variety: str = "off") -> list[Passage]:
     """Active documents of the given tenants (the caller decides which tenants, e.g. customer + General).
 
-    `question`: one query, or several (a follow-up alone and with the previous question): each
-    passage keeps its best score, so a follow-up finds its passages and a new question is not
-    pulled towards the previous one.
+    Hybrid search: by meaning (the embedding model) and by words (BM25, services/lexical), merged by
+    Reciprocal Rank Fusion. A passage found only by words (a command flag, a host, an ID, an
+    acronym) comes in even with a low similarity; `min_score` applies to the search by meaning.
+    `question`: one query, or several (a follow-up alone, with the previous question, with the start
+    of the previous answer): every ranking of every query is fused, so a follow-up finds its
+    passages and a new question is not pulled towards the previous one.
     `variety` ("off" | "normal" | "high"): with "normal" or "high", more candidates are read and the
     `limit` passages are chosen to be relevant and different from each other (services/diversity),
     so a question asking two things finds passages for both.
-    `exact`: at most this many passages more, that contain the question's rare words as written
-    (a command flag, a host name, "syslog": services/exact_search) and the vector search missed.
     """
     cfg = embeddings.get_config(db)
     indexing.check_ready(db, cfg)  # another model's index, or one being rebuilt, would answer wrong
     queries = [question] if isinstance(question, str) else list(dict.fromkeys(question))
     query_vectors = embeddings.embed(cfg, queries)
     pool = diversity.pool_size(limit, variety)
-    best, vectors = {}, {}
-    all_in_use: list[uuid.UUID] = []
+    rankings, hits, dense, words = [], {}, {}, set()
     for tid in tenant_ids:
         in_use = _in_use(db, tid)
         if not in_use:
             continue
-        all_in_use += in_use
-        for vector in query_vectors:
-            for h in vector_index.search(tid, vector, limit=pool, with_vectors=pool > limit, version_ids=in_use):
-                if not (h.payload and h.payload.get("chunk_id")):
-                    continue
-                key = str(uuid.UUID(h.payload["chunk_id"]))
-                if key not in best or h.score > best[key].score:
-                    best[key] = h
-                    vectors[key] = _vector(h)
-    hits = list(best.values())
-    passages = [p for p in _passages(db, hits, active_only=True) if p.tenant_id in set(tenant_ids) and p.score >= min_score]
+        r, h, d, w = _hybrid(tid, queries, query_vectors, pool, min_score, with_vectors=pool > limit, version_ids=in_use)
+        rankings += r
+        hits.update({k: v for k, v in h.items() if k not in hits})
+        for k, v in d.items():
+            dense[k] = max(dense.get(k, 0.0), v)
+        words |= w
+    passages, relevance, vectors = _fused_passages(db, rankings, hits, dense, words, active_only=True)
+    keep = [i for i, p in enumerate(passages) if p.tenant_id in set(tenant_ids)]
+    passages, relevance, vectors = [passages[i] for i in keep], [relevance[i] for i in keep], [vectors[i] for i in keep]
     if pool <= limit:
-        chosen = passages[:limit]
-    else:
-        keep = diversity.select([p.score for p in passages], [vectors.get(str(p.chunk_id)) for p in passages], limit, variety)
-        chosen = [passages[i] for i in keep]
-    if exact > 0:
-        # A follow-up's subject may be only in the previous answer ("Who owns it?" after 172.16.30.5):
-        # the question's words first, then the last query's (the previous answer, when there is one).
-        words = queries[0] if len(queries) == 1 else f"{queries[0]}\n{queries[-1]}"
-        chosen += _exact(db, tenant_ids, all_in_use, words, exact, {p.chunk_id for p in chosen})
-    return complete_short(db, chosen)
+        return complete_short(db, passages[:limit])
+    chosen = diversity.select(relevance[:pool], vectors[:pool], limit, variety)
+    return complete_short(db, [passages[i] for i in chosen])
 
 
-def _exact(db: Session, tenant_ids: list[uuid.UUID], version_ids: list[uuid.UUID], question: str, limit: int,
-           chosen: set) -> list[Passage]:
-    """The passages with the question's rare words that the vector search did not choose."""
-    found = [(cid, w) for cid, w in exact_search.search(db, tenant_ids, version_ids, question, limit + len(chosen))
-             if cid not in chosen][:limit]
-    if not found:
-        return []
-    order = {cid: i for i, (cid, _) in enumerate(found)}
-    # Scored at the minimum: they come after the vector results, in their own order.
-    hits = [SimpleNamespace(payload={"chunk_id": str(cid)}, score=0.0) for cid, _ in found]
-    passages = [p for p in _passages(db, hits, active_only=True) if p.tenant_id in set(tenant_ids)]
-    return sorted(passages, key=lambda p: order[p.chunk_id])
+def search_version(db: Session, version: DocumentVersion, question: str, limit: int = 5) -> list[Passage]:
+    """One version, active or not: the preview's "test a question", with the chat's hybrid search."""
+    cfg = embeddings.get_config(db)
+    indexing.check_model(cfg)  # a question embedded with another model would match nothing sensible
+    vectors = embeddings.embed(cfg, [question])
+    # Passages with no real similarity are dropped unless their words match: the admin sees
+    # "nothing found" instead of noise.
+    r, h, d, w = _hybrid(version.tenant_id, [question], vectors, limit, 0.05, version_id=version.id)
+    passages, _, _ = _fused_passages(db, r, h, d, w, active_only=False, version_id=version.id)
+    return passages[:limit]
 
 
 SHORT_DOC_CHUNKS = 4      # a document of at most this many chunks ...
@@ -174,11 +220,3 @@ def complete_short(db: Session, passages: list[Passage]) -> list[Passage]:
     return out
 
 
-def search_version(db: Session, version: DocumentVersion, question: str, limit: int = 5) -> list[Passage]:
-    """One version, active or not: the preview's "test a question"."""
-    cfg = embeddings.get_config(db)
-    indexing.check_model(cfg)  # a question embedded with another model would match nothing sensible
-    [vector] = embeddings.embed(cfg, [question])
-    hits = vector_index.search(version.tenant_id, vector, limit=limit, version_id=version.id)
-    # Drop passages with no real similarity, so the admin sees "nothing found" instead of noise.
-    return [p for p in _passages(db, hits, active_only=False, version_id=version.id) if p.score > 0.05][:limit]

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Chunk, Document, DocumentVersion
-from app.services import embeddings, vector_index
+from app.services import embeddings, lexical, vector_index
 
 
 def document_title(name: str | None) -> str:
@@ -88,10 +88,11 @@ def index_version(db: Session, version: DocumentVersion, cfg: dict, active: bool
     if not chunks:
         return 0
     title = version_title(db, version)
-    vectors = embeddings.embed(cfg, [chunk_text_for_embedding(c, title) for c in chunks], stop=stop, retry=True,
-                               background=background)
+    texts = [chunk_text_for_embedding(c, title) for c in chunks]
+    vectors = embeddings.embed(cfg, texts, stop=stop, retry=True, background=background)
+    # The same text, by its words: the BM25 half of the hybrid search (services/lexical).
     vector_index.upsert_chunks(version.tenant_id, version.document_id, version.id, active,
-                               [(c.id, v) for c, v in zip(chunks, vectors, strict=True)])
+                               [(c.id, v, lexical.document_vector(t)) for c, v, t in zip(chunks, vectors, texts, strict=True)])
     if cfg["indexed_model"] != cfg["model"] or not cfg["indexed_dim"]:
         embeddings.record_index(db, cfg["model"], len(vectors[0]))
         cfg.update(indexed_model=cfg["model"], indexed_dim=len(vectors[0]))

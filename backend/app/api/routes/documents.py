@@ -143,7 +143,8 @@ class SearchIn(BaseModel):
 
 
 class PassageOut(BaseModel):
-    score: float
+    score: float           # similarity by meaning (0 when found by its words only)
+    keywords: bool = False  # found by its words too (BM25)
     page_index: int
     page_label: str
     heading: str | None
@@ -667,4 +668,5 @@ def test_question(tenant_id: uuid.UUID, version_id: uuid.UUID, body: SearchIn, r
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, public_message(e)) from None
     log_event(db, "document.test_question", actor=user, tenant_id=tenant.id, target=target,
               ip=client_ip(request), detail={"version": v.version})  # the question itself is not logged
-    return [PassageOut(score=p.score, page_index=p.page_index, page_label=p.page_label, heading=p.heading, text=p.text) for p in found]
+    return [PassageOut(score=p.score, keywords=p.keywords, page_index=p.page_index, page_label=p.page_label, heading=p.heading,
+                       text=p.text) for p in found]

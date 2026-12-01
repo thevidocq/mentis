@@ -147,7 +147,9 @@ Tenant Admins can download one document, or every document in use of a customer 
 
 The `api` container calls the LLM providers configured in **AI providers**. It needs outbound HTTPS to cloud providers (`api.anthropic.com`, `api.openai.com`). For a model server on the same host (Ollama, vLLM), use `http://host.docker.internal:<port>/v1` as Base URL; for one in another compose project, put it on a shared Docker network and use its service name.
 
-Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can override it in **Settings → Passages read per answer**) `MENTIS_CHAT_MIN_SCORE` (default 0.3) and `MENTIS_CHAT_EXACT_PASSAGES` (default 3: passages added because they contain the rare words of the question as written, such as a command flag or a host name; 0 turns it off), then `docker compose up -d api`.
+Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can override it in **Settings → Passages read per answer**) and `MENTIS_CHAT_MIN_SCORE` (default 0.3, applies to the search by meaning; passages found by their words are not filtered by it), then `docker compose up -d api`.
+
+The chat searches each customer's passages **by meaning and by words** (hybrid search: dense vectors from the embedding model plus BM25 keyword vectors, both in Qdrant, merged by Reciprocal Rank Fusion). After upgrading from a version before 0.7.8, run **Reindex everything** once (Administration → Embedding and Qdrant): collections built before have no keyword vectors and are searched by meaning only until then; the page says how many.
 
 ## Integrations
 
