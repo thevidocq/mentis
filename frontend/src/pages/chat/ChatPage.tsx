@@ -34,6 +34,13 @@ export function ChatPage() {
   const [pending, setPending] = useState<{ text: string; chat: string | undefined } | null>(null); // question waiting for its answer
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  // Scrolled up from the latest message: show the round "go to the bottom" button.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  const onScroll = useCallback(() => {
+    const el = scroller.current;
+    if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200);
+  }, []);
   const [drawer, setDrawer] = useState(false);
   const [sharing, setSharing] = useState(false);
   useEffect(() => { setSources(null); setSharing(false); }, [chatId]); // another chat: close the sources panel and the share dialog
@@ -73,7 +80,7 @@ export function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
 
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [chat?.messages.length, pending]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); onScroll(); }, [chat?.messages.length, pending, onScroll]);
 
   // An answer whose check (level 2) is still running: ask again until it is done (about 1-3 s).
   const checking = !!chat?.messages.some((m) => m.check?.level2 === "pending");
@@ -219,7 +226,8 @@ export function ChatPage() {
             </button>
           )}
         </header>
-        <div className="chat-scroll">
+        <div className={`chat-scroll-wrap${away ? " away" : ""}`}>
+        <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
           <div className="chat-thread">
             {messages.length === 0 && !pendingHere && !loadingChat && (
               <div className="chat-empty">
@@ -248,6 +256,12 @@ export function ChatPage() {
             {error && <div className="answer-error" role="alert"><Icon name="alert" /><div style={{ flex: 1 }}>{error}</div></div>}
             <div ref={end} />
           </div>
+        </div>
+          <div className="to-bottom-fade" aria-hidden="true" />
+          <button type="button" className="to-bottom" aria-label="Go to the latest message" title="Go to the latest message" tabIndex={away ? 0 : -1}
+            onClick={() => end.current?.scrollIntoView({ behavior: "smooth", block: "end" })}>
+            <Icon name="chevronDown" size={20} />
+          </button>
         </div>
         <div className="chat-bottom">
           <Composer scopes={scopes} scope={scope} locked={locked} disabled={!!pending || loadingChat || !!unavailable} disabledReason={unavailable}

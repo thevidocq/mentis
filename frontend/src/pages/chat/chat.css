@@ -26,8 +26,16 @@
 .shared-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, var(--surface)); }
 .shared-main { flex: 1; }
 /* The conversation sits on a slightly deeper tone than the page, so questions and answers stand out. */
-.chat-scroll { flex: 1; overflow-y: auto; min-height: 0; background: color-mix(in srgb, var(--bg) 72%, #000); }
-[data-theme="light"] .chat-scroll { background: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
+.chat-scroll-wrap { --chat-bg: color-mix(in srgb, var(--bg) 72%, #000); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+[data-theme="light"] .chat-scroll-wrap { --chat-bg: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
+.chat-scroll { flex: 1; overflow-y: auto; min-height: 0; background: var(--chat-bg); }
+/* "Go to the bottom": a soft glass circle over a fade, shown only when scrolled up. */
+.to-bottom-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; pointer-events: none; opacity: 0; transition: opacity .2s; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--chat-bg) 90%, transparent)); }
+.to-bottom { position: absolute; left: 50%; bottom: 14px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--text-muted); background: color-mix(in srgb, var(--surface-2) 55%, transparent); backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); box-shadow: 0 6px 20px -8px rgba(0,0,0,.55), 0 0 0 4px color-mix(in srgb, var(--surface-2) 18%, transparent); opacity: 0; pointer-events: none; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s, color .15s; }
+.to-bottom:hover { color: var(--text); }
+.chat-scroll-wrap.away .to-bottom-fade { opacity: 1; }
+.chat-scroll-wrap.away .to-bottom { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .to-bottom, .to-bottom-fade { transition: none; } }
 .chat-thread { max-width: 860px; margin: 0 auto; padding: 24px 32px 12px; display: flex; flex-direction: column; gap: 18px; }
 .chat-empty { margin: 8vh auto 0; max-width: 560px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .chat-empty p { margin: 0; }

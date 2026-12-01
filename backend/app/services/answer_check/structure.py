@@ -154,7 +154,8 @@ def _negation(statement: str, passages: list[str]) -> str | None:
     if best < 0.7:
         return None
     quote = f'"{piece.strip()[:160]}"'
-    if bool(_NEG.search(_CONDITION.sub(" ", statement))) != bool(_NEG.search(_CONDITION.sub(" ", piece))):
+    s_neg, p_neg = _CONDITION.sub(" ", statement), _CONDITION.sub(" ", piece)
+    if bool(_NEG.search(s_neg)) != bool(_NEG.search(p_neg)) and _negated_shared(s_neg, p_neg):
         # "Do not reboot" and "rebooting is forbidden" agree: both say no.
         return f"the source says the opposite: {quote}"
     said, source = values._stems(statement), values._stems(piece)
@@ -165,6 +166,21 @@ def _negation(statement: str, passages: list[str]) -> str | None:
     if _ONLY.search(piece) and not _ONLY.search(statement) and not _NEG.search(statement):
         return f"the source allows it only in a narrower case: {quote}"
     return None
+
+
+def _negated_shared(statement: str, piece: str) -> bool:
+    """The "not" is about something both sides talk about: the words right after it on the negated
+    side are on the other side too. A row "... high impact but not yet confirmed. | ..." is not the
+    opposite of the clause "strongly suspected activity on relevant assets", which says nothing
+    about confirmation."""
+    negated, other = (statement, piece) if _NEG.search(statement) else (piece, statement)
+    theirs = values._stems(other)
+    for m in _NEG.finditer(negated):
+        tail = re.split(r"[.;|\n]", negated[m.end():m.end() + 60], maxsplit=1)[0]  # up to the end of its clause
+        after = [w for word in re.findall(r"\w+", tail) for w in values._stems(word) if len(w) > 3][:3]
+        if not after or any(w in theirs for w in after):
+            return True
+    return False
 
 
 def _cells(line: str) -> list[str]:

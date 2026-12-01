@@ -159,6 +159,8 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         return issues
     issues: list[dict] = []
     blank = names_blank(citations, names)
+    all_cited = {int(c["n"]): passages[int(c["n"])] for c in citations
+                 if isinstance(c, dict) and c.get("n") is not None and int(c["n"]) in passages}
     cited_texts = [passages[int(c["n"])] for c in citations if isinstance(c, dict) and int(c.get("n", 0)) in passages]
     for u in units_mod.split(content):
         statement = u.text or u.raw
@@ -195,7 +197,9 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
                                "statement": statement})
         elif _NOT_COVERED.search(plain) or units_mod.source_note(plain):
-            continue  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
+            continue
+        elif u.heading and len(plain.split()) <= 8 and not values.check(plain, all_cited, cited_texts):
+            continue  # a short heading ("P4 – Bassa") whose values are in the answer's sources: a topic  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
         elif values.extract(plain) or (not u.intro and u.block != "row"
                                          and (len(plain.split()) >= 6 or (len(plain.split()) >= 3 and ":" not in plain
                                                                             and not _all_words_cited(plain, cited_texts)))):
