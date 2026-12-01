@@ -40,7 +40,7 @@ export function ChatSidebar({ chats, query, onQuery, onNew, onRename, onDelete, 
   return (
     <aside className="sidebar chat-sidebar">
       <div className="brand" style={{ justifyContent: "space-between" }}>
-        <Brand />
+        <Brand version />
         <button className="icon-btn drawer-close" style={{ border: 0 }} aria-label="Close menu" onClick={onClose}><Icon name="x" /></button>
       </div>
       <div className="sidebar-block chat-tools">

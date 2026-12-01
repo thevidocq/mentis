@@ -61,9 +61,11 @@ function PlatformArea() {
 function TenantArea() {
   const { current, tenants, select, recent } = useCurrentTenant();
   const navigate = useNavigate();
+  const location = useLocation();
   const switcher = tenants.length > 1 ? (
     <CustomerSelect tenants={tenants} current={current} recent={recent}
-      onSelect={(id) => { select(id); navigate("/tenant/documents"); }} />
+      // Stay in the same section (Users stays Users); only a document or page of the other customer is left.
+      onSelect={(id) => { select(id); navigate(location.pathname.split("/").slice(0, 3).join("/") || "/tenant/documents"); }} />
   ) : undefined;
   return (
     <AdminShell eyebrow={tenants.length > 1 ? `Tenant · ${tenants.length}` : "Tenant"} title={current?.name ?? "My customer"} titleControl={switcher} nav={TENANT_NAV}>

@@ -30,7 +30,6 @@ export function SidebarFooter() {
           <Icon name="logout" size={16} />
         </button>
       </div>
-      <div className="release-line muted">Mentis {__APP_VERSION__}</div>
     </div>
   );
 }

@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-01
+
+### Changed
+- The Mentis version is shown small in the bottom-right corner of the logo bar, just above its border; MENTIS stays aligned with the logo (it was at the bottom of the menu).
+
+### Fixed
+- **Changing customer in the admin area always opened Documents**: from Users, LLM, Integrations or Settings the page now stays in the same section for the customer chosen (only an open document or preview of the other customer is left). Found in the interaction audit of 1 Dec (Users, invitations, LLM, Integrations, chat search, rename, share and unshare, delete, account, help: no other problem found).
+
 ## [0.7.2] - 2026-12-01
 
 ### Fixed

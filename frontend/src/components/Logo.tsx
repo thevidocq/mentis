@@ -8,11 +8,15 @@ export function LogoIcon({ size = 30 }: { size?: number }) {
   );
 }
 
-export function Brand() {
+/** Logo and name; in the menu (`version`), the version too, small, in the bottom-right corner of the brand bar. */
+export function Brand({ version = false }: { version?: boolean }) {
   return (
-    <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
-      <LogoIcon />
-      <span className="brand-name">MENTIS</span>
-    </div>
+    <>
+      <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+        <LogoIcon />
+        <span className="brand-name">MENTIS</span>
+      </div>
+      {version && <span className="brand-version muted">v{__APP_VERSION__}</span>}
+    </>
   );
 }
