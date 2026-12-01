@@ -27,8 +27,12 @@ function stateText(v: Ver): { text: string; tone: string } {
 }
 
 function ago(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days < 1) return "today";
+  // Calendar days: uploaded yesterday evening is "1 day", not "today".
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const at = new Date(iso);
+  if (at >= midnight) return "today";
+  const days = Math.ceil((midnight.getTime() - at.getTime()) / 86_400_000);
   if (days < 45) return `${days} ${days === 1 ? "day" : "days"}`;
   const months = Math.round(days / 30);
   return months < 18 ? `${months} months` : `${Math.round(days / 365)} years`;

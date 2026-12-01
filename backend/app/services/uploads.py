@@ -159,7 +159,7 @@ def _check_text(data: bytes, file_type: str) -> None:
 
 
 def _check_image(data: bytes, file_type: str) -> None:
-    from app.ingestion.images import MAX_IMAGE_PIXELS, image_size
+    from app.ingestion.imagesize import MAX_IMAGE_PIXELS, image_size  # no Pillow in the API image
 
     try:
         width, height = image_size(data, file_type)

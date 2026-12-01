@@ -159,7 +159,8 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
         {loadError && <div className="error doc-error" role="alert">{loadError}</div>}
         {exportError && <div className="error doc-error" role="alert">{exportError}</div>}
         {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
-        <DocList docs={docs ?? []} selected={doc?.id ?? null} onSelect={(id) => select(id)} onOverview={() => select(null)} onBulk={bulk} />
+        {docs ? <DocList docs={docs} selected={doc?.id ?? null} onSelect={(id) => select(id)} onOverview={() => select(null)} onBulk={bulk} />
+          : !loadError && <p className="muted small doc-empty">Loading documents…</p>}
         <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
       </aside>
       {doc ? (

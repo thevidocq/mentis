@@ -7,7 +7,7 @@ import io
 
 from PIL import Image
 
-from app.ingestion.images import MAX_IMAGE_PIXELS
+from app.ingestion.imagesize import MAX_IMAGE_PIXELS
 from app.ingestion.ocr import ocr_image
 from app.ingestion.text import markdown_table, normalize_text
 from app.ingestion.types import ExtractedPage, ParseLimits, ParseResult

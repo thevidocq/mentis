@@ -198,7 +198,7 @@ def test_the_chat_answers_in_blocks_end_to_end(super_admin, fake_llm):
 
 def test_the_section_heading_is_part_of_the_passage_the_check_reads():
     from app.services.answer import checked_text
-    passage = checked_text("Collect source IP, destination IP and port from SecurityEvent.",
+    passage = checked_text("Collect source IP, destination IP and port from SecurityEvent.", "uc_rdp.json",
                            "Remote Desktop Network Brute force (ASIM Network Session schema)")
     content = "Per un attacco di brute force su Remote Desktop, raccogliere IP sorgente e destinazione [1]."
     assert answer_check.level1(content, [{"n": 1}], {1: passage}) == []
@@ -231,3 +231,13 @@ def test_a_priority_in_a_cited_sentence_about_what_is_missing_names_the_topic():
     assert answer_check.level1(content, citations, {1: "Chiusura: verificare attività correlate."}, names=["Customer #2"]) == []
     # A priority stated as a fact is still checked.
     assert answer_check.level1("Il ransomware è un P1 [1].", citations, {1: "Ransomware: priorità P2."})
+
+
+def test_a_command_wrapped_over_two_pdf_lines_is_the_same_command():
+    passage = ("Comando di isolamento: Invoke-MdeIsolation -DeviceName AUD-WS-017 -IsolationType\nFull\n"
+               "2. Comunicazione")
+    content = "Isolare l'host [1]:\n\n```\nInvoke-MdeIsolation -DeviceName AUD-WS-017 -IsolationType Full\n```"
+    assert answer_check.level1(content, [{"n": 1}], {1: passage}) == []
+    # A flag the passage does not have is still caught.
+    bad = content.replace("Full", "Full -Force")
+    assert [i["text"] for i in answer_check.level1(bad, [{"n": 1}], {1: passage})] == ["-Force"]

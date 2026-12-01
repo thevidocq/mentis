@@ -1,7 +1,7 @@
 import type { DocPage, DocVersion } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { Markdown } from "../../components/Markdown";
-import { isBusy } from "./status";
+import { isBusy, stopped } from "./status";
 
 const FLAG_LABEL: Record<string, string> = {
   empty: "No text", hidden_sheet: "Hidden sheet", low_confidence: "Low OCR confidence", merged_cells: "Merged cells", truncated: "Truncated",
@@ -56,7 +56,7 @@ function NotReady({ v, onRetry }: { v: DocVersion; onRetry: () => void }) {
       {isBusy(v) && <><span className="dots"><i /><i /><i /></span><p>Reading and indexing v{v.version}… The preview appears when it is done.</p></>}
       {v.status === "failed" && <>
         <span style={{ color: "var(--danger)" }}><Icon name="alert" size={22} /></span>
-        <p><strong>Processing of v{v.version} failed.</strong><br /><span className="muted">{v.error ?? "Unknown error."}</span></p>
+        <p><strong>Processing of v{v.version} {stopped(v) ? "was stopped" : "failed"}.</strong><br /><span className="muted">{v.error ?? "Unknown error."}</span></p>
         <button className="btn" onClick={onRetry}><Icon name="refresh" />Retry</button>
       </>}
     </div>
