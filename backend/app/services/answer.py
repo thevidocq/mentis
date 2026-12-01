@@ -162,11 +162,12 @@ def _cited(answer_text: str, passages) -> tuple[str, list[dict]]:
     return text, citations
 
 
-def checked_text(text: str, document: str | None, heading: str | None) -> str:
+def checked_text(text: str, document: str | None, heading: str | None, version: int | None = None) -> str:
     """A passage as the check reads it: with its document and section heading, which the model also
     read ("Remote Desktop Network Brute force" names the alert, "runbook_ransomware.pdf" what the
     passage is about)."""
-    head = [f"Document: {document}" if document else "", f"Section: {heading}" if heading else ""]
+    doc = f"{document} (version {version})" if document and version else document
+    head = [f"Document: {doc}" if doc else "", f"Section: {heading}" if heading else ""]
     return "\n".join([*(h for h in head if h), text])
 
 
@@ -305,7 +306,8 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         tenants=names or [scope_label],
         title=(title or question)[:60] if first else None,
         provider_name=used["name"], model=used["model"], latency_ms=latency,
-        passage_texts={i: checked_text(p.text, getattr(p, "document_name", None), getattr(p, "heading", None)) for i, p in enumerate(passages, start=1)}, used=used,
+        passage_texts={i: checked_text(p.text, getattr(p, "document_name", None), getattr(p, "heading", None),
+                                        getattr(p, "version", None)) for i, p in enumerate(passages, start=1)}, used=used,
         general_passages={i for i, p in enumerate(passages, start=1) if getattr(p, "is_general", False)},
         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
         passages=len(passages), searched=[str(t) for t in dict.fromkeys(p.tenant_id for p in passages)],

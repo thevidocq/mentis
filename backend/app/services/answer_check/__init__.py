@@ -120,12 +120,14 @@ GENERAL_ALIASES = ("General Knowledge Base", "Knowledge Base generale", "base di
 
 
 def names_blank(citations: list[dict], extra: list[str] | None = None):
-    """A function blanking the source labels of this answer in a statement: the customers' names and
-    the General Knowledge Base. "La documentazione di Acme Bank indica..." names where a fact comes
+    """A function blanking the source labels of this answer in a statement: the customers' names, the
+    General Knowledge Base and (in `extra`) the names of the documents cited. "La documentazione di Acme Bank indica..." names where a fact comes
     from: the name is in the passage's label, not in its text, and must not be checked as a value."""
     names = {str(c.get("tenant") or "").strip() for c in citations if isinstance(c, dict)} - {""}
     names |= {str(n).strip() for n in (extra or []) if str(n).strip()}  # the chat's customers, cited or not
     names |= set(GENERAL_ALIASES)
+    # A document's name is also written without its extension ("ScalpGuard Rapporto").
+    names |= {stem for n in names if re.search(r"\.\w{2,5}$", n) and len(stem := n.rsplit(".", 1)[0].strip()) > 3}
     if not names:
         return lambda text: text
     alts = [re.escape(n) for n in sorted(names, key=len, reverse=True)]

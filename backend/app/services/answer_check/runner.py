@@ -140,6 +140,13 @@ def _customer_names(db: Session) -> list[str]:
         return []
 
 
+def _with_documents(names: list[str], result) -> list[str]:
+    """The names of the documents cited are labels too ("ScalpGuard Rapporto.docx", "Procedura #2"):
+    a digit in them is not a value to check."""
+    docs = [c.get("document") for c in getattr(result, "citations", None) or [] if c.get("document")]
+    return list(dict.fromkeys([*names, *docs]))
+
+
 def before_save(db: Session, chat: Chat, question: str, first: bool, result, regenerate: Callable[[str], object]):
     """Returns (result to save, check, run level 2 later?). Only answers with status ok are checked."""
     if result.status != "ok":
@@ -147,7 +154,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     # Every customer's name is a label wherever it appears ("la documentazione di Customer #2 non..."),
     # also in an answer that cites only the General Knowledge Base: never a value to check.
     names = _customer_names(db)
-    result.source_names = names
+    result.source_names = _with_documents(names, result)
     tenant = _tenant(db, chat)
     mode = _mode(db, chat, tenant)
     cfg = _checker(db, tenant, result.used, chat) if mode != "off" else None
@@ -176,7 +183,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
             _log.warning("answer check: rewriting the answer failed", exc_info=True)
             second = None
         if second is not None:
-            second.source_names = names
+            second.source_names = _with_documents(names, second)
         if second is not None and second.status == "ok":
             l1b = _run_level1(second)
             l2b, state, verdict = _run_level2(cfg, second)

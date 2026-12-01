@@ -241,3 +241,19 @@ def test_a_command_wrapped_over_two_pdf_lines_is_the_same_command():
     # A flag the passage does not have is still caught.
     bad = content.replace("Full", "Full -Force")
     assert [i["text"] for i in answer_check.level1(bad, [{"n": 1}], {1: passage})] == ["-Force"]
+
+
+def test_document_names_are_labels_and_the_checker_sees_the_version():
+    """Production, 1 Dec: "ScalpGuard Rapporto.docx, versione 1" was "not supported": the checker did
+    not see the version the model read in the source."""
+    from app.services.answer import checked_text
+    from app.services.answer_check.runner import _with_documents
+
+    assert checked_text("Testo.", "ScalpGuard Rapporto.docx", None, 1).startswith("Document: ScalpGuard Rapporto.docx (version 1)")
+    result = type("R", (), {"citations": [{"n": 1, "document": "Procedura #7 escalation.docx"}]})()
+    names = _with_documents(["Customer #1"], result)
+    blank = answer_check.names_blank([], names)
+    assert blank("Secondo Procedura #7 escalation il contatto è Mario") == "Secondo il contatto è Mario"
+    # A digit in a cited document's name is not a value to check.
+    assert answer_check.level1("La Procedura #7 escalation.docx indica di chiamare Mario [1].", [{"n": 1}],
+                               {1: "Chiamare Mario."}, names=names) == []

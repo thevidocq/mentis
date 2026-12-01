@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-01
+
+### Fixed
+- **Document names are source labels, like customer names**: the names of the documents cited (also without extension) are blanked before checking, so a digit in "Procedura #7" or "v2" in a file name is never a value; in the chat they are shown in italics like customer names.
+- The checker reads each passage with its document **version** ("Document: ScalpGuard Rapporto.docx (version 1)"): "versione 1" in an answer was "not supported" (seen as analyst on 0.7.4).
+
 ## [0.7.4] - 2026-12-01
 
 ### Fixed
