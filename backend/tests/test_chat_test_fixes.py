@@ -167,3 +167,20 @@ def test_follow_up_exact_words_come_from_the_previous_answer(super_admin):
     queries = ["Who owns it?", "Which rule exposes it?\nWho owns it?", "Rule 101 allows traffic to 172.16.30.5 on port 443\nWho owns it?"]
     hits = retrieval.search_tenants(_db(), tid, queries, limit=1, exact=3)
     assert any("Team Web" in p.text for p in hits)
+
+
+def test_uncited_heading_value_from_another_cited_passage():
+    """"Contatto CISO per P1 nel weekend" over the contacts table [3]: P1 is in passage [1], cited in
+    the same answer, not in the table. It was "Value not in the sources"."""
+    blocks = fmt.blocks_of([
+        {"type": "paragraph", "sentences": [{"text": "Nei weekend il Service Manager non è reperibile: per le P1 si chiama direttamente il CISO.", "cite": [1]}]},
+        {"type": "heading", "text": "Contatto CISO per P1 nel weekend"},
+        {"type": "table", "columns": ["Campo", "Valore"], "rows": [{"cells": ["Telefono", "+39 02 5550 1101"], "cite": [3]}]},
+    ])
+    passages = {1: "Nei weekend il Service Manager non è reperibile: per le P1 si chiama direttamente il CISO.",
+                3: "| CISO | Laura Bianchi | +39 02 5550 1101 |"}
+    cits = [{"n": 1, "tenant": "Customer #2"}, {"n": 3, "tenant": "Customer #2"}]
+    assert answer_check.level1(fmt.render(blocks), cits, passages, units=units.from_blocks(blocks)) == []
+    # A value no cited passage gives is still reported.
+    blocks[1].sentences[0].text = "Contatto CISO per P3 nel weekend"
+    assert answer_check.level1(fmt.render(blocks), cits, passages, units=units.from_blocks(blocks))

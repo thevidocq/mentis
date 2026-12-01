@@ -195,6 +195,12 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
             own = {n: passages[n] for n in nums if n in passages}
             texts = list(own.values())
             found = values.check(plain, own, texts)
+            if found and not u.cites and u.scope:
+                # An uncited heading or lead line ("Contatto CISO per P1 nel weekend" over the contacts
+                # table) names its topic with words of the answer: a value in any passage the answer
+                # cites is not invented. A value in none of them still is.
+                anywhere = {i.get("text") for i in values.check(plain, all_cited, cited_texts)}
+                found = [i for i in found if i.get("text") in anywhere]
             if _NOT_COVERED.search(plain) or units_mod.absence(plain):
                 # "The documentation does not cover closing a P1 ...": the priority names the topic.
                 found = [i for i in found if i.get("value_kind") != "priority"]
