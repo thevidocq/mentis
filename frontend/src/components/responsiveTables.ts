@@ -1,5 +1,5 @@
 // On small screens tables are shown as one card per row (see base.css). Each cell gets the
-// text of its column header as data-label, so the card can show "Role: Analyst".
+// text of its column header as data-label, so the card can show "Role: User".
 // Done once for the whole app with a MutationObserver, so pages need no extra markup.
 
 function label(root: ParentNode) {

@@ -15,7 +15,7 @@ def _world(sa):
     alfa = _create_tenant(sa, "Cliente Alfa")
     _invite_and_accept(sa, "ta@example.com", "tenant_admin", alfa["id"])
     _invite_and_accept(sa, "ta2@example.com", "tenant_admin", alfa["id"])
-    _invite_and_accept(sa, "an@example.com", "analyst", alfa["id"])
+    _invite_and_accept(sa, "an@example.com", "user", alfa["id"])
     ta = new_client(sa.app)
     login(ta, "ta@example.com")
     return alfa, ta
@@ -63,7 +63,7 @@ def test_never_for_a_super_admin(super_admin):
     _invite_and_accept(super_admin, "root2@example.com", "super_admin")
     uid = _uid(super_admin, "root2@example.com")
     r = super_admin.put(f"/api/users/{uid}/mfa", json={"required": False})
-    assert r.status_code == 400 and "super-admin" in r.text
+    assert r.status_code == 400 and "Super Admin" in r.text
 
 
 def test_role_change_brings_the_authenticator_back(super_admin):

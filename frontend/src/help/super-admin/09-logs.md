@@ -1,6 +1,6 @@
 # Logs
 
-**Logs** is the single place for everything that happened on the platform. Only super-admins see it.
+**Logs** is the single place for everything that happened on the platform. Only Super Admins see it.
 
 ## What is recorded
 

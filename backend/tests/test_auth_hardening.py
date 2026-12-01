@@ -73,10 +73,10 @@ def test_expired_pending_invitation_does_not_block_a_new_one(super_admin):
     _invite_and_accept(super_admin, "ta@example.com", "tenant_admin", tenant_id=alfa["id"])
     ta = new_client(super_admin.app)
     login(ta, "ta@example.com")
-    r = super_admin.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "analyst",
+    r = super_admin.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "user",
                                                    "tenant_ids": [beta["id"]]})
     assert r.status_code == 201
-    body = {"email": "x@example.com", "full_name": "X", "role": "analyst", "tenant_ids": [alfa["id"]]}
+    body = {"email": "x@example.com", "full_name": "X", "role": "user", "tenant_ids": [alfa["id"]]}
     assert ta.post("/api/invitations", json=body).status_code == 409  # still pending, not theirs
     db = _db()
     db.execute(update(Invitation).where(Invitation.email == "x@example.com").values(expires_at=utcnow() - timedelta(hours=1)))
@@ -101,7 +101,7 @@ def test_password_reset_link_used_twice_in_parallel_works_once(super_admin, monk
     from app.models import PasswordReset
     from app.services import password_reset as reset_svc
 
-    _invite_and_accept(super_admin, "an@example.com", "analyst")
+    _invite_and_accept(super_admin, "an@example.com", "user")
     uid = next(u["id"] for u in super_admin.get("/api/users").json() if u["email"] == "an@example.com")
     token = super_admin.post(f"/api/users/{uid}/password-reset").json()["reset_url"].rsplit("/", 1)[1]
     anon = new_client(super_admin.app)
@@ -116,7 +116,7 @@ def test_invitation_accepted_twice_in_parallel_is_not_a_500(super_admin, monkeyp
     from app.services import invitations as inv_svc
     from app.services import users as user_rules
 
-    r = super_admin.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "analyst",
+    r = super_admin.post("/api/invitations", json={"email": "x@example.com", "full_name": "X", "role": "user",
                                                    "all_tenants": True})
     token = r.json()["invite_url"].rsplit("/", 1)[1]
     anon = new_client(super_admin.app)
@@ -127,7 +127,7 @@ def test_invitation_accepted_twice_in_parallel_is_not_a_500(super_admin, monkeyp
 
 
 def test_forgot_password_without_smtp_keeps_the_admin_link(super_admin):
-    _invite_and_accept(super_admin, "an@example.com", "analyst")
+    _invite_and_accept(super_admin, "an@example.com", "user")
     uid = next(u["id"] for u in super_admin.get("/api/users").json() if u["email"] == "an@example.com")
     r = super_admin.post(f"/api/users/{uid}/password-reset")
     assert r.json()["email_sent"] is False

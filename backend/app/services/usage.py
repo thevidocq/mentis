@@ -25,7 +25,7 @@ def _price(providers: dict[str, LlmProvider], name: str | None) -> tuple[float |
 
 
 def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UUID] | None = None) -> dict:
-    """Rows per (customer, provider). tenant_ids restricts to those customers (tenant admins)."""
+    """Rows per (customer, provider). tenant_ids restricts to those customers (Tenant Admins)."""
     stmt = select(AuditEvent).where(AuditEvent.action.in_(("chat.answered", "chat.checked", "integration.planned")), AuditEvent.ts >= since, AuditEvent.ts < until)
     if tenant_ids is not None:
         stmt = stmt.where(AuditEvent.tenant_id.in_(tenant_ids))

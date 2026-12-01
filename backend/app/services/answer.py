@@ -162,11 +162,12 @@ def _cited(answer_text: str, passages) -> tuple[str, list[dict]]:
     return text, citations
 
 
-def checked_text(text: str, document: str | None, heading: str | None) -> str:
+def checked_text(text: str, document: str | None, heading: str | None, version: int | None = None) -> str:
     """A passage as the check reads it: with its document and section heading, which the model also
     read ("Remote Desktop Network Brute force" names the alert, "runbook_ransomware.pdf" what the
     passage is about)."""
-    head = [f"Document: {document}" if document else "", f"Section: {heading}" if heading else ""]
+    doc = f"{document} (version {version})" if document and version else document
+    head = [f"Document: {doc}" if doc else "", f"Section: {heading}" if heading else ""]
     return "\n".join([*(h for h in head if h), text])
 
 
@@ -174,7 +175,7 @@ PASSAGE_SHOWN = 20_000  # characters of a cited passage kept for "Sources" (a ch
 
 
 def _shown(text: str) -> str:
-    """The passage as the model read it, so the analyst finds every cited value in it."""
+    """The passage as the model read it, so the User finds every cited value in it."""
     return text if len(text) <= PASSAGE_SHOWN else text[:PASSAGE_SHOWN] + " …"
 
 
@@ -273,8 +274,10 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         text, citations = _cited(answer_format.render(reply_data.blocks), passages)
         units = answer_check.units.from_blocks(reply_data.blocks)
     else:
-        markdown = reply_data.markdown if reply_data is not None else reply.text.strip()
-        text, citations = _cited(tidy(markdown), passages)
+        if reply_data is None:
+            reply_data = answer_format.loose(reply.text)  # Markdown, its trailing field lines taken off
+            reply_data.cut = reply.stop in llm_adapters.CUT
+        text, citations = _cited(tidy(reply_data.markdown), passages)
     flag = reply_data.not_found if reply_data is not None else False
     is_not_found = bool(flag) or not text.strip()
     if is_not_found and citations:
@@ -305,7 +308,8 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         tenants=names or [scope_label],
         title=(title or question)[:60] if first else None,
         provider_name=used["name"], model=used["model"], latency_ms=latency,
-        passage_texts={i: checked_text(p.text, getattr(p, "document_name", None), getattr(p, "heading", None)) for i, p in enumerate(passages, start=1)}, used=used,
+        passage_texts={i: checked_text(p.text, getattr(p, "document_name", None), getattr(p, "heading", None),
+                                        getattr(p, "version", None)) for i, p in enumerate(passages, start=1)}, used=used,
         general_passages={i for i, p in enumerate(passages, start=1) if getattr(p, "is_general", False)},
         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
         passages=len(passages), searched=[str(t) for t in dict.fromkeys(p.tenant_id for p in passages)],
@@ -400,7 +404,7 @@ def _bare(known, removed: str = "[link removed]"):
 
 
 def _missing_links(text: str, citations: list[dict]) -> list[tuple[str, str]]:
-    """Cited live records whose page the answer does not link: the analyst still gets one click."""
+    """Cited live records whose page the answer does not link: the User still gets one click."""
     out = []
     for c in citations:
         if c.get("kind") == "integration" and c.get("url") and c["url"] not in text and (c["document"], c["url"]) not in out:

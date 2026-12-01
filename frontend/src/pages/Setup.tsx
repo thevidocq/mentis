@@ -40,7 +40,7 @@ export function Setup() {
           <div className="card-head"><h2>Setup on the server</h2></div>
           <div className="card-body stack">
             <p className="muted" style={{ margin: 0 }}>
-              No super-admin exists yet. For security, create it on the server, from the Mentis folder:
+              No Super Admin exists yet. For security, create it on the server, from the Mentis folder:
             </p>
             <pre className="code-block">docker compose exec api python -m app.cli create-admin</pre>
             <p className="muted small" style={{ margin: 0 }}>Then reload this page and sign in.</p>
@@ -57,7 +57,7 @@ export function Setup() {
       <form className="card auth-card" onSubmit={submit}>
         <div className="card-head"><h2>First-run setup</h2></div>
         <div className="card-body stack">
-          <p className="muted" style={{ margin: 0 }}>Create the super-admin account. This page is shown only once.</p>
+          <p className="muted" style={{ margin: 0 }}>Create the Super Admin account. This page is shown only once.</p>
           <label className="field">Full name
             <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} required autoFocus />
           </label>
@@ -66,7 +66,7 @@ export function Setup() {
           </label>
           <PasswordFields password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
           {error && <div className="error" role="alert">{error}</div>}
-          <button className="btn btn-primary" disabled={busy}>Create super-admin</button>
+          <button className="btn btn-primary" disabled={busy}>Create Super Admin</button>
         </div>
       </form>
     </div>

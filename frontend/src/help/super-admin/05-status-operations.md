@@ -14,7 +14,7 @@ Check that everything is up (after install or upgrade):
 ./check.sh
 ```
 
-Create the first super-admin, reset a user's 2FA or unlock an account from the command line (the **Users** page has unlock and 2FA reset too):
+Create the first Super Admin, reset a user's 2FA or unlock an account from the command line (the **Users** page has unlock and 2FA reset too):
 
 ```
 docker compose exec api python -m app.cli create-admin

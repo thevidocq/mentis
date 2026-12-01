@@ -18,9 +18,9 @@ export interface Group {
 }
 
 const LABELS: Record<string, string> = {
-  "super-admin": "Super-admin",
-  "tenant-admin": "Tenant admin",
-  analyst: "Analyst",
+  "super-admin": "Super Admin",
+  "tenant-admin": "Tenant Admin",
+  user: "User",
   everyone: "Everyone",
 };
 
@@ -35,12 +35,12 @@ function topicsOf(folder: string): Topic[] {
     }));
 }
 
-// Each profile sees its own guide plus the common topics; tenant admins also the analyst guide
-// (they use the chat). Super-admins see every guide, so they can support their users.
+// Each profile sees its own guide plus the common topics; Tenant Admins also the User guide
+// (they use the chat). Super Admins see every guide, so they can support their users.
 const AUDIENCES: Record<Role, string[]> = {
-  analyst: ["analyst", "everyone"],
-  tenant_admin: ["tenant-admin", "analyst", "everyone"], // tenant admins chat too: "Using the chat" is theirs as well
-  super_admin: ["super-admin", "everyone", "tenant-admin", "analyst"],
+  user: ["user", "everyone"],
+  tenant_admin: ["tenant-admin", "user", "everyone"], // Tenant Admins chat too: "Using the chat" is theirs as well
+  super_admin: ["super-admin", "everyone", "tenant-admin", "user"],
 };
 
 export function helpFor(role: Role): Group[] {

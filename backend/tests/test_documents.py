@@ -352,7 +352,7 @@ def test_tenant_admin_cannot_reach_other_tenant(super_admin):
 
 def test_analyst_has_no_document_access(super_admin):
     t = _tenant(super_admin)
-    r = super_admin.post("/api/invitations", json={"email": "an@example.com", "full_name": "An", "role": "analyst", "all_tenants": True})
+    r = super_admin.post("/api/invitations", json={"email": "an@example.com", "full_name": "An", "role": "user", "all_tenants": True})
     token = r.json()["invite_url"].rsplit("/", 1)[1]
     new_client(super_admin.app).post(f"/api/invitations/accept/{token}", json={"password": PASSWORD})
     an = new_client(super_admin.app)
@@ -471,7 +471,7 @@ def test_purge_removes_expired_sessions_and_old_invitations(super_admin):
     from app.models import AuthSession, Invitation
     from app.models.base import utcnow
 
-    super_admin.post("/api/invitations", json={"email": "old@example.com", "full_name": "Old", "role": "analyst"})
+    super_admin.post("/api/invitations", json={"email": "old@example.com", "full_name": "Old", "role": "user"})
     db = next(db_module.get_db())
     for s in db.query(AuthSession):
         s.expires_at = utcnow() - timedelta(hours=1)

@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 12
     # Set to False only for local HTTP testing; behind HTTPS keep True.
     cookie_secure: bool = True
-    # First super-admin from the browser. Off: use `python -m app.cli create-admin` on the server.
+    # First Super Admin from the browser. Off: use `python -m app.cli create-admin` on the server.
     web_setup: bool = False
     # Interactive API documentation at /api/docs (development only).
     api_docs: bool = False
@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     qdrant_api_key: str | None = None
 
     # Embeddings: any OpenAI-compatible /embeddings endpoint (TEI, Ollama, vLLM, OpenAI).
-    # These are the defaults; the super-admin can change them in the panel.
+    # These are the defaults; the Super Admin can change them in the panel.
     embedding_url: str = "http://embeddings/v1"
     embedding_model: str = "BAAI/bge-m3"
     embedding_api_key: str | None = None

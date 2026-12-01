@@ -25,9 +25,9 @@ def _user(sa, email, role, **kw):
 def _world(sa):
     _provider(sa)
     alfa, beta = _setup(sa)
-    owner = _user(sa, "owner@example.com", "analyst", tenant_ids=[alfa["id"]], all_tenants=False, name="Owner Name")
-    mate = _user(sa, "mate@example.com", "analyst", tenant_ids=[alfa["id"]], all_tenants=False)
-    other = _user(sa, "other@example.com", "analyst", tenant_ids=[beta["id"]], all_tenants=False)
+    owner = _user(sa, "owner@example.com", "user", tenant_ids=[alfa["id"]], all_tenants=False, name="Owner Name")
+    mate = _user(sa, "mate@example.com", "user", tenant_ids=[alfa["id"]], all_tenants=False)
+    other = _user(sa, "other@example.com", "user", tenant_ids=[beta["id"]], all_tenants=False)
     chat = owner.post("/api/chats", json={"tenant_id": alfa["id"], "message": "Who handles brute force escalation?"}).json()
     return alfa, beta, owner, mate, other, chat
 
@@ -117,9 +117,9 @@ def test_deleting_the_chat_deletes_its_links(super_admin, fake_llm):
 def test_all_customers_chat_needs_every_customer(super_admin, fake_llm):
     _provider(super_admin)
     alfa, beta = _setup(super_admin)
-    owner = _user(super_admin, "owner@example.com", "analyst", tenant_ids=[alfa["id"], beta["id"]], all_tenants=False)
-    only_alfa = _user(super_admin, "a@example.com", "analyst", tenant_ids=[alfa["id"]], all_tenants=False)
-    both = _user(super_admin, "ab@example.com", "analyst", tenant_ids=[alfa["id"], beta["id"]], all_tenants=False)
+    owner = _user(super_admin, "owner@example.com", "user", tenant_ids=[alfa["id"], beta["id"]], all_tenants=False)
+    only_alfa = _user(super_admin, "a@example.com", "user", tenant_ids=[alfa["id"]], all_tenants=False)
+    both = _user(super_admin, "ab@example.com", "user", tenant_ids=[alfa["id"], beta["id"]], all_tenants=False)
     ex = owner.post("/api/chats", json={"tenant_id": None, "message": "brute force escalation"}).json()
     tok = _token(owner.post(f"/api/chats/{ex['chat']['id']}/share").json()["url"])
     # The answer searched Alfa and Beta: whoever lacks one of them cannot open it.

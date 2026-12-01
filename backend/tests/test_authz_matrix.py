@@ -151,7 +151,7 @@ def _build(c: TestClient, fake: FakeLLM) -> World:
 
     clients = {"sa": sa, "anon": new_client(c.app)}
     for actor in ["ta_a", "ta_b", "ta_all", "an_a", "an_b", "an_g", "disabled"]:
-        role = "tenant_admin" if actor in TAS else "analyst"
+        role = "tenant_admin" if actor in TAS else "user"
         kw = ({"all_tenants": True, "tenant_ids": [t["G"]]} if actor == "ta_all"
               else {"tenant_ids": [t[k] for k in sorted(TICKED[actor])], "all_tenants": False})
         _invite_and_accept(sa, EMAILS[actor], role, name=f"User {actor}", **kw)
@@ -207,7 +207,7 @@ def _build(c: TestClient, fake: FakeLLM) -> World:
         inv_email[k] = f"pending-{k.lower()}@example.com"
         # For G: a tenant admin who will manage the General Knowledge Base.
         r = sa.post("/api/invitations", json={"email": inv_email[k], "full_name": "Pending",
-                                              "role": "tenant_admin" if k == "G" else "analyst", "tenant_ids": [t[k]]})
+                                              "role": "tenant_admin" if k == "G" else "user", "tenant_ids": [t[k]]})
         inv[k] = r.json()["id"]
 
     # One integration per customer (the General Knowledge Base has none).
@@ -499,7 +499,7 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     inv_create = []
     for a in ACTORS:
         for k in ["A", "B", "G", "all"]:
-            body = {"json": {"email": exist_email, "full_name": "X", "role": "analyst",
+            body = {"json": {"email": exist_email, "full_name": "X", "role": "user",
                              "tenant_ids": [] if k == "all" else [t[k]], "all_tenants": k == "all"}}
             if a in LOGGED_OUT:
                 exp = 401

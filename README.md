@@ -13,9 +13,9 @@ Mentis is a multi-tenant AI assistant for SOC analysts. It answers questions fro
 - **One knowledge base per customer**, plus a **General** one shared by all. Tenant isolation is enforced server-side.
 - **Documents**: PDF, Word, Excel, PowerPoint, Markdown, text, JSON, CSV/TSV, YAML (e.g. Sigma rules) and pictures (PNG, JPEG), with OCR for scans, screenshots and images. Versions, approval before publishing, a preview of each page and of the text Mentis read, documentation added from a link (web pages, GitHub files) and kept up to date on a schedule, and downloads as original, Markdown or JSON (one document, or all of a customer as a ZIP).
 - **AI providers**: Anthropic, OpenAI, vLLM (e.g. gpt-oss), Ollama, with the model picked from the list each provider offers. One LLM per customer with automatic fallback. Embeddings run locally (bge-m3), vectors are in Qdrant.
-- **Security**: mandatory 2FA, three roles with per-customer access (super-admin for the platform; tenant admins and analysts on the customers ticked for them), encrypted secrets, metadata-only logs.
+- **Security**: mandatory 2FA, three roles with per-customer access (Super Admin for the platform; Tenant Admins and Users on the customers ticked for them), encrypted secrets, metadata-only logs.
 - **Operations**: service status, Logs with CSV export and syslog forwarding to a SIEM, retention, LLM usage and cost per customer, backup/restore scripts, configuration export/import.
-- Tenant admins of one or more customers, with a customer selector.
+- Tenant Admins of one or more customers, with a customer selector.
 - Works from a phone: drawer menus, card tables, full-screen chat.
 - Light, Medium and Dark themes, plus in-app help for each profile.
 
@@ -35,8 +35,8 @@ The screenshots use fictional demo data.
 | ![LLM usage](docs/screenshots/llm-usage.png) LLM usage and cost per customer | ![Service status](docs/screenshots/service-status.png) Service status |
 | ![Logs](docs/screenshots/logs.png) Logs, metadata only for chats | ![Syslog](docs/screenshots/logs-syslog.png) Syslog forwarding to a SIEM |
 | ![Retention](docs/screenshots/retention.png) Retention | ![Configuration import](docs/screenshots/configuration-import.png) Configuration import with preview |
-| ![Invite with customers](docs/screenshots/users-invite-access.png) Invite: ticked customers, General by default, or all customers | ![Tenant admin invite](docs/screenshots/tenant-admin-invite.png) A tenant admin invites only with its own customers |
-| ![Analyst with one customer](docs/screenshots/analyst-one-customer.png) An analyst sees only its customers | ![LLM chosen by the super-admin](docs/screenshots/tenant-llm-locked.png) LLM locked by the super-admin, no costs for tenant admins |
+| ![Invite with customers](docs/screenshots/users-invite-access.png) Invite: ticked customers, General by default, or all customers | ![Tenant Admin invite](docs/screenshots/tenant-admin-invite.png) A Tenant Admin invites only with its own customers |
+| ![User with one customer](docs/screenshots/analyst-one-customer.png) A User sees only its customers | ![LLM chosen by the Super Admin](docs/screenshots/tenant-llm-locked.png) LLM locked by the Super Admin, no costs for Tenant Admins |
 | ![Account](docs/screenshots/account.png) Account and themes | |
 
 ### On a phone

@@ -18,7 +18,7 @@ _override: QdrantClient | None = None
 
 
 class VectorIndexError(RuntimeError):
-    """`public` marks a message safe to show to analysts and tenant admins."""
+    """`public` marks a message safe to show to Users and Tenant Admins."""
 
     def __init__(self, message: str, public: bool = False):
         super().__init__(message)

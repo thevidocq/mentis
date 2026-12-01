@@ -68,14 +68,14 @@ def user_count(db: Session, tenant: Tenant) -> int:
     """Users who see this tenant: ticked on their account, or with all customers."""
     ticked = select(user_tenants.c.user_id).where(user_tenants.c.tenant_id == tenant.id)
     return db.scalar(select(func.count()).select_from(User).where(
-        User.role.in_(["tenant_admin", "analyst"]), (User.id.in_(ticked)) | User.all_tenants.is_(True))) or 0
+        User.role.in_(["tenant_admin", "user"]), (User.id.in_(ticked)) | User.all_tenants.is_(True))) or 0
 
 
 def delete_tenant(db: Session, tenant: Tenant) -> None:
     """Remove a customer tenant and everything it owns.
 
     Documents, versions, pages, chunks and stored files go, and every chat scoped to it.
-    Tenant admins of this tenant only are deleted with their chats; admins of other tenants too
+    Tenant Admins of this tenant only are deleted with their chats; admins of other tenants too
     just lose this one. Pending invitations lose it, and are deleted when nothing is left.
     Its integrations (and their encrypted secrets) go too. Log events are kept (retention applies).
     """

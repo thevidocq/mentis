@@ -1,4 +1,4 @@
-"""First-run setup from the browser. Off by default: the first super-admin is created with
+"""First-run setup from the browser. Off by default: the first Super Admin is created with
 
     docker compose exec api python -m app.cli create-admin
 
@@ -28,7 +28,7 @@ def setup_status(db: Session = Depends(get_db)) -> SetupStatus:
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(auth_rate_limit)])
 def run_setup(body: SetupRequest, request: Request, db: Session = Depends(get_db)) -> UserOut:
     if not get_settings().web_setup:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Web setup is off. Create the first super-admin on the server: "
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Web setup is off. Create the first Super Admin on the server: "
                             "docker compose exec api python -m app.cli create-admin")
     try:
         admin = svc.create_first_admin(db, body.email, body.full_name, body.password)

@@ -18,7 +18,7 @@ Next to the customer, the **Knowledge Base** chip is on by default (✓). To ans
 
 ## Live data from the customer's tools (#)
 
-In a chat on **one customer**, Mentis can also read the customer's ticketing, EDR and identity tools (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID), if its tenant admin connected them.
+In a chat on **one customer**, Mentis can also read the customer's ticketing, EDR and identity tools (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID), if its Tenant Admin connected them.
 
 1. Type `#` (or click **Integrations** under the box) and pick one or more of the customer's integrations. The chip shows what is chosen; click it again to change the choice for the next questions.
 2. Ask as usual, for example *What is the status of INC0012345?*, *Open alerts on WS-042?* *Is there a procedure for the alert WB-14-20261126-00003?* or *Is mario.rossi@acme.com blocked, and where did he sign in from?*
@@ -37,9 +37,9 @@ The answer cites the records like documents: their numbers open the **Sources** 
 - Every statement ends with a number like **1**: click it to open the **Sources** panel on the right, on that passage. When several steps in a row come from the same passage, the number is shown once (on their heading, or on the last step). Several sources side by side show as one chip, for example **2–6**.
 - The small **Sources** button under the answer says how many documents and sections were used; click it to open the panel. It lists each document (with its version) and the cited sections; click a section to read the exact passage. The customer is shown only when the answer mixes customers or uses the General Knowledge Base. Close it with **×** or **Esc**. On a phone it fills the screen.
 - A customer's own procedure wins over the General Knowledge Base; when they differ, the answer says so.
-- **Not found**: if the documentation in use does not cover the question, Mentis says so and does not guess. Ask your tenant admin to add the missing procedure. A greeting gets a short guide to what you can ask, without the *Not found* badge.
+- **Not found**: if the documentation in use does not cover the question, Mentis says so and does not guess. Ask your Tenant Admin to add the missing procedure. A greeting gets a short guide to what you can ask, without the *Not found* badge.
 - **Not searched: <customer>** under an *All customers* answer: that customer chose its own AI model, and its documentation goes only to that model. Ask in a chat on that customer.
-- Under the answer: up to three **suggested questions** (one click asks them), thumbs up / thumbs down buttons to rate the answer, copy, and the name of the AI model that wrote it and of the one that checked it. *Self-checked* means the model that wrote the answer also checked it, a weaker check: it happens when the customer's own AI model is chosen and no checker is chosen for the customer (the customer's model comes before the default checker). A tenant admin or super-admin can choose a checker in the customer's AI settings.
+- Under the answer: up to three **suggested questions** (one click asks them), thumbs up / thumbs down buttons to rate the answer, copy, and the name of the AI model that wrote it and of the one that checked it. *Self-checked* means the model that wrote the answer also checked it, a weaker check: it happens when the customer's own AI model is chosen and no checker is chosen for the customer (the customer's model comes before the default checker). A Tenant Admin or Super Admin can choose a checker in the customer's AI settings.
 
 ## The answer check
 
@@ -101,8 +101,8 @@ The chat fills the screen. The ☰ button at the top left opens the history; **+
 
 ## When something goes wrong
 
-- **The answer could not be generated**: the AI model or the document search did not respond. Click **Retry**. If it keeps failing, tell your administrator: the technical cause is in the super-admin's Logs.
+- **The answer could not be generated**: the AI model or the document search did not respond. Click **Retry**. If it keeps failing, tell your administrator: the technical cause is in the Super Admin's Logs.
 - **This customer is no longer available**: the customer was disabled, deleted or removed from your account. Start a new chat.
 - **This answer is hidden**: the answer used the documentation of a customer that is no longer assigned to you. Your question stays; the answer, its sources and suggestions do not.
 - **This answer was removed**: a document or version it used (cited or only read) was deleted or removed by retention (a document uploaded by mistake, for example), also while the answer was being written, or its customer was deleted. In a shared chat the viewer sees the same note; an exchange that used a deleted customer is left out of the shared chat, with its question. Your question stays; ask again to get an answer from the documents in use.
-- **Integrations** is greyed out: the chat is on several customers, or the customer has no integration yet (ask your tenant admin).
+- **Integrations** is greyed out: the chat is on several customers, or the customer has no integration yet (ask your Tenant Admin).

@@ -22,7 +22,7 @@ _log = logging.getLogger("mentis.worker")
 
 
 class StorageUnavailable(RuntimeError):
-    """MinIO failed while processing; the message is safe to show to tenant admins."""
+    """MinIO failed while processing; the message is safe to show to Tenant Admins."""
 
 
 def ingest_version(version_id: str) -> None:
@@ -156,7 +156,7 @@ def _stopped(db, version_id: str) -> bool:
 
 
 def _user_message(e: Exception) -> str:
-    # Shown to tenant admins: no service address or raw reply (the log event keeps the cause).
+    # Shown to Tenant Admins: no service address or raw reply (the log event keeps the cause).
     if isinstance(e, embeddings.EmbeddingError | vector_index.VectorIndexError):
         return f"Indexing failed: {public_message(e)}"
     text = str(e) or e.__class__.__name__
@@ -190,7 +190,7 @@ def recover_interrupted() -> None:
     """At worker start: a reindex or reprocessing left "running" by a worker that stopped (a restart,
     an upgrade) never finishes on its own, and the admin page would wait for it for hours. A
     reprocessing continues where it stopped (its remaining work is saved); a reindex is reported as
-    interrupted, so a super-admin starts it again (answers stay paused if it had cleared the index)."""
+    interrupted, so a Super Admin starts it again (answers stay paused if it had cleared the index)."""
     from app.models import PlatformSetting
 
     db = next(get_db())

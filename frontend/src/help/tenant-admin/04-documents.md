@@ -1,6 +1,6 @@
 # Documents
 
-Upload your customer's procedures, escalation matrices, runbooks and playbooks. Mentis reads them, indexes them and finds the passages that answer analysts' questions.
+Upload your customer's procedures, escalation matrices, runbooks and playbooks. Mentis reads them, indexes them and finds the passages that answer Users' questions.
 
 ## The page
 
@@ -21,7 +21,7 @@ Accepted: **PDF, DOCX, PPTX, XLSX, Markdown (.md, .markdown), plain text (.txt, 
 - **Markdown** (exports of wikis such as Confluence, Notion, GitHub): one section per top-level heading; must be UTF-8 text.
 - **JSON**: a file downloaded from Mentis as JSON (Documents → download → JSON) is read back with its own pages, so documentation moves between customers or installations as it was. Any other JSON (contact lists, escalation matrices exported from a tool) becomes readable text: one section per top-level key or per item, lists of records as tables. It must be valid UTF-8 JSON.
 - **CSV / TSV** (contact lists, escalation matrices, shifts exported from Excel or a tool): read as one table, like an Excel sheet. Comma, semicolon, pipe and tab separators are recognised; a file without a consistent separator is read as one column of lines. Save as **CSV UTF-8**; up to 5,000 rows and 500 columns are read. In TSV, quotes are plain text.
-- **YAML** (`.yaml`, `.yml`: Sigma rules, SOAR playbooks, configurations): one section per YAML document (separated by `---`), named after its `title`, `name` or `id`; the text is kept exactly as written, so analysts can ask what a rule detects. Comments are kept with the document they precede. Must be valid UTF-8 YAML, at most 200,000 values.
+- **YAML** (`.yaml`, `.yml`: Sigma rules, SOAR playbooks, configurations): one section per YAML document (separated by `---`), named after its `title`, `name` or `id`; the text is kept exactly as written, so Users can ask what a rule detects. Comments are kept with the document they precede. Must be valid UTF-8 YAML, at most 200,000 values.
 - **Pictures** (PNG, JPEG: screenshots of a matrix, photos of a procedure, diagrams with text): read with OCR like a scanned page, with the confidence score; the picture is shown in the preview. At most 50 million pixels (e.g. 7000 × 7000). Check the **Text read** tab: OCR can misread small or blurred text. A picture with no readable text (a photo, a diagram without labels) ends as **Failed**: Mentis answers from text only.
 
 Refused, with the reason shown:
@@ -105,11 +105,11 @@ Text inside images in slides (screenshots, diagrams) is read with OCR and shown 
 
 ## Test a question
 
-In **Test a question**, type a question an analyst would ask (for example "who is the on-call contact for high severity?") and select **Find passages**. Mentis shows the passages of the version on screen it would use, with the page and how well they match. Select the page button to open it in the preview.
+In **Test a question**, type a question a User would ask (for example "who is the on-call contact for high severity?") and select **Find passages**. Mentis shows the passages of the version on screen it would use, with the page and how well they match. Select the page button to open it in the preview.
 
 - Use it before approving a new version, to check that the important answers are found.
 - If nothing relevant comes back, the text may be poorly read (check the warnings) or the answer is not in the document.
-- It works on pending versions too; analysts only ever get answers from the version in use.
+- It works on pending versions too; Users only ever get answers from the version in use.
 
 ## Approval before publishing
 

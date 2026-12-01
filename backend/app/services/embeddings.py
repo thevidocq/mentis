@@ -22,7 +22,7 @@ _override: Embedder | None = None
 
 
 class EmbeddingError(RuntimeError):
-    """`public` marks a message safe to show to analysts and tenant admins (no URL, no service reply)."""
+    """`public` marks a message safe to show to Users and Tenant Admins (no URL, no service reply)."""
 
     def __init__(self, message: str, public: bool = False):
         super().__init__(message)
@@ -30,7 +30,7 @@ class EmbeddingError(RuntimeError):
 
 
 class EmbeddingSettingRefused(ValueError):
-    """A change of the embedding settings that is not allowed (shown to the super-admin)."""
+    """A change of the embedding settings that is not allowed (shown to the Super Admin)."""
 
 
 MAX_DIM = 8192           # no embedding model has more dimensions

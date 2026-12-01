@@ -30,7 +30,10 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
   // Source labels shown in italics: the answer's sources and every customer the user sees, so a
   // customer named in an answer that cites only the General Knowledge Base is a label too.
   const { tenants } = useCurrentTenant();
-  const names = [...m.tenants, ...tenants.map((t) => t.name)];
+  // Source labels, in italics in the text: customers and the documents cited (also without extension).
+  const docs = (m.citations ?? []).map((c) => c.document).filter(Boolean);
+  const names = [...m.tenants, ...tenants.map((t) => t.name), ...docs,
+    ...docs.map((d) => d.replace(/\.\w{2,5}$/, "")).filter((d) => d.length > 3)];
   const [copied, setCopied] = useState(false);
   // [n] in the text: open the sources panel on that section.
   const toggle = (n: number) => onSources(n);

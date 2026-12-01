@@ -1,7 +1,7 @@
 """Chats: each user sees only their own. The customer scope is chosen with the first message and never changes.
 
-Who can chat: analysts and tenant admins, on the customers assigned to them (or "All customers");
-super-admins have no chat.
+Who can chat: Users and Tenant Admins, on the customers assigned to them (or "All customers");
+Super Admins have no chat.
 Log events carry metadata only, never questions or answers.
 """
 
@@ -46,8 +46,8 @@ from app.services.vector_index import VectorIndexError
 
 _log = logging.getLogger("mentis.chats")
 router = APIRouter(prefix="/chats", tags=["chats"])
-# Super-admins manage the platform: no chat, no customer content.
-readers = require_roles(Role.TENANT_ADMIN, Role.ANALYST)
+# Super Admins manage the platform: no chat, no customer content.
+readers = require_roles(Role.TENANT_ADMIN, Role.USER)
 
 MAX_QUESTION = 4000
 
@@ -237,7 +237,7 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
         content += "\n\nOpen: " + " · ".join(f"[{label.replace('[', '(').replace(']', ')')}]({url})"
                                            for label, url in result.live_links)
     if result.cut and result.status == "ok":  # after the check: a note, not a statement to verify
-        content += "\n\n*The answer was cut at the length limit of the AI provider. Ask for the rest, or ask a super-admin to raise Max answer tokens.*"
+        content += "\n\n*The answer was cut at the length limit of the AI provider. Ask for the rest, or ask a Super Admin to raise Max answer tokens.*"
     if result.live_notes:
         content += "\n\n" + "\n".join(f"*{n}*" for n in result.live_notes)
     a = ChatMessage(chat_id=chat.id, role="assistant", content=content, status=result.status,

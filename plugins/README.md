@@ -18,4 +18,4 @@ Each integration (ticketing, EDR, SIEM, identity) is a plugin in its own folder,
 - Never call the network yourself: use `ctx.http`. The core refuses writes, other addresses and redirects, and caps time, requests and size.
 - Errors: raise `ConnectorError`; use `status_error()` so reply bodies (which may echo secrets) never reach messages.
 - Tests in `<plugin>/tests/`, with the `fake_http` fixture of `plugins/conftest.py`. Run all of them with `python -m pytest plugins/`.
-- Added through pull requests and shipped with releases. Write the tenant admin's setup notes in `frontend/src/help/tenant-admin/06-integrations.md`.
+- Added through pull requests and shipped with releases. Write the Tenant Admin's setup notes in `frontend/src/help/tenant-admin/06-integrations.md`.

@@ -241,3 +241,37 @@ def test_a_command_wrapped_over_two_pdf_lines_is_the_same_command():
     # A flag the passage does not have is still caught.
     bad = content.replace("Full", "Full -Force")
     assert [i["text"] for i in answer_check.level1(bad, [{"n": 1}], {1: passage})] == ["-Force"]
+
+
+def test_document_names_are_labels_and_the_checker_sees_the_version():
+    """Production, 1 Dec: "ScalpGuard Rapporto.docx, versione 1" was "not supported": the checker did
+    not see the version the model read in the source."""
+    from app.services.answer import checked_text
+    from app.services.answer_check.runner import _with_documents
+
+    assert checked_text("Testo.", "ScalpGuard Rapporto.docx", None, 1).startswith("Document: ScalpGuard Rapporto.docx (version 1)")
+    result = type("R", (), {"citations": [{"n": 1, "document": "Procedura #7 escalation.docx"}]})()
+    names = _with_documents(["Customer #1"], result)
+    blank = answer_check.names_blank([], names)
+    assert blank("Secondo Procedura #7 escalation il contatto è Mario") == "Secondo il contatto è Mario"
+    # A digit in a cited document's name is not a value to check.
+    assert answer_check.level1("La Procedura #7 escalation.docx indica di chiamare Mario [1].", [{"n": 1}],
+                               {1: "Chiamare Mario."}, names=names) == []
+
+
+def test_a_markdown_reply_with_field_lines_and_items_cited_once():
+    """Production, 1 Dec (All customers, Haiku): a Markdown reply ending with "_followups: []" showed
+    that line as text, flagged; items cited once at their end had their first sentence "uncited"."""
+    reply = fmt.loose("## Alberghi\n\n- **Pink Elephant**: Erodotou 42. Nel 2004 a 50 euro [1].\n\n_followups: [\"Prezzi?\"]\nnot_found: false\n")
+    assert reply.markdown.endswith("50 euro [1].") and reply.followups == ["Prezzi?"] and not reply.not_found
+    passages = {1: "Pink Elephant Pension, Erodotou 42. Nel 2004 la doppia a 50 euro."}
+    assert answer_check.level1(reply.markdown, [{"n": 1}], passages) == []
+    # In blocks too: the next cited sentence of the same item.
+    blocks = fmt.blocks_of([{"type": "item", "sentences": [{"text": "Pink Elephant: Erodotou 42."},
+                                                           {"text": "Nel 2004 a 50 euro.", "cite": [1]}]}])
+    us = units_mod.from_blocks(blocks)
+    assert us[0].cites == [1] and us[0].inherited
+    assert answer_check.level1(fmt.render(blocks), [{"n": 1}], passages, units=us) == []
+    # A wrong value in the uncited sentence is still caught against that passage.
+    bad = reply.markdown.replace("Erodotou 42", "Erodotou 44")
+    assert answer_check.level1(bad, [{"n": 1}], passages)

@@ -519,6 +519,9 @@ def test_an_uncited_sentence_of_a_cited_item_takes_the_lead_lines_citation():
     # Still checked against the lead line's passage: a wrong time is caught.
     bad = content.replace("entro 30 minuti dalla classificazione.", "entro 45 minuti dalla classificazione.")
     assert any(i["kind"] in ("value", "uncited") for i in answer_check.level1(bad, citations, passages, names=["Customer #2"]))
-    # Without a cited lead line, the sentence stays uncited.
+    # Without a cited lead line it takes the citation at the end of its item (since 0.7.5), and its
+    # values are still checked there.
     plain = content.replace("indica [2]:", "indica:")
-    assert any(i["kind"] == "uncited" for i in answer_check.level1(plain, citations, passages, names=["Customer #2"]))
+    assert answer_check.level1(plain, citations, passages, names=["Customer #2"]) == []
+    assert any(i["kind"] == "value" for i in answer_check.level1(plain.replace("entro 15 minuti", "entro 45 minuti"),
+                                                                citations, passages, names=["Customer #2"]))

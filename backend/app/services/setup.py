@@ -1,4 +1,4 @@
-"""Creating the General tenant and the first super-admin (web setup or the create-admin command)."""
+"""Creating the General tenant and the first Super Admin (web setup or the create-admin command)."""
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError

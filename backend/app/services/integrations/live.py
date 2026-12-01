@@ -37,8 +37,8 @@ MODES = ("standard", "tools")
 def mode_of(settings: dict | None) -> str:
     """Per customer: "standard" (one planned round, every provider) or "tools" (function calling).
 
-    Function calling chosen by a tenant admin holds only while that admin still chooses the LLM
-    (the customer's own LLM, and tenant admins allowed to set it): otherwise it is standard again."""
+    Function calling chosen by a Tenant Admin holds only while that admin still chooses the LLM
+    (the customer's own LLM, and Tenant Admins allowed to set it): otherwise it is standard again."""
     s = settings or {}
     m = s.get("integration_mode")
     if m not in MODES:

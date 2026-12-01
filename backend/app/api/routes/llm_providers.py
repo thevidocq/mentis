@@ -1,4 +1,4 @@
-"""AI providers (super-admin) and a tenant's LLM choice (super-admin or that tenant's admin)."""
+"""AI providers (Super Admin) and a tenant's LLM choice (Super Admin or that tenant's admin)."""
 
 import uuid
 
@@ -34,7 +34,7 @@ class ProviderIn(BaseModel):
 class ProviderOut(BaseModel):
     id: uuid.UUID
     name: str
-    kind: str | None = None        # the fields below are for super-admins only
+    kind: str | None = None        # the fields below are for Super Admins only
     base_url: str | None = None
     model: str
     api_key_set: bool | None = None
@@ -127,13 +127,13 @@ def provider_models(body: ModelsIn, db: Session = Depends(get_db), _: User = Dep
 
 @router.get("/llm/providers", response_model=list[ProviderOut])
 def list_providers(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[ProviderOut]:
-    # Tenant admins see the list to choose from; only super-admins manage it.
-    if user.role == Role.ANALYST.value:
+    # Tenant Admins see the list to choose from; only Super Admins manage it.
+    if user.role == Role.USER.value:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed for your role.")
     rows = db.scalars(select(LlmProvider).order_by(LlmProvider.name))
     if user.role == Role.SUPER_ADMIN.value:
         return [_out(p) for p in rows]
-    # Tenant admins only need to recognise a model: no addresses, keys or prices.
+    # Tenant Admins only need to recognise a model: no addresses, keys or prices.
     return [ProviderOut(id=p.id, name=p.name, model=p.model, is_default=p.is_default, role=p.role) for p in rows]
 
 
@@ -266,7 +266,7 @@ def _tenant_for(db: Session, user: User, tenant_id: uuid.UUID) -> Tenant:
 
 
 def _editable(user: User, t: Tenant) -> bool:
-    """Super-admins always; tenant admins when the super-admin allows it for this tenant."""
+    """Super Admins always; Tenant Admins when the Super Admin allows it for this tenant."""
     return user.role == Role.SUPER_ADMIN.value or bool((t.settings or {}).get("admin_can_set_llm", True))
 
 
@@ -293,9 +293,9 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
         raise HTTPException(409, "Someone else changed these settings meanwhile: reload the page and choose again.")
     same_models = (str(body.provider_id) if body.provider_id else None, str(body.fallback_id) if body.fallback_id else None,
                    str(body.checker_id) if body.checker_id else None) == (s.get("llm_provider_id"), s.get("llm_fallback_id"), s.get("checker_provider_id"))
-    # When the super-admin chooses the models, the tenant admin can still set what the answer check does.
+    # When the Super Admin chooses the models, the Tenant Admin can still set what the answer check does.
     if not _editable(user, t) and not same_models:
-        raise HTTPException(403, "The super-admin chooses the LLM of this customer.")
+        raise HTTPException(403, "The Super Admin chooses the LLM of this customer.")
     for pid, role in ((body.provider_id, llm_config.ANSWERS), (body.fallback_id, llm_config.ANSWERS), (body.checker_id, llm_config.CHECKER)):
         if pid is None:
             continue
@@ -309,7 +309,7 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
                   "checker_provider_id": str(body.checker_id) if body.checker_id else None}
     if body.answer_check is not None:
         t.settings = {**t.settings, "answer_check": body.answer_check}
-    if "check_max_tokens" in body.model_fields_set:  # like the mode: the tenant admin may always set it
+    if "check_max_tokens" in body.model_fields_set:  # like the mode: the Tenant Admin may always set it
         t.settings = {**t.settings, "check_max_tokens": body.check_max_tokens}
     db.commit()
     log_event(db, "tenant.llm_updated", actor=user, tenant_id=t.id, target=t.name, ip=client_ip(request),

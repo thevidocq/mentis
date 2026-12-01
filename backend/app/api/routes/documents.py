@@ -1,7 +1,7 @@
 """Documents of a tenant: upload, versions, preview, approval, restore, rename, delete.
 
-Access: tenant admins, for the tenants they administer (General included when they have it).
-Super-admins manage the platform and have no access to documents.
+Access: Tenant Admins, for the tenants they administer (General included when they have it).
+Super Admins manage the platform and have no access to documents.
 Every query filters by the tenant resolved here, never by IDs alone.
 """
 

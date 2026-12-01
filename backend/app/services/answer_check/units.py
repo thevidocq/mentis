@@ -4,10 +4,10 @@ An answer in blocks (services/answer_format.py) gives its statements directly, e
 passages it cites: `from_blocks`. An answer in Markdown (a model that ignored the block format) is
 read as the chat renders it: `split`.
 
-In Markdown, every line the analyst sees becomes a unit, so nothing shown escapes the check:
+In Markdown, every line the User sees becomes a unit, so nothing shown escapes the check:
 - a paragraph (its lines joined, as the chat shows them) or a list item, split at sentence ends; a
   heading (`#` to `###`, or a bold line standing alone);
-- a code block (fenced with three backticks), as one unit: commands are what analysts copy;
+- a code block (fenced with three backticks), as one unit: commands are what Users copy;
 - a table row, as one unit (the header row is an introduction).
 Blocks are recognised exactly as the chat renders them (components/Markdown.tsx): a code block opens
 and closes on a line starting with three backticks; a table row starts and ends with "|". Text the
@@ -17,8 +17,9 @@ Each unit keeps its raw Markdown (to find it again in the text for highlighting)
 numbers it cites. A unit without a citation takes the citations of its parent: the item it is nested
 under, the heading or lead line above it ("The procedure is [2]:"), or the lead line of a code block
 or a table (else the other rows of its table, else every passage the answer cites). A sentence of a
-cited line without its own citation takes its parent's (the lead line of its list), never its
-neighbours'; with no cited parent it stays uncited. A line with items, code or a table under it is an
+cited line without its own citation takes its parent's (the lead line of its list); with no cited
+parent, the citation of a later sentence of the same line (an item cited once at its end). Either
+way its values are checked against that passage, and words not in it make it uncited. A line with items, code or a table under it is an
 introduction ("intro"): checked for the facts it states, against the passages its items cite.
 """
 
@@ -71,7 +72,7 @@ _EM_STAR = re.compile(r"(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])")
 
 
 def plain(md: str) -> str:
-    """The text as the analyst reads it: citations and the Markdown markers the chat renders removed
+    """The text as the User reads it: citations and the Markdown markers the chat renders removed
     (bold, *italic*, inline code), nothing else ("_x_", "svc_backup", "*.exe" and paths keep theirs)."""
     text = re.sub(r"^\s*#{1,6}\s+", "", _CITE.sub("", md))
     text = _BOLD.sub(r"\1", text)
@@ -97,7 +98,7 @@ _PARA_STOP = re.compile(r"^(?:#|>|```|\s*\||\s*(?:-|\d+\.)\s)")  # a line that e
 def _lines(answer: str) -> list[_Line]:
     """The answer's blocks as the chat builds them (components/Markdown.tsx): a paragraph joins its
     lines with a space, and so does a ">" note, so "Do not\nisolate the host" is one statement, as
-    the analyst reads it; list items, headings, code blocks and table rows are lines of their own."""
+    the User reads it; list items, headings, code blocks and table rows are lines of their own."""
     out: list[_Line] = []
     rows = answer.replace("\r", "").split("\n")
     i, table, in_table, head = 0, -1, False, False
@@ -257,7 +258,7 @@ def split(answer: str) -> list[Unit]:
         if p is not None:
             below.setdefault(p, set()).update(effective[i])
     # Code and table rows citing nothing (not even through their lead line): checked against every
-    # passage the answer cites, as their values must come from somewhere the analyst can open.
+    # passage the answer cites, as their values must come from somewhere the User can open.
     answer_cites = sorted({n for line in lines for n in line.cites})
     headers = {line.table: _cells(line.text) for line in lines if line.kind == "rowhead"}
     units: list[Unit] = []
@@ -297,6 +298,12 @@ def split(answer: str) -> list[Unit]:
                 # it takes the lead line's citation, not its neighbours'. Its words must still be in
                 # that passage, or it is flagged as uncited.
                 cites, inherited = list(effective[parents[i]]), True
+            elif not cites and (later := [int(n) for p in parts[k + 1:] for n in _CITE.findall(p)]):
+                # No cited parent: the citation of a later sentence of the same line (the model cites
+                # once at the end of an item: "Hotel X: Erodotou 42. Nel 2004 ... [1]."); never an
+                # earlier one (a sentence added after the citation stays uncited). Its values are
+                # checked against that passage; words not in it make it uncited.
+                cites, inherited = list(dict.fromkeys(later)), True
             if re.search(r"[^\W_]", plain(raw)):  # anything with a letter or digit ("3", "Y")
                 scope = sorted(below.get(i, ())) if intro and not cites else []
                 # As written (a citation in the middle kept), up to its closing citations: found
@@ -325,8 +332,9 @@ def from_blocks(blocks) -> list[Unit]:
 
     Nothing is guessed from the layout: a statement cites what the model said it comes from. One
     without a source of its own takes its parent's - the heading or lead line ("...:") over its list,
-    the item it is nested under, the lead line over a code block or table - never a neighbour's; its
-    words must still be in that passage (level 1), or it counts as uncited."""
+    the item it is nested under, the lead line over a code block or table - or, with no cited parent,
+    a later cited sentence of its own block; its words must still be in that passage (level 1), or it
+    counts as uncited."""
     from app.services import answer_format as fmt
 
     answer_cites = sorted({n for b in blocks for x in [*b.sentences, *b.rows] for n in x.cite} | {n for b in blocks for n in b.cite})
@@ -357,6 +365,11 @@ def from_blocks(blocks) -> list[Unit]:
                 cites, inherited = list(s.cite), False
                 if not cites and parent:
                     cites, inherited = list(parent), True
+                elif not cites:
+                    # No cited parent: a later cited sentence of the same block, never an earlier one.
+                    later = [n for x in b.sentences[j + 1:] for n in x.cite]
+                    if later:
+                        cites, inherited = list(dict.fromkeys(later)), True
                 intro = heads and j == len(b.sentences) - 1
                 units.append(Unit(raw=text, cites=cites, intro=intro, inherited=inherited,
                                   scope=below if intro and not cites else [], text=text,

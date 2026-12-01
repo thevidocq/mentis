@@ -27,7 +27,7 @@ def test_answers_of_a_customer_removed_from_the_user_are_hidden(super_admin, fak
     _upload(super_admin, beta["id"], "Beta.docx", _docx("BETASECRET brute force attacks escalate to Anna Verdi"))
     run_jobs(super_admin)
     email = "an@example.com"
-    an = _user(super_admin, email, "analyst", tenant_ids=[alfa["id"], beta["id"]])
+    an = _user(super_admin, email, "user", tenant_ids=[alfa["id"], beta["id"]])
 
     every = an.post("/api/chats", json={"tenant_id": None, "message": "brute force attacks escalate"}).json()
     assert "BETASECRET" in every["answer"]["content"] and every["answer"]["citations"][0]["tenant_id"] == beta["id"]
@@ -69,7 +69,7 @@ def test_answers_saved_before_citations_carried_the_tenant_id_are_checked_by_nam
     alfa, beta = _tenant(super_admin, "Alfa"), _tenant(super_admin, "Beta")
     _upload(super_admin, beta["id"], "Beta.docx", _docx("BETASECRET brute force attacks escalate"))
     run_jobs(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"], beta["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"], beta["id"]])
     chat = an.post("/api/chats", json={"tenant_id": None, "message": "brute force attacks escalate"}).json()
     db = next(db_module.get_db())
     m = db.get(ChatMessage, __import__("uuid").UUID(chat["answer"]["id"]))
@@ -87,7 +87,7 @@ def test_service_errors_do_not_reveal_internal_details_to_users(super_admin, fak
     alfa = _tenant(super_admin, "Alfa")
     v = _upload(super_admin, alfa["id"], "A.docx", _docx("Escalate brute force attacks to Mario Rossi"))
     run_jobs(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"], _general(super_admin)["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"], _general(super_admin)["id"]])
 
     # LLM provider answering with an error body: no status, body or provider address for the analyst.
     fake_llm.fail["api.anthropic.com"] = 500
@@ -124,7 +124,7 @@ def test_deleted_documents_leave_saved_answers(super_admin, fake_llm):  # noqa: 
     _upload(super_admin, alfa["id"], "Wrong.docx", _docx("GLOBEXSECRET brute force attacks escalate to Anna Verdi"))
     _upload(super_admin, alfa["id"], "Right.docx", _docx("Alfa phishing triage: check the mail headers"))
     run_jobs(super_admin)
-    an = _user(super_admin, "an@example.com", "analyst", tenant_ids=[alfa["id"]])
+    an = _user(super_admin, "an@example.com", "user", tenant_ids=[alfa["id"]])
     leaked = an.post("/api/chats", json={"tenant_id": alfa["id"], "message": "brute force attacks escalate"}).json()
     kept = an.post("/api/chats", json={"tenant_id": alfa["id"], "message": "phishing triage mail headers"}).json()
     assert "GLOBEXSECRET" in str(leaked)
@@ -146,7 +146,7 @@ def test_answers_are_hidden_when_any_customer_they_read_is_removed(super_admin, 
     _upload(super_admin, beta["id"], "Beta.docx", _docx("BETASECRET brute force attacks escalate to Anna Verdi"))
     run_jobs(super_admin)
     email = "an@example.com"
-    an = _user(super_admin, email, "analyst", tenant_ids=[alfa["id"], beta["id"]])
+    an = _user(super_admin, email, "user", tenant_ids=[alfa["id"], beta["id"]])
     every = an.post("/api/chats", json={"tenant_id": None, "message": "brute force attacks"}).json()
     from app.core import db as db_module
     from app.models import ChatMessage

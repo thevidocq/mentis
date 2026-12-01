@@ -6,7 +6,7 @@ interface State { mode: Mode; editable: boolean; reason: string | null; own_llm:
 
 const MODES: [Mode, string, string][] = [
   ["standard", "Standard",
-    "Mentis chooses the lookups before reading any customer data: ticket numbers and alert ids are read directly, and one short call to the AI model adds host, user and search lookups. Works with every AI model. Lookups do not build on each other: to follow a host named in a ticket, the analyst asks a follow-up question."],
+    "Mentis chooses the lookups before reading any customer data: ticket numbers and alert ids are read directly, and one short call to the AI model adds host, user and search lookups. Works with every AI model. Lookups do not build on each other: to follow a host named in a ticket, the User asks a follow-up question."],
   ["tools", "Function calling",
     "The AI model reads each result and can ask for further lookups, for example the host named in a ticket and then that host's alerts, up to 3 steps and 8 lookups per question. Needs a model with function calling (Anthropic, OpenAI, and vLLM or Ollama models that support it); otherwise Mentis falls back to Standard. Text inside tickets and alerts can influence the next lookup: at most an extra read of this customer's data, always read only and logged."],
 ];
@@ -39,7 +39,7 @@ export function IntegrationModeForm({ tenantId }: { tenantId: string }) {
   return (
     <div className="stack" style={{ gap: 8 }}>
       <strong>Integration lookups</strong>
-      <span className="muted small">How Mentis decides what to read in the customer's tools when an analyst uses integrations with #.</span>
+      <span className="muted small">How Mentis decides what to read in the customer's tools when a User uses integrations with #.</span>
       <div className="mode-options" role="radiogroup" aria-label="Integration lookups">
         {MODES.map(([m, title, text]) => (
           <button key={m} type="button" role="radio" aria-checked={state.mode === m} disabled={!state.editable || busy}

@@ -52,8 +52,8 @@ def purge_now(request: Request, db: Session = Depends(get_db), admin: User = Dep
 def get_usage(days: int = Query(30, ge=1, le=3650), since: datetime | None = None, until: datetime | None = None,
               tenant_id: uuid.UUID | None = None,
               db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    """Super-admins: every customer. Tenant admins: their own customers only. tenant_id: one of them."""
-    if user.role == Role.ANALYST.value:
+    """Super Admins: every customer. Tenant Admins: their own customers only. tenant_id: one of them."""
+    if user.role == Role.USER.value:
         raise HTTPException(403, "Not allowed for your role.")
     until = until or utcnow()
     since = since or until - timedelta(days=days)

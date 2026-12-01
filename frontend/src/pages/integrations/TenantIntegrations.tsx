@@ -10,7 +10,7 @@ import { integrationsApi, TYPE_LABEL, type TenantIntegrations as Data } from "./
 import { TryLookup } from "./TryLookup";
 import "./integrations.css";
 
-/** Tenant admin: the customer's integrations (ticketing, EDR), read-only, used in the chat with #. */
+/** Tenant Admin: the customer's integrations (ticketing, EDR), read-only, used in the chat with #. */
 export function TenantIntegrations() {
   const { current } = useCurrentTenant();
   const tenantId = current?.id;
@@ -72,13 +72,13 @@ export function TenantIntegrations() {
       </PageHead>
       <div className="page-body">
         <p className="muted" style={{ margin: 0 }}>
-          The customer's ticketing, EDR and identity tools. In a chat on this customer, analysts choose them with <strong>#</strong>:
+          The customer's ticketing, EDR and identity tools. In a chat on this customer, Users choose them with <strong>#</strong>:
           Mentis reads tickets, devices, alerts and users and answers with the link to each record. Read only: nothing is ever changed in these systems.
         </p>
         {error && <div className="error" role="alert">{error}</div>}
         {data?.general && <div className="notice">The General Knowledge Base holds general knowledge only: integrations belong to a customer.</div>}
         {data && !data.general && data.plugins.length === 0 && (
-          <div className="notice">No integration type is enabled yet. A super-admin enables them in <strong>Integrations</strong> of the platform.</div>
+          <div className="notice">No integration type is enabled yet. A Super Admin enables them in <strong>Integrations</strong> of the platform.</div>
         )}
         {data && !data.general && data.integrations.length === 0 && data.plugins.length > 0 && (
           <div className="notice">No integration yet. <strong>Add integration</strong> to connect the customer's ServiceNow, Jira, EDR or Entra ID.</div>
@@ -96,7 +96,7 @@ export function TenantIntegrations() {
                     <span className="muted small">{i.product}{i.type ? ` · ${TYPE_LABEL[i.type] ?? i.type}` : ""}</span>
                   </div>
                   <span className="spacer" />
-                  {!i.available ? <span className="pill warn" title="Ask a super-admin to enable this type">Type not enabled</span>
+                  {!i.available ? <span className="pill warn" title="Ask a Super Admin to enable this type">Type not enabled</span>
                     : i.enabled ? <span className="pill ok">In use</span> : <span className="pill">Off</span>}
                 </div>
                 {t && (

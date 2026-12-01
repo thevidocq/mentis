@@ -1,4 +1,4 @@
-"""Tenant management. Super-admin manages all tenants; a tenant admin edits only its own settings."""
+"""Tenant management. Super Admin manages all tenants; a Tenant Admin edits only its own settings."""
 
 import uuid
 
@@ -64,7 +64,7 @@ def _get(db: Session, tenant_id: uuid.UUID) -> Tenant:
 
 @router.get("", response_model=list[TenantOut])
 def list_tenants(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[TenantOut]:
-    """Super-admins see every tenant (to manage them, not their content); others only theirs."""
+    """Super Admins see every tenant (to manage them, not their content); others only theirs."""
     if user.role == Role.SUPER_ADMIN.value:
         rows = list(db.scalars(select(Tenant).order_by(Tenant.is_global.desc(), Tenant.name)))
     elif user.role == Role.TENANT_ADMIN.value:
@@ -114,7 +114,7 @@ def update_tenant(
 
     if body.name is not None or body.status is not None:
         if not is_super:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super-admin can rename a tenant or change its status.")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a Super Admin can rename a tenant or change its status.")
         if body.name is not None:
             name = body.name.strip()
             if len(name) < 2:
@@ -135,7 +135,7 @@ def update_tenant(
 
     if body.settings is not None:
         if not is_super and PLATFORM_SETTINGS & body.settings.keys():
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super-admin can change this setting.")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a Super Admin can change this setting.")
         if tenant.is_global and set(body.settings) - svc.GENERAL_SETTINGS:
             raise HTTPException(422, "The General Knowledge Base has only these settings: "
                                 f"{', '.join(sorted(svc.GENERAL_SETTINGS))}.")

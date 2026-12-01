@@ -1,6 +1,6 @@
 """User management.
 
-Super-admins manage everyone. A tenant admin manages the tenant admins and analysts whose
+Super Admins manage everyone. A Tenant Admin manages the Tenant Admins and Users whose
 customers it has all; it does not even see the others (customers must not learn about each other).
 """
 
@@ -87,7 +87,7 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, db: Sess
         except rules.RuleError as e:
             raise HTTPException(e.status, e.message) from None
         if new_role != target.role and rules.is_last_super_admin(db, target):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must be at least one active super-admin.")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must be at least one active Super Admin.")
         if new_role != target.role:
             changes["role"] = [target.role, new_role]
         old_names, new_names = sorted(t.name for t in target.tenants), sorted(t.name for t in tenants)
@@ -109,7 +109,7 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, db: Sess
         if not body.is_active and target.id == actor.id:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot deactivate yourself.")
         if not body.is_active and rules.is_last_super_admin(db, target):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must be at least one active super-admin.")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must be at least one active Super Admin.")
         target.is_active = body.is_active
         changes["is_active"] = body.is_active
 
@@ -126,7 +126,7 @@ def delete_user(user_id: uuid.UUID, request: Request, db: Session = Depends(get_
     if target.id == actor.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot delete yourself.")
     if rules.is_last_super_admin(db, target):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must be at least one active super-admin.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must be at least one active Super Admin.")
     email, tid = target.email, rules.single_tenant(target)
     sessions.revoke_all_sessions(db, target)
     chat_ids = select(Chat.id).where(Chat.user_id == target.id)
@@ -149,12 +149,12 @@ def unlock(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), 
 
 
 def _authenticator_target(db: Session, actor: User, user_id: uuid.UUID) -> User:
-    """Super-admins act on anyone but themselves; a tenant admin only on the analysts it manages."""
+    """Super Admins act on anyone but themselves; a Tenant Admin only on the Users it manages."""
     target = _target(db, actor, user_id)
     if target.id == actor.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot change your own authenticator: ask another administrator.")
-    if actor.role != Role.SUPER_ADMIN.value and target.role != Role.ANALYST.value:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super-admin can change the authenticator of an administrator.")
+    if actor.role != Role.SUPER_ADMIN.value and target.role != Role.USER.value:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a Super Admin can change the authenticator of an administrator.")
     return target
 
 
@@ -171,10 +171,10 @@ def reset_2fa(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db
 @router.put("/{user_id}/mfa", response_model=UserAdminOut)
 def set_mfa(user_id: uuid.UUID, body: MfaUpdate, request: Request, db: Session = Depends(get_db),
             actor: User = Depends(admins)) -> UserAdminOut:
-    """Require the authenticator, or let the user sign in with the password only. Never for a super-admin."""
+    """Require the authenticator, or let the user sign in with the password only. Never for a Super Admin."""
     target = _authenticator_target(db, actor, user_id)
     if not body.required and target.role == Role.SUPER_ADMIN.value:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "A super-admin always signs in with the authenticator.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "A Super Admin always signs in with the authenticator.")
     if body.required == target.mfa_required:
         return _out(target)
     target.mfa_required = body.required

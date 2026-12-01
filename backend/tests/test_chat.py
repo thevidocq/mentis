@@ -32,7 +32,7 @@ def _setup(c):
 
 
 def _analyst(c):
-    _invite_and_accept(c, "an@example.com", "analyst")
+    _invite_and_accept(c, "an@example.com", "user")
     an = new_client(c.app)
     login(an, "an@example.com")
     return an
@@ -330,7 +330,7 @@ def test_super_admin_changes_tenants_and_deleting_one_keeps_the_admin(super_admi
     assert r.status_code == 200 and sorted(t["name"] for t in r.json()["tenants"]) == ["Alfa", "Beta"]
     assert super_admin.patch(f"/api/users/{ta_id}", json={"tenant_ids": []}).status_code == 422
     # Analysts keep their customers; super-admins have none.
-    assert [t["name"] for t in super_admin.patch(f"/api/users/{ta_id}", json={"role": "analyst"}).json()["tenants"]] == ["Alfa", "Beta"]
+    assert [t["name"] for t in super_admin.patch(f"/api/users/{ta_id}", json={"role": "user"}).json()["tenants"]] == ["Alfa", "Beta"]
     assert super_admin.patch(f"/api/users/{ta_id}", json={"role": "super_admin"}).json()["tenants"] == []
     super_admin.patch(f"/api/users/{ta_id}", json={"role": "tenant_admin", "tenant_ids": [alfa["id"], beta["id"]]})
     # A pending invitation on Alfa and Beta loses Alfa; one only on Alfa disappears.

@@ -234,7 +234,7 @@ export function ChatPage() {
                 <span style={{ color: "var(--accent-text)" }}><Icon name="chat" size={36} /></span>
                 <h2>Ask about a customer's procedures</h2>
                 {!scopesLoaded ? null : scopes.length === 0 ? (
-                  <p className="muted">No customer is assigned to you yet. Ask your tenant admin to give you access to a customer.</p>
+                  <p className="muted">No customer is assigned to you yet. Ask your Tenant Admin to give you access to a customer.</p>
                 ) : (
                   <p className="muted">
                     {scopes.length > 1 ? <>Choose the customer with <strong>@</strong> (or keep <strong>{scopes[0].name}</strong>), then ask. </> : <>Ask about <strong>{scopes[0].name}</strong>. </>}
