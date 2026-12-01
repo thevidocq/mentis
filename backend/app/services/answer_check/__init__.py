@@ -192,7 +192,11 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         if nums:
             own = {n: passages[n] for n in nums if n in passages}
             texts = list(own.values())
-            issues += _in(statement, values.check(plain, own, texts), nums)
+            found = values.check(plain, own, texts)
+            if _NOT_COVERED.search(plain) or units_mod.absence(plain):
+                # "The documentation does not cover closing a P1 ...": the priority names the topic.
+                found = [i for i in found if i.get("value_kind") != "priority"]
+            issues += _in(statement, found, nums)
             if u.block == "code":
                 at = content.find(u.raw)
                 issues += _in(statement, structure.code(u.raw, texts, units_mod.plain(content[:at]) if at > 0 else ""), nums)
@@ -219,7 +223,8 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 # The model wrote an address no passage gives: removed, and said so.
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
                                "statement": statement})
-        elif _NOT_COVERED.search(plain) or units_mod.source_note(plain):
+        elif _NOT_COVERED.search(plain) or units_mod.source_note(plain) or (
+                units_mod.absence(plain) and all(v.kind == "priority" for v in values.extract(plain))):
             continue
         elif u.heading and len(plain.split()) <= 8 and not values.check(plain, all_cited, cited_texts):
             continue  # a short heading ("P4 – Bassa") whose values are in the answer's sources: a topic  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it

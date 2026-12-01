@@ -363,8 +363,9 @@ def _reprocess_version(db, version_id, cfg: dict) -> None:
            for i, c in enumerate(result.chunks if result.chunks is not None else chunk_pages(result.pages))]
     # Embedded before anything is written: no transaction holds the version while the model works,
     # so deleting the document meanwhile never waits for the worker.
+    title = indexing.version_title(db, version)
     db.commit()
-    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c) for c in new], retry=True)
+    vectors = embeddings.embed(cfg, [indexing.chunk_text_for_embedding(c, title) for c in new], retry=True)
     if db.scalar(select(DocumentVersion.status).where(DocumentVersion.id == version.id)) != VersionStatus.READY:
         return  # deleted (or failed) while being read
     old_chunks = [c for (c,) in db.execute(select(Chunk.id).where(Chunk.version_id == version.id))]

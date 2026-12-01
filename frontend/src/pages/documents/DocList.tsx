@@ -19,7 +19,9 @@ export function attention(d: DocSummary): { label: string; tone: "fail" | "warn"
 function meta(d: DocSummary): string {
   const v = d.active ?? d.latest;
   const pages = v.stats?.pages ? ` · ${unitText(v.file_type, v.stats.pages)}` : "";
-  return d.active ? `v${v.version}${pages}` : `v${d.latest.version} · ${new Date(d.latest.uploaded_at).toLocaleDateString()}`;
+  if (!d.active) return `v${d.latest.version} · ${new Date(d.latest.uploaded_at).toLocaleDateString()}`;
+  // A newer version waiting (approval, processing, failed): both, so "To approve" is not read as about the one in use.
+  return d.latest.id !== d.active.id ? `v${v.version} in use · v${d.latest.version} new` : `v${v.version}${pages}`;
 }
 
 /** A version that can be approved or rejected from the list: read, and waiting for approval. */

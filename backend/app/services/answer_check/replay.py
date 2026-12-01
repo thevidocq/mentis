@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models import ChatMessage, Tenant
 from app.models.base import utcnow
 from app.services import answer_check, answer_format
+from app.services.answer import checked_text
 
 
 @dataclass
@@ -54,7 +55,7 @@ def replay(db: Session, days: int = 30, limit: int = 1000) -> Report:
         if check.get("redacted") or check.get("hidden") or not m.citations:
             continue
         citations = [c for c in m.citations if isinstance(c, dict) and c.get("n") is not None]
-        passages = {int(c["n"]): c.get("text") or "" for c in citations}
+        passages = {int(c["n"]): checked_text(c.get("text") or "", c.get("document"), c.get("heading")) for c in citations}
         general = {int(c["n"]) for c in citations if c.get("is_general")}
         units = answer_check.units.from_blocks(answer_format.load(check["blocks"])) if check.get("blocks") else None
         now = answer_check.level1(m.content, citations, passages, general=general, names=names, units=units)

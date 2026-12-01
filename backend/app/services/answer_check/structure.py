@@ -52,7 +52,9 @@ def _candidates(passages: list[str]) -> dict[str, str]:
     passage line it comes from."""
     out: dict[str, str] = {}
     for p in passages:
-        for x in p.split("\n"):
+        lines = p.split("\n")
+        # A PDF wraps a long command over two lines ("... -IsolationType" / "Full"): the two together count too.
+        for x in [*lines, *(f"{a.rstrip()} {b.strip()}" for a, b in zip(lines, lines[1:]) if a.strip() and b.strip())]:
             if not x.strip():
                 continue
             out.setdefault(_norm(x), x)

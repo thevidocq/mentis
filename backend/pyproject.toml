@@ -1,6 +1,6 @@
 [project]
 name = "mentis-backend"
-version = "0.7.0"
+version = "0.7.1"
 description = "Mentis API and core services"
 requires-python = ">=3.12"
 # Minimum versions are security floors (pip-audit clean): raise them when an advisory appears.
@@ -23,6 +23,7 @@ dependencies = [
     "httpx>=0.27",
     "qdrant-client>=1.12",
     "pyyaml>=6.0.2",       # YAML uploads (validated in the API, parsed in the worker)
+    "lxml>=6.1",           # web pages added from a link are read in the API (ingestion/htmltext.py)
     # Security floors of indirect dependencies (FastAPI, uvicorn, httpx, minio, qdrant-client).
     "starlette>=1.3.1",
     "h11>=0.16",
@@ -44,7 +45,6 @@ worker = [
     "openpyxl>=3.1",
     "pytesseract>=0.3.13",
     "pillow>=13",
-    "lxml>=6.1",         # used by python-docx and python-pptx
     "defusedxml>=0.7",   # openpyxl uses it to refuse malicious XML (entity expansion)
 ]
 # Optional Docling parser (MENTIS_PARSER=docling). Large: pulls PyTorch.

@@ -14,7 +14,7 @@ import { dateText, sizeText, unitText, versionState } from "./status";
 type Tab = "preview" | "text" | "versions" | "test";
 
 // A new version must be the same file type: the picker offers that type and its aliases only.
-const ACCEPT_BY_TYPE: Record<string, string> = { md: ".md,.markdown", yaml: ".yaml,.yml", jpg: ".jpg,.jpeg" };
+const ACCEPT_BY_TYPE: Record<string, string> = { md: ".md,.markdown,.txt", yaml: ".yaml,.yml", jpg: ".jpg,.jpeg" };
 const acceptFor = (fileType: string) => ACCEPT_BY_TYPE[fileType] ?? `.${fileType}`;
 
 interface Props {
@@ -173,7 +173,7 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
               try { await api(`${base}/${doc.id}`, { method: "DELETE" }); setDeleting(false); onDeleted(); } catch (e) { setDeleting(false); setError(errorText(e)); }
               finally { setRemoving(false); }
             }}>{removing ? <span className="spinner" aria-hidden="true" /> : <Icon name="trash" />}{removing ? "Deleting…" : "Delete document"}</button></>}>
-          <p style={{ margin: 0 }}>All {doc.versions} versions, their extracted text and stored files are deleted. Answers stop using this document.{linked ? " The page is no longer checked." : ""} This cannot be undone.</p>
+          <p style={{ margin: 0 }}>{doc.versions === 1 ? "Its version, extracted text and stored file are deleted." : `All ${doc.versions} versions, their extracted text and stored files are deleted.`} Answers stop using this document.{linked ? " The page is no longer checked." : ""} This cannot be undone.</p>
         </Modal>
       )}
     </section>

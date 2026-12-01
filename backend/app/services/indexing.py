@@ -3,20 +3,33 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Chunk, DocumentVersion
+from app.models import Chunk, Document, DocumentVersion
 from app.services import embeddings, vector_index
 
 
-def chunk_text_for_embedding(chunk: Chunk) -> str:
-    # The section path gives every chunk its context ("Ransomware > Tier 2 > Contacts").
-    if not chunk.heading:
-        return chunk.text
-    first = chunk.text.split("\n", 1)[0]
-    if first.startswith("#") and first.lstrip("#").strip() == chunk.heading.rsplit(" > ", 1)[-1]:
-        # The chunk starts with its own heading: only the parents are added, it is not embedded twice.
-        parent = chunk.heading.rpartition(" > ")[0]
-        return f"{parent}\n\n{chunk.text}" if parent else chunk.text
-    return f"{chunk.heading}\n\n{chunk.text}"
+def document_title(name: str | None) -> str:
+    """A document's name as words: "audit_onboarding_cliente.pptx" -> "audit onboarding cliente"."""
+    stem = (name or "").rsplit(".", 1)[0] if "." in (name or "") else (name or "")
+    return " ".join(stem.replace("_", " ").replace("-", " ").split())
+
+
+def chunk_text_for_embedding(chunk: Chunk, title: str = "") -> str:
+    """The document's title and the section path give every chunk its context: a short slide
+    ("Contacts: Service Manager Elena Russo") is found for "the onboarding Service Manager" too."""
+    lead = [title] if title else []
+    if chunk.heading:
+        first = chunk.text.split("\n", 1)[0]
+        if first.startswith("#") and first.lstrip("#").strip() == chunk.heading.rsplit(" > ", 1)[-1]:
+            # The chunk starts with its own heading: only the parents are added, it is not embedded twice.
+            parent = chunk.heading.rpartition(" > ")[0]
+            lead += [parent] if parent else []
+        else:
+            lead.append(chunk.heading)
+    return "\n".join(lead) + "\n\n" + chunk.text if lead else chunk.text
+
+
+def version_title(db: Session, version: DocumentVersion) -> str:
+    return document_title(db.scalar(select(Document.name).where(Document.id == version.document_id)))
 
 
 def check_model(cfg: dict) -> None:
@@ -73,7 +86,8 @@ def index_version(db: Session, version: DocumentVersion, cfg: dict, active: bool
     vector_index.delete_version(version.tenant_id, version.id)
     if not chunks:
         return 0
-    vectors = embeddings.embed(cfg, [chunk_text_for_embedding(c) for c in chunks], stop=stop, retry=True)
+    title = version_title(db, version)
+    vectors = embeddings.embed(cfg, [chunk_text_for_embedding(c, title) for c in chunks], stop=stop, retry=True)
     vector_index.upsert_chunks(version.tenant_id, version.document_id, version.id, active,
                                [(c.id, v) for c, v in zip(chunks, vectors, strict=True)])
     if cfg["indexed_model"] != cfg["model"] or not cfg["indexed_dim"]:

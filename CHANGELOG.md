@@ -6,6 +6,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-01
+
+### Fixed
+Found by asking the production chat 18 questions on 0.7.0 (P1–P4 times now pass with no warning; the P3/P4 answer that had 8 warnings on 0.6.x has none):
+- **The check did not read the passage's section heading**, which the model reads: "brute force su Remote Desktop" was "a name not in the sources" (Level 1 + 2) and "accesso a file sensibili su NGINX" was "not supported", while both are the heading of the cited passage ("Remote Desktop Network Brute force", "NGINX - Request to sensitive files"). Both levels now read a passage with its heading (`answer.checked_text`; also in the replay).
+- **Sentences saying what the documentation lacks** were flagged: "Numeri di telefono ... non sono presenti nella documentazione" as uncited (level 1 now accepts the same "absence" sentences as level 2), "La documentazione non indica chi contattare per un P1" sent to the checker because of the digit in "P1" (a priority names the topic), and "non copre la chiusura di un incidente P1" as "P1 not in the sources".
+- A table row's citation now goes before the cell's closing stop ("ogni tentativo [2].").
+- The check also reads the passage's **document name** ("the runbook ransomware" was "not supported" on page 2 of `audit_runbook_ransomware.pdf`, whose page has no heading).
+- **A command wrapped over two PDF lines** ("... -IsolationType" / "Full") was "a command not as in the sources": two lines together now count as one command.
+
+### Changed
+- **Every passage is embedded with its document's title** (`indexing.chunk_text_for_embedding`): a short slide or JSON key ("Contatti: Service Manager Elena Russo" in `audit_onboarding.pptx`) is now found for "the onboarding Service Manager"; before, longer General Knowledge Base passages won and the answer said the name was not documented. Documents read before 0.7.1 need **Reindex everything** (super-admin, Embedding and Qdrant).
+- **Plain text uploads (.txt)** are accepted, read like Markdown. HTML files stay refused (add the page with Add from link instead).
+
+Found by an interaction audit of Documents on production (Customer #2, 13 test files of every format, approval, versions, links, stop/retry, delete):
+- **PNG and JPEG uploads failed with 500**: the upload check imported Pillow, which only the worker image has. The header check moved to `ingestion/imagesize.py` (no Pillow); a test now runs the API code with the worker-only libraries blocked.
+- **"Add from link" of a web page failed with 500**: reading HTML needs lxml, which only the worker image had. lxml is now a base dependency (the API image gets it on the next build).
+- Documents: the header lost its title and stacked its details one word per line when Approve/Reject or Stop were shown in a narrow pane: the actions now go to their own row. The list showed "v2 · To approve" for a waiting v3: now "v2 in use · v3 new". "No documents yet" no longer flashes while the list loads. A stopped version says "was stopped", not "failed". Delete dialog: no more "All 1 versions". Overview: "Oldest in use" counts calendar days (yesterday evening is not "today").
+
 ## [0.7.0] - 2026-12-01
 
 ### Changed

@@ -192,3 +192,52 @@ def test_the_chat_answers_in_blocks_end_to_end(super_admin, fake_llm):
     report = replay(db, days=1)
     assert report.answers >= 1 and report.changes == []
     db.close()
+
+
+# --- Production 1 Dec, on 0.7.0 -----------------------------------------------------------------
+
+def test_the_section_heading_is_part_of_the_passage_the_check_reads():
+    from app.services.answer import checked_text
+    passage = checked_text("Collect source IP, destination IP and port from SecurityEvent.", "uc_rdp.json",
+                           "Remote Desktop Network Brute force (ASIM Network Session schema)")
+    content = "Per un attacco di brute force su Remote Desktop, raccogliere IP sorgente e destinazione [1]."
+    assert answer_check.level1(content, [{"n": 1}], {1: passage}) == []
+
+
+def test_saying_what_the_documentation_lacks_is_not_a_claim():
+    blocks = fmt.blocks_of([
+        {"type": "heading", "text": "Customer #1"},
+        {"type": "paragraph", "sentences": [{"text": "La documentazione non indica chi contattare per un P1."},
+                                            {"text": "Numeri di telefono e reperibilità per Customer #1 non sono presenti nella documentazione."}]},
+        {"type": "paragraph", "sentences": [{"text": "Per un P1 telefonare al reperibile primario.", "cite": [1]}]},
+    ])
+    us = units_mod.from_blocks(blocks)
+    issues = answer_check.level1(fmt.render(blocks), CITATIONS, MATRIX, names=["Customer #1", "Customer #2"], units=us)
+    assert not [i for i in issues if i["kind"] == "uncited"], issues
+    blank = answer_check.names_blank([], ["Customer #1"])
+    assert all(units_mod.not_a_claim(u, blank) for u in us if not u.cites)
+    # A phone number in such a sentence is still a value to check.
+    assert not units_mod.not_a_claim(units_mod.Unit(raw="La documentazione non riporta il 333 1234567"), blank)
+
+
+def test_a_table_cites_before_the_closing_stop():
+    assert fmt.row_md(fmt.Row(["P1", "documentare ogni tentativo."], [2])) == "| P1 | documentare ogni tentativo [2]. |"
+
+
+def test_a_priority_in_a_cited_sentence_about_what_is_missing_names_the_topic():
+    content = ("La documentazione del Customer #2 non copre la chiusura di un incidente P1 senza approvazione del cliente; "
+               "di seguito la procedura generale [1].")
+    citations = [{"n": 1, "tenant": "General Knowledge Base"}]
+    assert answer_check.level1(content, citations, {1: "Chiusura: verificare attività correlate."}, names=["Customer #2"]) == []
+    # A priority stated as a fact is still checked.
+    assert answer_check.level1("Il ransomware è un P1 [1].", citations, {1: "Ransomware: priorità P2."})
+
+
+def test_a_command_wrapped_over_two_pdf_lines_is_the_same_command():
+    passage = ("Comando di isolamento: Invoke-MdeIsolation -DeviceName AUD-WS-017 -IsolationType\nFull\n"
+               "2. Comunicazione")
+    content = "Isolare l'host [1]:\n\n```\nInvoke-MdeIsolation -DeviceName AUD-WS-017 -IsolationType Full\n```"
+    assert answer_check.level1(content, [{"n": 1}], {1: passage}) == []
+    # A flag the passage does not have is still caught.
+    bad = content.replace("Full", "Full -Force")
+    assert [i["text"] for i in answer_check.level1(bad, [{"n": 1}], {1: passage})] == ["-Force"]
