@@ -27,10 +27,11 @@
 .doc-item-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .doc-item-name { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .doc-item-meta { font-size: 12px; color: var(--muted); }
-.doc-badge { font-size: 11px; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
-.doc-badge.fail { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.doc-badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
-.doc-badge.run { color: var(--accent-text); background: color-mix(in srgb, var(--accent-text) 10%, transparent); }
+.doc-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.doc-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.8; }
+.doc-badge.fail { color: var(--danger); } .doc-badge.fail::before { background: var(--danger); }
+.doc-badge.warn { color: var(--warn); } .doc-badge.warn::before { background: var(--warn); }
+.doc-badge.run::before { background: var(--accent-text); }
 .doc-empty { padding: 12px 20px; margin: 0; }
 .doc-row { position: relative; }
 .doc-row.pickable .doc-item { padding-left: 42px; }
@@ -55,12 +56,12 @@
 .doc-facts { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 12.5px; color: var(--muted); }
 .doc-facts span:not(:last-child)::after { content: "·"; margin: 0 8px; opacity: 0.6; }
 .doc-actions { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.doc-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent-text) 35%, transparent); white-space: nowrap; }
+.doc-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .doc-head .doc-back { display: none; }
 .doc-title { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .doc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.doc-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.doc-status.ok { color: var(--ok); } .doc-status.ok i { background: var(--ok); }
+.doc-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.8; }
+.doc-status.ok i { background: var(--ok); }
 .doc-status.warn { color: var(--warn); } .doc-status.warn i { background: var(--warn); }
 .doc-status.danger { color: var(--danger); } .doc-status.danger i { background: var(--danger); }
 .doc-head .spacer { flex: 1; margin: 0; }
@@ -113,7 +114,7 @@
 .doc-version-n { min-width: 30px; }
 .doc-version-meta { min-width: 0; }
 .doc-mini-state { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.doc-mini-state.ok { color: var(--ok); } .doc-mini-state.warn { color: var(--warn); } .doc-mini-state.danger { color: var(--danger); }
+.doc-mini-state.warn { color: var(--warn); } .doc-mini-state.danger { color: var(--danger); }
 .doc-passage { border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 
 @media (max-width: 1100px) { .doc-list { flex-basis: 280px; } }

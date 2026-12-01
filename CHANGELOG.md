@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Fixed
 - **Chat answers took over a minute while a reprocessing ran** (production, super-admin audit: Embeddings at 26 s on Service status, a search on one document 33 s). Reprocess and Reindex now send `MENTIS_EMBEDDING_BACKGROUND_BATCH_SIZE` texts per request (default 2, `embeddings.embed(background=True)`): a chat question waits for one small batch on the CPU embedding service, not for a batch of 16 long passages. Uploads keep `MENTIS_EMBEDDING_BATCH_SIZE`.
 
+### Changed
+- **No more badges:** statuses and labels everywhere (Tenants, Users, Logs, SMTP, AI providers, Integrations, Embedding, document list and header, "from link", "recommended"/"default", sources in the chat, shared chat) are plain small text with a dot for the tone, like the customer line of a chat answer; warnings and errors keep their colour on the text. CSS only (`.pill`, `.doc-badge`, `.doc-status`, `.doc-chip`, `.doc-mini-state`).
+
 ### Docs
 - INSTALL: behind Cloudflare, add Cloudflare's ranges to `MENTIS_TRUSTED_PROXIES`; otherwise Logs show Cloudflare addresses (seen: 172.70.216.74 on every sign-in) and the sign-in rate limit counts all users of the same Cloudflare node together.
 
