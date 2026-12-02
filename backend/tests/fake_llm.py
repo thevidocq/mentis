@@ -20,6 +20,10 @@ class FakeLLM:
         self.check_requests: list[dict] = []
         self.unsupported: list[int] = []
         self.minicheck_no: list[str] = []
+        # Search planner (services/search_plan): its requests apart; it asks for these searches, one
+        # list per round, then for none.
+        self.planner_requests: list[dict] = []
+        self.planner_searches: list[list[str]] = []
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -43,6 +47,11 @@ class FakeLLM:
         return json.dumps({"blocks": [{"type": "paragraph", "sentences": [
                                {"text": f"For **{m.group(1)}**: {m.group(2)[:200]}", "cite": [1, 9]}]}],
                            "not_found": False, "followups": followups, "title": title})
+
+    def plan_for(self, user: str) -> list[str]:
+        """The searches the fake planner asks for: `planner_searches`, one list per round."""
+        n = len(self.planner_requests) - 1
+        return self.planner_searches[n] if n < len(self.planner_searches) else []
 
     def judge_unsupported(self, user: str) -> list[int]:
         """Statement numbers (S1, S2...) the fake checker rejects."""
@@ -71,6 +80,11 @@ class FakeLLM:
             else:
                 text = json.dumps({"unsupported": [{"s": n, "reason": "not in the passage"} for n in self.judge_unsupported(user)]})
             return self._reply(request, text)
+        if system.startswith("You plan searches"):
+            self.planner_requests.append(record)
+            if request.url.host in self.fail:
+                return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')
+            return self._reply(request, json.dumps({"search": self.plan_for(user)}))
         self.requests.append(record)
         if request.url.host in self.fail:
             return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')

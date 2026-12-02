@@ -76,10 +76,11 @@ tr:last-child td { border-bottom: 0; }
 
 /* Modal */
 .overlay { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
-.modal { width: 100%; max-width: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); }
+/* A modal taller than the window scrolls its body; its title, Close button and footer stay in view. */
+.modal { width: 100%; max-width: 480px; max-height: calc(100dvh - 48px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); }
 .modal-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { flex: 1; font-size: 16px; }
-.modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border); }
 
 /* Shell with left menu */
@@ -266,7 +267,7 @@ tr.clickable:hover td { background: var(--raised); }
 .provider-section { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .provider-section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .provider-section-head h2 { font-size: 15px; margin: 0; }
-.role-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role-choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .role-card { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .role-card > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .role-card.on { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, transparent); }

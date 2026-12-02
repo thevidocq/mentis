@@ -2,18 +2,15 @@
 documentation, the answer's language, the question that needs two documents."""
 
 import json
-import uuid
-from types import SimpleNamespace
 
 import pytest
 
-from app.core.config import get_settings
-from app.services import answer_check, language, linking, prompts, retrieval
+from app.services import answer_check, language, prompts
 from tests.conftest import run_jobs
 from tests.test_answer_check import _ask, _mode
 from tests.test_chat import _analyst, _provider
 from tests.test_chat import fake_llm as _fake_llm
-from tests.test_indexing import _db, _docx, _tenant, _upload
+from tests.test_indexing import _docx, _tenant, _upload
 
 fake_llm = _fake_llm
 
@@ -145,57 +142,5 @@ def test_the_language_issue_reaches_the_chat_and_the_rewrite(super_admin, fake_l
 
 # --- The question that needs two documents (I12) ---------------------------------------------
 
-INVENTORY = ("hostname,ip,ruolo,sistema,criticita,owner\n"
-             "NTR-DC01,10.20.1.10,Domain Controller,Windows Server 2022,Alta,Paolo Greco\n"
-             "NTR-FS01,10.20.1.12,File server,Windows Server 2019,Alta,Paolo Greco\n"
-             "NTR-WEB01,172.16.30.5,Portale clienti,Ubuntu 22.04,Media,Team Web\n"
-             "NTR-VPN01,172.16.30.9,Gateway VPN,FortiGate,Alta,Paolo Greco\n")
-FIREWALL = json.dumps({"firewall": "NTR-FW-EDGE", "rules": [
-    {"id": 101, "name": "web-in", "source": "any", "destination": "172.16.30.5", "port": 443, "action": "allow"},
-    {"id": 102, "name": "vpn-in", "source": "any", "destination": "172.16.30.9", "port": 10443, "action": "allow"},
-    {"id": 110, "name": "deny-rdp", "source": "any", "destination": "10.20.1.0/24", "port": 3389, "action": "deny"}]}, indent=2)
-
-
-def _p(text, tid=None):
-    return SimpleNamespace(text=text, tenant_id=tid or uuid.uuid4(), chunk_id=uuid.uuid4())
-
-
-def test_identifiers_of_the_question_subject():
-    q = "Il portale clienti è raggiungibile da internet e su che porta?"
-    assert linking.subject_identifiers(q, [_p(INVENTORY)]) == ["NTR-WEB01", "172.16.30.5"]
-    # Lines about something else give nothing; an identifier the question names is searched already.
-    assert linking.subject_identifiers("Chi è il CISO?", [_p(INVENTORY)]) == []
-    assert "NTR-WEB01" not in linking.subject_identifiers("Il portale clienti NTR-WEB01 ha una regola?", [_p(INVENTORY)])
-    assert linking.identifiers("mail soc@x.example, host svc_backup01, 10.0.0.1:8080, P1, 2023-2024, T1059") == \
-        ["soc@x.example", "svc_backup01", "10.0.0.1:8080"]
-
-
-def test_the_firewall_rule_of_the_portal_is_found(super_admin, monkeypatch):
-    t = _tenant(super_admin, "Nordica")
-    _upload(super_admin, t["id"], "inventario_asset.csv", INVENTORY.encode())
-    _upload(super_admin, t["id"], "regole_firewall.json", FIREWALL.encode())
-    for i in range(8):  # other documents, so the rule is not found by the question's own words
-        _upload(super_admin, t["id"], f"note_{i}.md", f"# Shift {i}\n\nShift {i} covers night on-call duty and the review of open tickets.\n".encode())
-    run_jobs(super_admin)
-    q = "Il portale clienti è raggiungibile da internet e su che porta?"
-    tid = uuid.UUID(t["id"])
-    monkeypatch.setattr(get_settings(), "chat_linked_passages", 0)
-    alone = retrieval.search_tenants(_db(), [tid], q, limit=3)
-    assert any("Portale clienti" in p.text for p in alone)
-    if any("web-in" in p.text for p in alone):
-        pytest.skip("the search found the rule by itself")
-    monkeypatch.setattr(get_settings(), "chat_linked_passages", 2)
-    found = retrieval.search_tenants(_db(), [tid], q, limit=3)
-    rule = [p for p in found if "web-in" in p.text]
-    assert rule and rule[0].linked in ("172.16.30.5", "NTR-WEB01")
-    assert len({p.chunk_id for p in found}) == len(found)
-
-
-def test_linked_passages_stay_in_the_customer(super_admin):
-    """The identifier is searched only in the customers of the search, never in another one."""
-    a, b = _tenant(super_admin, "Alfa"), _tenant(super_admin, "Beta")
-    _upload(super_admin, a["id"], "inventario_asset.csv", INVENTORY.encode())
-    _upload(super_admin, b["id"], "regole_firewall.json", FIREWALL.encode())
-    run_jobs(super_admin)
-    found = retrieval.search_tenants(_db(), [uuid.UUID(a["id"])], "Il portale clienti è raggiungibile da internet e su che porta?", limit=3)
-    assert found and all(str(p.tenant_id) == a["id"] for p in found)
+# The identifier hop of 0.7.10 (services/linking) was replaced in 0.8.0 by the search planner:
+# tests/test_release_0_8_0.py runs the same two documents.

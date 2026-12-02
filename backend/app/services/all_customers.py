@@ -5,6 +5,7 @@ searches, never looser than any of them:
 
 - the answer check runs in the strictest mode among them (hide > warn > off);
 - the checker is the one they all use; when they differ, the platform's default checker;
+- the search planner likewise (services/search_plan);
 - the answering model is the one they all use; a customer that chose its own AI model (its data
   goes only to that provider) is searched only when that model writes the answer: otherwise it is
   left out, and the answer says so.
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Tenant
 from app.services import answer_check
-from app.services.llm_config import _get, checker_for, default_provider, provider_config
+from app.services.llm_config import _get, checker_for, default_provider, planner_for, provider_config
 
 _STRICT = {"off": 0, "warn": 1, "hide": 2}
 
@@ -35,6 +36,16 @@ def checker(db: Session, customers: list[Tenant], used: dict | None) -> dict | N
         limit = limits.pop() if len(limits) == 1 else None
         return {**cfgs[0], "check_max_tokens": limit} if limit else cfgs[0]
     return checker_for(db, None, used)
+
+
+def planner(db: Session, customers: list[Tenant], used: dict | None) -> dict | None:
+    """The search planner they all use; when they differ, the platform's default planner (else the
+    answering model). A customer with its own model is searched only when that model answers."""
+    cfgs = [planner_for(db, t, used) for t in customers if not t.is_global]
+    ids = {c.get("id") if c else None for c in cfgs}
+    if cfgs and len(ids) == 1 and cfgs[0] is not None:
+        return cfgs[0]
+    return planner_for(db, None, used)
 
 
 @dataclass

@@ -1,16 +1,17 @@
 # AI providers
 
-**AI providers** lists the LLMs Mentis uses, in two sections:
+**AI providers** lists the LLMs Mentis uses, in three sections:
 
 - **Answers**: the models that write the answers. The chat does not answer until at least one is configured.
 - **Answer check**: the models that check every answer against its sources (level 2 of the answer check, see below). Optional.
+- **Search planning**: the models that plan the searches after the first one (see below). Optional.
 
 ## Add a provider
 
-1. Click **Add provider**, choose **Use for**: *Answers* or *Answer check*, and pick a preset in **Start from**: Anthropic, OpenAI, OpenAI (Responses API), vLLM, Ollama. A preset fills the API type and the address, never a model.
+1. Click **Add provider**, choose **Use for**: *Answers*, *Answer check* or *Search planning*, and pick a preset in **Start from**: Anthropic, OpenAI, OpenAI (Responses API), vLLM, Ollama. A preset fills the API type and the address, never a model.
 2. Paste the **API key** (not needed for local Ollama or vLLM without authentication).
 3. Click **Load models**: Mentis asks the provider which models it offers and lists them, newest first. Pick one. If the provider has no list, choose **Other** and type the name.
-4. **Save**, then **Test**. A model for answers must answer "ready". A checker gets a sample answer with a planted error (2 hours instead of 30 minutes) and must catch it, without rejecting the correct statement.
+4. **Save**, then **Test**. A model for answers must answer "ready". A checker gets a sample answer with a planted error (2 hours instead of 30 minutes) and must catch it, without rejecting the correct statement. A search planner gets a question its passage cannot answer alone (the EDR of host NTR-DC01, while the inventory gives only its operating system) and must search for the EDR of Windows servers.
 
 API type, address (Base URL), reasoning effort, token limit and prices are under **Advanced**; it opens by itself when no preset filled the address.
 
@@ -28,7 +29,7 @@ API keys are stored encrypted and never shown again; leave the field empty to ke
 
 ## Default, tenant choice and fallback
 
-- One model per section is the **Default**: the default for answers, and the default checker. The first model of a section becomes its default; adding another one never changes it: use **Set as default** on its row.
+- One model per section is the **Default**: the default for answers, the default checker and the default search planner. The first model of a section becomes its default; adding another one never changes it: use **Set as default** on its row.
 - The **Default** for answers answers for every customer and for **All customers** chats.
 - A tenant can use another provider and a **fallback**: in **Tenants**, click the brain icon of the tenant, or the Tenant Admin does it in **LLM**.
 - If the first model fails (down, timeout, quota), Mentis asks the fallback. The model that answered is shown under each answer.
@@ -47,9 +48,15 @@ Before or after an upgrade, `docker compose exec api python -m app.cli check-rep
 
 Answers and checks are sent with temperature 0 (repeatable); models that refuse the parameter are asked again without it.
 
+## Search planning
+
+Many questions need two documents that never share their words: *Which EDR does NTR-DC01 have?* needs the asset inventory (NTR-DC01 is a Windows Server 2022) and the FAQ (every Windows server runs Microsoft Defender), which never names the host. After the first search, a model reads the question and the passages found and either says they are enough or writes up to 2 short searches for what is missing; they run like the first search (by meaning and by words) in the chat's own customers, the new passages are added, and the model reads again, up to **3 rounds** and **8 added passages**. This is the standard method for such questions (iterative retrieval guided by the model, as in IRCoT). The model only chooses what to search: it never writes the answer, and the answer check verifies the answer as usual. The answering model may then state a fact that follows from two passages together, citing both.
+
+The model used: the planner chosen for the customer; else, for a customer with its own LLM, that LLM (its documents go only to the provider it chose); else the **default planner**; else the model that writes the answer. In **All customers** chats: the planner all searched customers use, else the default planner. A fast model that follows instructions well is enough (Claude Haiku, GPT mini); small local models write vaguer searches. Each round adds a few seconds; the chat shows *Looking for what is missing…* meanwhile. Every planning is in **Logs** (`chat.search_planned`: rounds, searches, passages added, model, tokens, time; never the searches' text) and its cost in **LLM usage** (rows "… · search planning"). When the planner fails, the answer goes on with the passages of the first search.
+
 ## What is sent to the model
 
-Only the question, the last few messages of the chat and the passages found in the customer's documents. Questions without matching passages are answered "Not found" without calling the model. Logs record metadata only (customer, model, tokens, time), never questions or answers.
+Only the question, the last few messages of the chat and the passages found in the customer's documents (to the search planner too). Questions without matching passages are answered "Not found" without calling the model. Logs record metadata only (customer, model, tokens, time), never questions or answers.
 
 ## Data residency
 

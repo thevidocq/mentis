@@ -259,7 +259,8 @@ def _finish(db: Session, user: User, chat: Chat, q: ChatMessage, a: ChatMessage,
     try:
         result, check, later = check_runner.before_save(
             db, chat, question, first, result,
-            lambda problems: answering.answer(db, chat, question, first, correction=problems, live=result.live),
+            lambda problems: answering.answer(db, chat, question, first, correction=problems, live=result.live,
+                                             more=result.more),
             progress=progress)
     except (LLMError, EmbeddingError, VectorIndexError):
         check, later = {"level2": "unavailable", "issues": [], "checker": None}, False

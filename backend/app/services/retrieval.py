@@ -23,7 +23,7 @@ from app.models import (
     VersionPage,
     VersionStatus,
 )
-from app.services import diversity, embeddings, indexing, lexical, linking, reranker, vector_index
+from app.services import diversity, embeddings, indexing, lexical, reranker, vector_index
 
 _log = logging.getLogger("mentis.retrieval")
 
@@ -45,7 +45,7 @@ class Passage:
     chunk_id: uuid.UUID | None = None
     keywords: bool = False  # found by its words (BM25), not only by meaning
     rerank: float | None = None  # the reranker's score (0-1), when it read this passage
-    linked: str | None = None  # found by the identifier of another passage (services/linking)
+    found_in_round: int | None = None  # added by the search planner, in that round (services/search_plan)
 
 
 def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[Passage]:
@@ -146,7 +146,7 @@ def _fused_passages(db: Session, rankings, hits, dense, words, *, active_only: b
 
 def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | list[str], limit: int = 8,
                    min_score: float = 0.0, variety: str = "off", trace: dict | None = None,
-                   on_stage=None) -> list[Passage]:
+                   on_stage=None, rerank: bool = True) -> list[Passage]:
     """Active documents of the given tenants (the caller decides which tenants, e.g. customer + General).
 
     Hybrid search: by meaning (the embedding model) and by words (BM25, services/lexical), merged by
@@ -158,6 +158,8 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     `variety` ("off" | "normal" | "high"): with "normal" or "high", more candidates are read and the
     `limit` passages are chosen to be relevant and different from each other (services/diversity),
     so a question asking two things finds passages for both.
+    `rerank`: False for the planner's searches (services/search_plan): the reranker reads the
+    question, which does not name what those searches look for.
     `trace`: filled with how the passages were found, step by step (metadata only, never text), for
     the `chat.retrieved` log event (see `trace_passages`).
     """
@@ -170,7 +172,7 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     t["embed_ms"] = _ms(t0)
     pool = diversity.pool_size(limit, variety)
     # The reranker chooses among its candidates: each ranking must hold at least that many.
-    fetch = max(pool, get_settings().reranker_candidates) if reranker.enabled() else pool
+    fetch = max(pool, get_settings().reranker_candidates) if rerank and reranker.enabled() else pool
     t.update({"queries": len(queries), "tenants": len(tenant_ids), "limit": limit, "variety": variety,
               "min_score": min_score, "candidates_per_search": fetch})
     t1 = time.monotonic()
@@ -194,7 +196,10 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
               "by_both": len(words & set(dense)), "fused": len(passages), "search_ms": _ms(t1)})
     # A follow-up is read with the question before it ("Con che protocollo?" alone means nothing).
     subject = queries[1] if len(queries) > 1 else queries[0]
-    passages, relevance, vectors = _reranked(subject, passages, relevance, vectors, t, on_stage)
+    if rerank:
+        passages, relevance, vectors = _reranked(subject, passages, relevance, vectors, t, on_stage)
+    else:
+        t["reranker"] = {"state": "not used"}
     if pool <= limit:
         chosen = passages[:limit]
         t["chosen_by"] = "rank"
@@ -202,20 +207,12 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
         chosen = [passages[i] for i in diversity.select(relevance[:pool], vectors[:pool], limit, variety)]
         t["chosen_by"] = "mmr"
     t["chosen"] = len(chosen)
-    # A second hop: the documents that name the host or address the best passages give for the
-    # question's subject (the firewall rule of the portal's IP), searched in the same customers only.
-    allowed = set(tenant_ids)
-    t2 = time.monotonic()
-    extra = linking.linked(db, subject, chosen, get_settings().chat_linked_passages,
-                           lambda tid: _in_use(db, tid) if tid in allowed else [])
-    t.update({"linked": len(extra), "linked_ms": _ms(t2)})
-    chosen += extra
     out = complete_short(db, chosen)
     t.update({"completed": len(out) - len(chosen), "passages": len(out), "total_ms": _ms(t0)})
     t["list"] = trace_passages(out)
     _log.info("retrieval: %d tenant(s), %d by meaning, %d by words, %d fused, reranker %s, %d chosen (%s), "
-              "%d linked, %d completed, %d passages, %d ms", searched, t["by_meaning"], t["by_words"], t["fused"],
-              t.get("reranker", {}).get("state"), t["chosen"], t["chosen_by"], t["linked"], t["completed"],
+              "%d completed, %d passages, %d ms", searched, t["by_meaning"], t["by_words"], t["fused"],
+              t.get("reranker", {}).get("state"), t["chosen"], t["chosen_by"], t["completed"],
               t["passages"], t["total_ms"])
     return out
 
@@ -230,7 +227,7 @@ def trace_passages(passages: list[Passage]) -> list[dict]:
     return [{"n": i, "document": p.document_name, "version": p.version, "page": p.page_label or None,
              "section": (p.heading or "")[:80] or None, "tenant": p.tenant_name, "general": p.is_general,
              "meaning": round(p.score, 4) if p.score else 0.0, "words": p.keywords,
-             "rerank": p.rerank, "linked": p.linked, "chunk_id": str(p.chunk_id) if p.chunk_id else None}
+             "rerank": p.rerank, "round": p.found_in_round, "chunk_id": str(p.chunk_id) if p.chunk_id else None}
             for i, p in enumerate(passages, start=1)]
 
 

@@ -8,6 +8,7 @@
 - **Fallback when it fails**: used only if the first model does not respond. Leave it on *None*, or pick an internal one, if the customer's data must stay internal.
 
 - **Model that checks the answers**: the model that re-reads each answer against its sources (level 2). By default the platform's checker, or your customer's own LLM when you chose one above, so its data stays with that provider.
+- **Model that plans the searches**: after the first search, it reads the passages found and searches again for what is still missing, up to 3 times, so an answer can join two documents (the host in the inventory, the rule for its kind in the FAQ). By default the platform's search planner, or your customer's own LLM when you chose one above, else the model that writes the answer. It sees the same passages as the model that answers, never other customers' documents.
 
 The list shows the models added by the Super Admin (name and model). Users see the model's name under each answer.
 

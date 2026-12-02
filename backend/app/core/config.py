@@ -102,9 +102,6 @@ class Settings(BaseSettings):
     reranker_timeout_seconds: int = 60  # a slow CPU; on timeout the hybrid order is used
     chat_passages: int = 8
     chat_min_score: float = 0.3
-    # Linked passages (services/linking): passages of other documents that name the host, address or
-    # code the best passages give for the question's subject. Added after the `chat_passages`; 0 = off.
-    chat_linked_passages: int = 2
     # Languages an answer may be written in (services/language): the question's is identified among them
     # and given to the model. Codes: it, en, fr, de, es, pt, nl, pl, ro, cs, sv, da, fi, el, hu, tr, ru, uk.
     answer_languages: str = "it,en,fr,de,es,pt,nl"

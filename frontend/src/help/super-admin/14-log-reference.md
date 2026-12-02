@@ -18,11 +18,12 @@ Each event has:
 
 ### Follow one answer
 
-One question writes up to three events with the same **target** (the chat id), a few seconds apart:
+One question writes up to four events with the same **target** (the chat id), a few seconds apart:
 
-1. `chat.retrieved`: how the passages were found.
-2. `chat.answered`: which model answered, in how long, with how many sources.
-3. `chat.checked`: what the answer check found. In *warn* mode it comes after the answer, when level 2 is done.
+1. `chat.search_planned`: the searches after the first one (when the planner was asked).
+2. `chat.retrieved`: how the passages were found.
+3. `chat.answered`: which model answered, in how long, with how many sources.
+4. `chat.checked`: what the answer check found. In *warn* mode it comes after the answer, when level 2 is done.
 
 `chat.retrieved` and `chat.answered` share the same `message_id`.
 
@@ -31,6 +32,7 @@ One question writes up to three events with the same **target** (the chat id), a
 | Action | Type, level | When | Details |
 |---|---|---|---|
 | `chat.retrieved` | system, info | The passages for an answer were chosen | See **Retrieval details** below |
+| `chat.search_planned` | system, info or warning | The search planner read the first passages and searched for what was missing | `rounds` (model calls, at most 3); `searches` run; `added` passages; the planner's `provider`, `provider_id`, `model`, `input_tokens`, `output_tokens`, `latency_ms` (its own time); `ms` (planning and searches); `status` (ok, error); `error` when it failed (the answer went on with the first passages; warning). Never the searches' text: they quote the question |
 | `chat.answered` | audit, info | An answer was given (or *Not found*) | `message_id`; `status` (ok, not_found, error); `provider`, `provider_id`, `model`; `latency_ms` (the model's time); `answer_ms` (the time the user waited, search included); `passages` given to the model; `citations` used; `integration_calls`; `language` of the question (it, en…; empty when unsure); `input_tokens`, `output_tokens` |
 | `chat.checked` | system, info or warning | The answer check ran | `mode` (off, warn, hide); `level2` (ok, pending, unavailable, off); `issues` shown; `kinds` (value, statement, uncited, no_citations, language…); `found_by` (1, 2); `soft` issues left to level 2; `documented_names` (a name found in the customer's other documents); `from_question` (a value the question gives); `rewritten` (hide mode wrote the answer again); `hidden`; `unchecked` statements; the checker's `provider`, `model`, tokens and `latency_ms`. Warning when an issue is shown |
 | `chat.error` | system, error | No answer could be written | `error` (the cause: model, embedding or index unavailable, index being rebuilt; "unexpected error while writing the answer" for a fault, its trace in the container log `mentis.chats`) |
@@ -60,19 +62,19 @@ How Mentis found the passages of one answer, step by step. All times are millise
 | `by_both` | Found both ways |
 | `fused` | Passages after merging the rankings (Reciprocal Rank Fusion) |
 | `search_ms` | Time of the searches in the vector index |
-| `reranker.state` | `ok`; `off` (not configured); `failed` (error, timeout or incomplete reply: the search order was kept; the cause is in the container log `mentis.reranker`); `nothing to read` |
+| `reranker.state` | `ok`; `off` (not configured); `not used` (the planner's searches); `failed` (error, timeout or incomplete reply: the search order was kept; the cause is in the container log `mentis.reranker`); `nothing to read` |
 | `reranker.read`, `reranker.ms`, `reranker.best` | Passages the reranker read, its time, its three best scores (0-1) |
 | `chosen_by` | `rank` (the best ones) or `mmr` (relevant and different from each other, *variety*) |
 | `chosen` | Passages chosen |
-| `linked`, `linked_ms` | Passages added from other documents that name the host, IP or code of the best passages (*linked passages*) |
+| `more` | The search planner: `rounds`, `searches`, `added` passages, `ms`, `planner_ms`, `planner` and `model`; `error` when it failed |
 | `completed` | Passages added to give a short document whole |
 | `live` | Records read from integrations, numbered before the documents |
 | `passages` | Passages given to the model |
 | `total_ms` | Time of the whole search |
 | `greeting` | A greeting: no passage was given to the model |
-| `list` | One entry per passage, as numbered in the answer: `n`, `document`, `version`, `page`, `section`, `tenant`, `general` (Knowledge Base), `meaning` (similarity, 0 when found by words only), `words` (found by words), `rerank` (reranker score), `linked` (the identifier that brought it), `chunk_id` |
+| `list` | One entry per passage, as numbered in the answer: `n`, `document`, `version`, `page`, `section`, `tenant`, `general` (Knowledge Base), `meaning` (similarity, 0 when found by words only), `words` (found by words), `rerank` (reranker score), `round` (the planner round that added it; empty for the first search), `chunk_id` |
 
-Reading it: a passage the answer should have used but is missing from `list` was not found (look at `by_meaning`, `by_words`, `fused`); one in `list` with a low `rerank` was found but judged less relevant. `reranker.read` lower than `fused` means some found passages were never read by the reranker: raise `MENTIS_RERANKER_CANDIDATES` if the host allows.
+Reading it: a passage the answer should have used but is missing from `list` was not found, by the first search nor by the planner's (`more.searches` 0: the planner found nothing missing) (look at `by_meaning`, `by_words`, `fused`); one in `list` with a low `rerank` was found but judged less relevant. `reranker.read` lower than `fused` means some found passages were never read by the reranker: raise `MENTIS_RERANKER_CANDIDATES` if the host allows.
 
 ## Documents
 
@@ -176,7 +178,8 @@ Technical messages, not in **Logs**: read them on the server with `docker compos
 
 | Source | What it writes |
 |---|---|
-| `mentis.retrieval` | One line per search: customers, found by meaning / by words, fused, reranker state, chosen, linked, completed, passages, time (the summary of `chat.retrieved`) |
+| `mentis.retrieval` | One line per search: customers, found by meaning / by words, fused, reranker state, chosen, completed, passages, time (the summary of `chat.retrieved`) |
+| `mentis.search` | One line per question the planner read: rounds, searches, passages added, time; why it failed |
 | `mentis.reranker` | Why the reranker was not used (timeout, error, incomplete reply) |
 | `mentis.embeddings` | Embedding batches retried or split after a timeout |
 | `mentis.answer` | Answers cut by the token limit, failed rewrites |

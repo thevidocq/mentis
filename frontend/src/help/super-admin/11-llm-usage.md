@@ -9,7 +9,7 @@
 
 "Not found" questions appear with LLM *none*: when the documents do not cover a question, the model is not called and costs nothing.
 
-Side calls have rows of their own, counted in tokens and cost but not as questions (their question columns show **—**): **<model> · answer check** (level 2 of the answer check) and **<model> · integration lookups** (the short call that chooses which tickets, devices or alerts to read, in chats with integrations chosen with `#`).
+Side calls have rows of their own, counted in tokens and cost but not as questions (their question columns show **—**): **<model> · answer check** (level 2 of the answer check) **<model> · integration lookups** (the short call that chooses which tickets, devices or alerts to read, in chats with integrations chosen with `#`) and **<model> · search planning** (the calls that search for what the first passages lack, one row per question, up to 3 calls).
 
 ## Cost
 

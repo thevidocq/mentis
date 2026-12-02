@@ -5,6 +5,7 @@ describe("progressText", () => {
   it("names the step the server recorded", () => {
     expect(progressText("queued", "Customer #1")).toBe("Waiting to start…");
     expect(progressText("rerank", "Customer #1")).toBe("Reading the best passages…");
+    expect(progressText("more", "Customer #1")).toBe("Looking for what is missing…");
     expect(progressText("write", "Customer #1")).toBe("Writing the answer…");
     expect(progressText("check", "Customer #1")).toBe("Checking the answer against the sources…");
     expect(progressText("rewrite", "Customer #1")).toBe("Writing the answer again…");
