@@ -43,6 +43,12 @@ export function ChatPage() {
     if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200);
   }, []);
   const [drawer, setDrawer] = useState(false);
+  // The history sidebar folded away (computer only; on a phone it is a drawer). Remembered on this device.
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem("mentis.chat.sidebar") === "folded"; } catch { return false; } });
+  function fold(v: boolean) {
+    setFolded(v);
+    try { localStorage.setItem("mentis.chat.sidebar", v ? "folded" : "open"); } catch { /* private mode: not remembered */ }
+  }
   const [sharing, setSharing] = useState(false);
   useEffect(() => { setSources(null); setSharing(false); }, [chatId]); // another chat: close the sources panel and the share dialog
   useEffect(() => setDrawer(false), [location.key]); // close the menu after navigating (also to the chat already shown)
@@ -195,7 +201,7 @@ export function ChatPage() {
   const sourcesMessage = sources ? messages.find((m) => m.id === sources.messageId && m.role === "assistant") : undefined;
 
   return (
-    <div className={`shell chat-shell${drawer ? " drawer-open" : ""}${sourcesMessage ? " sources-open" : ""}`}>
+    <div className={`shell chat-shell${drawer ? " drawer-open" : ""}${sourcesMessage ? " sources-open" : ""}${folded ? " sidebar-folded" : ""}`}>
       <MobileBar title={chat?.title ?? "New chat"} onMenu={() => setDrawer(true)}
         right={<>
           {chat && <button className="icon-btn" style={{ border: 0 }} aria-label="Share chat" onClick={() => setSharing(true)}><Icon name="share" size={19} /></button>}
@@ -213,6 +219,11 @@ export function ChatPage() {
           setChats((cs) => cs.filter((c) => c.id !== id));
           if (chat?.id === id) newChat();
         }} />
+      <button type="button" className="sidebar-fold" onClick={() => fold(!folded)}
+        aria-label={folded ? "Show the chat list" : "Hide the chat list"} title={folded ? "Show the chat list" : "Hide the chat list"}
+        aria-expanded={!folded}>
+        <Icon name={folded ? "chevronRight" : "chevronLeft"} size={14} />
+      </button>
       <main className="main chat-main">
         <header className="chat-head">
           <h1 className="chat-title">{chat?.title ?? "New chat"}</h1>

@@ -110,6 +110,10 @@ Items of a list take the citation of their heading: under "If it is a true posit
 - Copy the link when you create it: for security Mentis does not keep it. **New link** creates another one and the old one stops working; **Revoke link** stops it. A link expires after 30 days, or when the chat is deleted.
 - Whoever opens it cannot add questions or see your ratings. Creating, revoking and opening links is in the audit log.
 
+## Hide the chat list
+
+On a computer, the round button with **‹** at mid-height of the chat list's right edge hides the list, so the chat takes the whole width. The same button with **›** on the left edge shows it again. Mentis remembers your choice on that device.
+
 ## On a phone
 
 The chat fills the screen. The ☰ button at the top left opens the history; **+** at the top right starts a new chat.
