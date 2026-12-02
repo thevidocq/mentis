@@ -95,6 +95,11 @@ class Settings(BaseSettings):
     embedding_timeout_seconds: int = 120
 
     # Chat retrieval: passages sent to the LLM and the minimum similarity to keep one.
+    # Reranker (cross-encoder, services/reranker): reads each candidate passage together with the
+    # question and reorders them. Empty URL = off (the hybrid search order is used as is).
+    reranker_url: str = ""
+    reranker_candidates: int = 30       # passages of the hybrid search it reads per question
+    reranker_timeout_seconds: int = 60  # a slow CPU; on timeout the hybrid order is used
     chat_passages: int = 8
     chat_min_score: float = 0.3
 

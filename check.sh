@@ -82,6 +82,22 @@ for svc in postgres qdrant minio redis embeddings; do
   [ -z "$ports" ] || bad "$svc: publishes host port(s) $ports"
 done
 
+# The reranker is optional (MENTIS_RERANKER_URL empty and MENTIS_RERANKER_REPLICAS=0 turn it off).
+rr_url=$(grep -E '^MENTIS_RERANKER_URL=' .env 2>/dev/null | tail -1 | cut -d= -f2-)
+if grep -qE '^MENTIS_RERANKER_URL=' .env 2>/dev/null && [ -z "$rr_url" ]; then
+  ok "reranker: off (MENTIS_RERANKER_URL is empty)"
+else
+  id=$(docker compose ps -q reranker 2>/dev/null | head -1)
+  if [ -z "$id" ]; then bad "reranker: not running (start it, or turn it off: MENTIS_RERANKER_URL= and MENTIS_RERANKER_REPLICAS=0)"
+  else
+    state=$(docker inspect -f '{{.State.Status}}' "$id")
+    [ "$state" = "running" ] && ok "reranker: $state" || bad "reranker: $state"
+    nets=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$id")
+    extra=$(for n in $nets; do case "$n" in *_data|*_models) ;; *) printf '%s ' "$n" ;; esac; done)
+    [ -z "$extra" ] && ok "reranker: isolated from the web and proxy networks" || bad "reranker: also on network(s) $extra"
+  fi
+fi
+
 echo
 echo "Storage:"
 # Free space where Docker keeps volumes and images, and where backups are written.
@@ -95,7 +111,7 @@ for path in "$root" "$PWD"; do
   else ok "disk $mount ($path) ${pct} used, $avail free of $size"; fi
 done
 # Data volumes (documents, page images, index, database).
-for vol in minio-data qdrant-data postgres-data embeddings-data; do
+for vol in minio-data qdrant-data postgres-data embeddings-data reranker-data; do
   name="$(basename "$PWD")_$vol"
   mp=$(docker volume inspect -f '{{.Mountpoint}}' "$name" 2>/dev/null) || continue
   sz=$(du -sh "$mp" 2>/dev/null | cut -f1)

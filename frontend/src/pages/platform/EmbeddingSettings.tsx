@@ -3,7 +3,8 @@ import { api, errorText } from "../../api/client";
 import { Icon } from "../../components/Icon";
 import { PageHead } from "../../layouts/AdminShell";
 
-interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean; paused?: string; active?: boolean }
+interface Missing { id: string; name: string; in_use: boolean }
+interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean; paused?: string; active?: boolean; missing?: Missing[] | null }
 interface EmbeddingState {
   url: string;
   model: string;
@@ -12,6 +13,7 @@ interface EmbeddingState {
   indexed_dim: number | null;
   reindex_needed: boolean;
   reindex: Reindex | null;
+  reranker?: { enabled: boolean; reachable?: boolean; model?: string | null; candidates?: number };
   reprocess: Reindex | null;
   index: { collections: number; points: number; without_keywords?: number } | null;
 }
@@ -79,10 +81,10 @@ export function EmbeddingSettings() {
     }
   }
 
-  async function start(job: "reindex" | "reprocess") {
+  async function start(job: "reindex" | "reprocess", missingOnly = false) {
     setMsg(null);
     try {
-      await api(`/platform/embedding/${job}`, { method: "POST" });
+      await api(`/platform/embedding/${job}${missingOnly ? "?missing=true" : ""}`, { method: "POST" });
       await load();
     } catch (err) {
       setMsg({ ok: false, text: errorText(err) });
@@ -145,6 +147,12 @@ export function EmbeddingSettings() {
               <div><div className="muted small">Collections</div>{state.index ? state.index.collections : "Qdrant not reachable"}</div>
               <div><div className="muted small">Vectors</div>{state.index ? state.index.points : "—"}</div>
             </div>
+            <div className="small">
+              <span className="muted">Reranker: </span>
+              {!state.reranker?.enabled ? "off (answers use the hybrid search order)"
+                : state.reranker.reachable ? `${state.reranker.model ?? "on"} · reads the ${state.reranker.candidates} best passages of each question`
+                : "on, but not answering: answers use the hybrid search order until it is back"}
+            </div>
             {!!state.index?.without_keywords && (
               <div className="notice small" role="status">
                 {state.index.without_keywords} of {state.index.collections} customer collections have no keyword (BM25) vectors yet: they are
@@ -152,6 +160,18 @@ export function EmbeddingSettings() {
               </div>
             )}
             {r && <JobLine label="Last reindex" job={r} />}
+            {!!r?.missing?.length && !running && (
+              <div className="notice small stack" style={{ gap: 6 }} role="status">
+                <span>
+                  {r.missing.length === 1 ? "1 document" : `${r.missing.length} documents`} could not be indexed (the embedding
+                  service did not answer in time): <strong>{r.missing.map((m) => m.name).join(", ")}</strong>.{" "}
+                  {r.missing.some((m) => m.in_use)
+                    ? "Some are in use, so answers stay paused until they are indexed."
+                    : "None is in use: answers go on, and these documents are indexed when you index them again."}
+                </span>
+                <span><button className="btn btn-sm" onClick={() => void start("reindex", true)}><Icon name="refresh" />Index the missing documents</button></span>
+              </div>
+            )}
             {state.reprocess && <JobLine label="Last reprocessing" job={state.reprocess} />}
             <span className="muted small">
               <strong>Reindex everything</strong> rebuilds every collection from the stored text (after an embedding model change); answers pause until it finishes, so none comes from a half-built index.{" "}

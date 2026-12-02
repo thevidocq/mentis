@@ -219,37 +219,45 @@ def recover_interrupted() -> None:
         db.close()
 
 
-def reindex_all() -> None:
-    """Rebuild every tenant's collection from stored chunks (after an embedding model change).
+def reindex_all(missing_only: bool = False) -> None:
+    """Rebuild every tenant's collection from stored chunks (after an embedding model change, or to
+    add the BM25 vectors).
 
-    While it runs, and if it fails after the index was cleared, answers are paused with a clear
-    message (indexing.check_ready): never an answer from a half-built index. The new model is
-    recorded only when every version is indexed; a version that fails is tried once more, and any
-    still failing make the rebuild fail with their names. Versions that become ready meanwhile are
-    indexed in a last pass."""
+    While it runs, answers are paused with a clear message (indexing.check_ready): never an answer
+    from a half-built index. A version that fails is tried once more (and an embedding batch that
+    times out is split, services/embeddings); versions still failing are listed as `missing` on the
+    Embedding page. Answers stay paused only if one of them is in use: a version waiting for
+    approval or replaced answers nothing, so one of those failing does not stop the chat.
+    `missing_only`: index just the versions the last run listed as missing, nothing is cleared.
+    Versions that become ready meanwhile are indexed in a last pass."""
     from sqlalchemy import select
 
-    from app.models import Document, Tenant
+    from app.models import Document, PlatformSetting, Tenant
 
     db = next(get_db())
     state = lambda **v: _state(db, REINDEX_STATE, **v)  # noqa: E731
-    from app.models import PlatformSetting
-
     before = db.get(PlatformSetting, REINDEX_STATE)
-    cleared = bool(before and (before.value or {}).get("blocking"))  # an earlier run left the index incomplete
+    previous = dict(before.value or {}) if before else {}
+    cleared = bool(previous.get("blocking"))  # an earlier run left the index incomplete
     try:
         cfg = embeddings.get_config(db)
         # Probe the model first: it fails fast if the service is down (nothing is touched then).
         [probe] = embeddings.embed(cfg, ["Mentis"])
         cfg.update(indexed_model=cfg["model"], indexed_dim=len(probe))  # this run writes with the new model
         ready = db.scalars(select(DocumentVersion).where(DocumentVersion.status == VersionStatus.READY)).all()
+        if missing_only:
+            wanted = {m.get("id") for m in previous.get("missing") or []}
+            ready = [v for v in ready if str(v.id) in wanted]
         done_ids = set()
-        state(status="running", done=0, total=len(ready), error=None, blocking=True)
-        # From the first deletion on the index may be incomplete: answers stay paused if this fails.
-        cleared = True
-        for tenant_id in {t for (t,) in db.execute(select(Tenant.id))}:
-            vector_index.delete_tenant(tenant_id)
-        failed: list[str] = []
+        # Only clearing the index pauses answers; indexing the missing versions adds to a complete one.
+        pause = cleared if missing_only else True
+        state(status="running", done=0, total=len(ready), error=None, blocking=pause, missing=None)
+        if not missing_only:
+            # From the first deletion on the index may be incomplete: answers stay paused if this fails.
+            cleared = True
+            for tenant_id in {t for (t,) in db.execute(select(Tenant.id))}:
+                vector_index.delete_tenant(tenant_id)
+        failed: list = []
 
         def one(v) -> None:
             for attempt in (1, 2):
@@ -261,26 +269,37 @@ def reindex_all() -> None:
                 except Exception:  # noqa: BLE001 - retried once, then reported by name
                     db.rollback()
                     if attempt == 2:
-                        doc = db.get(Document, v.document_id)
-                        failed.append(f"{doc.name if doc else v.original_filename} v{v.version}")
+                        failed.append(v)
                         _log.exception("reindex: version %s failed", v.id)
 
         for i, v in enumerate(ready, start=1):
             one(v)
             # After every version: on a small host one can take a minute, and the page shows the progress.
-            state(status="running", done=i, total=len(ready), error=None, blocking=True)
-        # Versions that became ready while the index was cleared and rebuilt.
-        for v in db.scalars(select(DocumentVersion).where(DocumentVersion.status == VersionStatus.READY)).all():
-            if v.id not in done_ids and v.id not in {r.id for r in ready}:
-                one(v)
-        if failed:
-            raise RuntimeError(f"{len(failed)} version(s) could not be indexed: {', '.join(failed[:10])}")
+            state(status="running", done=i, total=len(ready), error=None, blocking=pause)
+        if not missing_only:
+            # Versions that became ready while the index was cleared and rebuilt.
+            for v in db.scalars(select(DocumentVersion).where(DocumentVersion.status == VersionStatus.READY)).all():
+                if v.id not in done_ids and v.id not in {r.id for r in ready}:
+                    one(v)
+        missing = []
+        for v in failed:
+            doc = db.get(Document, v.document_id)
+            missing.append({"id": str(v.id), "name": f"{doc.name if doc else v.original_filename} v{v.version}",
+                            "in_use": bool(v.is_active)})
+        in_use = [m for m in missing if m["in_use"]]
         embeddings.record_index(db, cfg["model"], len(probe))
-        state(status="done", done=len(ready), total=len(ready), error=None, finished_at=utcnow().isoformat())
-        log_event(db, "index.reindexed", kind="system", detail={"versions": len(ready), "model": cfg["model"]})
+        state(status="done", done=len(ready), total=len(ready), error=None, finished_at=utcnow().isoformat(),
+              missing=missing or None, blocking=bool(in_use))
+        if missing:
+            log_event(db, "index.reindex_incomplete", kind="system", level="error" if in_use else "warning",
+                      detail={"missing": [m["name"] for m in missing][:20], "in_use": len(in_use)})
+        else:
+            log_event(db, "index.reindexed", kind="system", detail={"versions": len(ready), "model": cfg["model"],
+                                                                     "missing_only": missing_only})
     except Exception as e:  # noqa: BLE001 - report the failure on the admin page
         db.rollback()
-        state(status="failed", error=str(e)[:500], blocking=cleared)
+        state(status="failed", error=str(e)[:500], blocking=cleared,
+              missing=previous.get("missing") if missing_only else None)
         _log.exception("reindex failed")
         log_event(db, "index.reindex_failed", kind="system", level="error", detail={"error": str(e)[:300]})
     finally:

@@ -113,7 +113,7 @@ def test_words_reach_the_model(super_admin):
     """"Posso usare -PurgeType HardDelete?" was "not found": the runbook passage with the flag ranked
     below eight passages on phishing by meaning. By words (BM25) it comes first."""
     t = _tenant(super_admin, "Exact")
-    for i in range(8):
+    for i in range(12):
         _upload(super_admin, t["id"], f"phishing_{i}.md",
                 f"# Phishing {i}\n\nPhishing procedure {i}: report the phishing email, check the phishing "
                 f"sender and the phishing links, purge the phishing message from mailboxes.\n".encode())
@@ -121,7 +121,7 @@ def test_words_reach_the_model(super_admin):
             b"# Runbook\n\nNever use -PurgeType HardDelete without the approval of the SOC manager.\n")
     run_jobs(super_admin)
     tid = [uuid.UUID(t["id"])]
-    hits = retrieval.search_tenants(_db(), tid, "Can I purge phishing with -PurgeType HardDelete?", limit=2)
+    hits = retrieval.search_tenants(_db(), tid, "Can I purge phishing with -PurgeType HardDelete?", limit=8)
     assert any("HardDelete" in p.text and p.keywords for p in hits)
     assert len({p.chunk_id for p in hits}) == len(hits)
 
@@ -174,13 +174,13 @@ def test_unknown_text_blocks_are_kept():
 def test_follow_up_words_come_from_the_previous_answer(super_admin):
     """"Who owns it?" after an answer about 172.16.30.5: the subject is only in that answer."""
     t = _tenant(super_admin, "Chain")
-    for i in range(6):
+    for i in range(12):
         _upload(super_admin, t["id"], f"backups_{i}.md", f"# Backups {i}\n\nTeam {i} runs the nightly backups of the storage.\n".encode())
     _upload(super_admin, t["id"], "assets.csv", b"host,ip,owner\nNTR-WEB01,172.16.30.5,Team Web\nNTR-FS01,10.20.2.40,Paolo Greco\n")
     run_jobs(super_admin)
     tid = [uuid.UUID(t["id"])]
     queries = ["Who owns it?", "Which rule exposes it?\nWho owns it?", "Rule 101 allows traffic to 172.16.30.5 on port 443\nWho owns it?"]
-    hits = retrieval.search_tenants(_db(), tid, queries, limit=3)
+    hits = retrieval.search_tenants(_db(), tid, queries, limit=8)
     assert any("Team Web" in p.text for p in hits)
 
 

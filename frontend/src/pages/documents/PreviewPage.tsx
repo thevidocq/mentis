@@ -7,7 +7,7 @@ import { Markdown } from "../../components/Markdown";
 import { PageHead } from "../../layouts/AdminShell";
 import { unitText, versionState } from "./status";
 
-interface Passage { score: number; keywords?: boolean; page_index: number; page_label: string; heading: string | null; text: string }
+interface Passage { score: number; keywords?: boolean; rerank?: number | null; page_index: number; page_label: string; heading: string | null; text: string }
 
 const FLAG_LABEL: Record<string, string> = {
   empty: "No text",
@@ -104,7 +104,7 @@ export function PreviewPage({ tenantId, backTo }: { tenantId: string; backTo: st
                     <div className="row small" style={{ gap: 8 }}>
                       <button className="btn btn-sm" onClick={() => setCurrent(p.page_index)}>{p.page_label}</button>
                       {p.heading && <strong>{p.heading}</strong>}
-                      <span className="spacer muted">{p.keywords ? (p.score > 0 ? `words · meaning ${Math.round(p.score * 100)}%` : "words") : `meaning ${Math.round(p.score * 100)}%`}</span>
+                      <span className="spacer muted">{p.rerank != null ? `relevance ${Math.round(p.rerank * 100)}% · ` : ""}{p.keywords ? (p.score > 0 ? `words · meaning ${Math.round(p.score * 100)}%` : "words") : `meaning ${Math.round(p.score * 100)}%`}</span>
                     </div>
                     <Markdown source={p.text} breaks />
                   </div>

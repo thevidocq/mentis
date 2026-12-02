@@ -104,6 +104,10 @@ services:
       MENTIS_AUTH_RATE_PER_MINUTE: ${MENTIS_AUTH_RATE_PER_MINUTE:-30}
       MENTIS_CHAT_PASSAGES: ${MENTIS_CHAT_PASSAGES:-8}
       MENTIS_CHAT_MIN_SCORE: ${MENTIS_CHAT_MIN_SCORE:-0.3}
+      # Reranker (second stage of retrieval). Empty = off: set it empty and MENTIS_RERANKER_REPLICAS=0.
+      MENTIS_RERANKER_URL: ${MENTIS_RERANKER_URL-http://reranker}
+      MENTIS_RERANKER_CANDIDATES: ${MENTIS_RERANKER_CANDIDATES:-30}
+      MENTIS_RERANKER_TIMEOUT_SECONDS: ${MENTIS_RERANKER_TIMEOUT_SECONDS:-60}
     # Lets AI providers reach a model server on the host (e.g. Ollama at http://host.docker.internal:11434/v1).
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -176,6 +180,28 @@ services:
         limits:
           cpus: "${MENTIS_EMBEDDINGS_CPUS:-2}"
           memory: ${MENTIS_EMBEDDINGS_MEMORY:-4g}
+
+  # Reranker: the same Text Embeddings Inference image with a cross-encoder (BAAI/bge-reranker-v2-m3,
+  # multilingual, ~2.3 GB downloaded on first start into reranker-data, ~2.5 GB of RAM). It reads the
+  # 30 best passages of the hybrid search together with the question and reorders them. To run
+  # without it (a small host): MENTIS_RERANKER_URL= and MENTIS_RERANKER_REPLICAS=0 in .env.
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.6
+    restart: unless-stopped
+    <<: *hardening
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    networks:
+      data: {}
+      models: {}
+    command: ["--model-id", "${MENTIS_RERANKER_MODEL:-BAAI/bge-reranker-v2-m3}", "--port", "80", "--auto-truncate"]
+    volumes:
+      - reranker-data:/data
+    deploy:
+      replicas: ${MENTIS_RERANKER_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${MENTIS_RERANKER_CPUS:-2}"
+          memory: ${MENTIS_RERANKER_MEMORY:-3g}
 
   postgres:
     image: postgres:16
@@ -261,6 +287,7 @@ networks:
 
 volumes:
   embeddings-data:
+  reranker-data:
   postgres-data:
   qdrant-data:
   minio-data:

@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-02
+
+### Added
+- **Reranker**, the second stage of retrieval: a cross-encoder (BAAI/bge-reranker-v2-m3, multilingual) in its own Text Embeddings Inference container (`reranker`) reads the 30 best passages of the hybrid search together with the question and reorders them (`services/reranker.py`). On the 160-question test of 0.7.8 the remaining misses were passages that share the question's words but do not answer it ("serve l'ok del Responsabile IT del cliente" before the contacts table with Paolo Greco): only a model that reads question and passage together tells them apart. Optional and fail-safe: off with an empty `MENTIS_RERANKER_URL`; when it fails or is too slow the hybrid order is used. **Test a question** shows its score as "relevance"; the Embedding page shows its state. Needs ~2.5 GB of RAM (see INSTALL).
+- **User help: "How Mentis finds the passages"** (meaning, words, reranking) with tips for writing questions (names and codes as written, one thing per question, short follow-ups, what to do on Not found).
+- `MENTIS_TEST_QDRANT_URL` runs the test suite on a real Qdrant server (the in-memory one computes no BM25 IDF); the BM25 tests now pass on both.
+
+### Fixed
+- **One document that could not be indexed paused the chat of every customer** (2 Dec: `uc_syslog.json`, waiting for approval, after a 4-hour reindex). A reindex now finishes and lists the versions it could not index as missing; answers pause only if one of them is in use. The Embedding page offers **Index the missing documents**, which indexes just those (`POST /platform/embedding/reindex?missing=true`).
+- **Embedding batches that time out are split**: on a saturated CPU a batch that times out after its retries is sent again in two halves, down to one text, instead of failing the document (the cause of the 2 Dec failure).
+
 ## [0.7.8] - 2026-12-01
 
 ### Changed
