@@ -20,10 +20,12 @@ from app.services import (
     llm,
     prompts,
     retrieval,
+    search_plan,
 )
 from app.services.integrations import live as integrations_live
 from app.services.llm import adapters as llm_adapters
-from app.services.llm_config import providers_for
+from app.services.llm_config import planner_for, providers_for
+from app.services.logs import log_event
 from app.services.setup import GENERAL_NAME
 
 _log = logging.getLogger("mentis.answer")
@@ -65,6 +67,7 @@ class Answer:
     language: str | None = None  # the question's language code (services/language), None when unsure
     question: str | None = None  # for the answer check: values the user gives are premises, not facts to find
     retrieval: dict | None = None  # how the passages were found (retrieval.search_tenants trace): the chat.retrieved log
+    more: list | None = None  # passages the search planner added (not stored): a rewrite reuses them
 
 
 GUIDE_START = "I answer questions about"  # the reply to a greeting (shown as a guide, not as "not found")
@@ -217,10 +220,11 @@ def not_found_text(scope_label: str) -> str:
 
 
 def answer(db: Session, chat: Chat, question: str, first: bool, correction: str | None = None,
-           live: integrations_live.Live | None = None, progress=None) -> Answer:
+           live: integrations_live.Live | None = None, progress=None, more: list | None = None) -> Answer:
     """`correction`: problems of a first draft found by the answer check, for a second attempt;
     `live`: the integration data of that first draft (read once per question);
-    `progress(stage)`: records each step as it starts (services/answer_progress)."""
+    `progress(stage)`: records each step as it starts (services/answer_progress);
+    `more`: the passages the search planner added to that first draft (no second planning)."""
     report = progress or (lambda _stage: None)
     tenants, scope_label, scope_tenant = scope_tenants(db, chat)
     history = _history(db, chat)
@@ -253,12 +257,23 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     docs = retrieval.search_tenants(db, [t.id for t in tenants], _retrieval_query(question, history),
                                     limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
                                     variety=variety, trace=trace, on_stage=report) if tenants else []
+    greeting = bool(_GREETING.fullmatch(question.strip()))
+    if docs and not greeting:
+        added = more if more is not None else _search_more(db, chat, question, history, docs, tenants, scope_tenant,
+                                                           primary, fallback, tset, s, trace, report)
+        if added:
+            docs = [*docs, *added]
+            if trace:
+                trace["list"] = retrieval.trace_passages(docs)
+                trace["passages"] = len(docs)
+    else:
+        added = []
     passages = [*live.passages, *docs]
     if trace:
         # Numbered as the model sees them: live records first ([1]..), then documents.
         trace["live"] = len(live.passages)
         trace["list"] = [{**x, "n": x["n"] + len(live.passages)} for x in trace.get("list", [])]
-    if _GREETING.fullmatch(question.strip()):
+    if greeting:
         passages = []  # a greeting is answered with what to ask, never with passages it happened to match
         if trace:
             trace["greeting"] = True
@@ -270,7 +285,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
                        "for example: *Who do I call for a brute-force alert?* or *What is the SLA for a critical incident?*")
         return Answer(status="not_found", content=content, tenants=[scope_label],
                       title=question[:60] if first else None, live_notes=live.notes, live_calls=live.calls, live=live,
-                      retrieval=trace or None)
+                      retrieval=trace or None, more=added)
 
     want_followups = (scope_tenant.settings or {}).get("suggested_followups", True) if scope_tenant else True
     system = prompts.system_prompt(followups=want_followups, title=False)  # the chat is titled with the question
@@ -353,6 +368,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         language=lang,
         question=question,
         retrieval=trace or None,
+        more=added,
     )
 
 
@@ -444,6 +460,38 @@ def _missing_links(text: str, citations: list[dict]) -> list[tuple[str, str]]:
         if c.get("kind") == "integration" and c.get("url") and c["url"] not in text and (c["document"], c["url"]) not in out:
             out.append((c["document"], c["url"]))
     return out
+
+def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants, scope_tenant, primary, fallback,
+                 tset: dict, s, trace: dict, report) -> list:
+    """The passages the search planner adds (services/search_plan), from the chat's customers only."""
+    answering_cfg = primary or fallback
+    if scope_tenant is None:
+        cfg = all_customers.planner(db, tenants, answering_cfg)
+    else:
+        cfg = planner_for(db, scope_tenant, answering_cfg)
+    ids = [t.id for t in tenants]
+    limit = tset.get("chat_passages") or s.chat_passages
+
+    def search(queries: list[str]):
+        return retrieval.search_tenants(db, ids, queries, limit=min(limit, search_plan.PER_QUERY * 2),
+                                        min_score=s.chat_min_score, variety="off", rerank=False)
+
+    plan = search_plan.gather(question, _context_text(history), docs, cfg, search, report, fallback=answering_cfg)
+    if trace is not None:
+        trace["more"] = {"rounds": plan.rounds, "searches": plan.queries, "added": len(plan.added), "ms": plan.ms,
+                         "planner_ms": plan.latency_ms, "planner": plan.provider, "model": plan.model,
+                         **({"error": plan.error} if plan.error else {})}
+    if plan.rounds:
+        # LLM usage: "<planner> · search planning" (metadata only, never the searches: they quote the question).
+        log_event(db, "chat.search_planned", kind="system", level="warning" if plan.error else "info",
+                  tenant_id=chat.scope_tenant_id, target=str(chat.id),
+                  detail={"provider": plan.provider, "provider_id": plan.provider_id, "model": plan.model,
+                          "rounds": plan.rounds, "searches": plan.queries, "added": len(plan.added),
+                          "latency_ms": plan.latency_ms, "ms": plan.ms, "input_tokens": plan.input_tokens,
+                          "output_tokens": plan.output_tokens, "status": "error" if plan.error else "ok",
+                          **({"error": plan.error} if plan.error else {})}, commit=False)
+    return plan.added
+
 
 def _context_text(history: list[ChatMessage]) -> str:
     """The last exchange, short, so the planner can resolve "this ticket" or "that host"."""

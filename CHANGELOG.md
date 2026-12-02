@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
+### Added
+- **Search planner: answers that join two documents.** "Che EDR ha NTR-DC01?" was answered "not in the documentation": the inventory says NTR-DC01 is a Windows Server 2022, the FAQ says every Windows server runs Microsoft Defender, but the FAQ never names the host and was not found. After the first search an AI model now reads the passages found and searches again for what is missing, with the words the passages give, up to 3 rounds (at most 2 searches per round, 8 added passages), in the chat's own customers only (`services/search_plan.py`). Iterative retrieval guided by the model, the standard method for such questions (IRCoT; HotpotQA "bridge" questions). The model only chooses what to search; the answer is written and checked as before. The chat shows *Looking for what is missing…* meanwhile.
+- **"Search planning" role in AI providers**, next to Answers and Answer check, with its own default and **Test** (a question whose passage gives only the host's operating system: the planner must search for the EDR of Windows servers). Optional: without one, the customer's own LLM or the model that answers plans the searches. Per customer in the **LLM** page (*Model that plans the searches*), like the checker; a customer with its own model keeps its documents with it. Included in configuration export and import.
+- Answer rule 13: a fact that follows from two passages together (what something is; what holds for all things of that kind) may be stated, citing both.
+- Logs: `chat.search_planned` (rounds, searches, passages added, model, tokens, times; never the searches' text) and `more` / `list[].round` in `chat.retrieved`; container log `mentis.search`. LLM usage rows "<planner> · search planning".
+
+### Removed
+- **The identifier hop of 0.7.10** (`services/linking.py`, `MENTIS_CHAT_LINKED_PASSAGES`): it guessed the question's subject from word overlap and followed identifiers such as `Account_0_Name` out of unrelated use cases. The search planner covers its case (the portal → 172.16.30.5 → the firewall rule) and the reverse one. Remove `MENTIS_CHAT_LINKED_PASSAGES` from `.env` if set (it is ignored).
+
 ## [0.7.18] - 2026-12-02
 
 ### Fixed

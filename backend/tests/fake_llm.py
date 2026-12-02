@@ -20,6 +20,10 @@ class FakeLLM:
         self.check_requests: list[dict] = []
         self.unsupported: list[int] = []
         self.minicheck_no: list[str] = []
+        # Search planner (services/search_plan): its requests apart; it asks for these searches, one
+        # list per round, then for none.
+        self.planner_requests: list[dict] = []
+        self.planner_searches: list[list[str]] = []
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -71,6 +75,12 @@ class FakeLLM:
             else:
                 text = json.dumps({"unsupported": [{"s": n, "reason": "not in the passage"} for n in self.judge_unsupported(user)]})
             return self._reply(request, text)
+        if system.startswith("You plan searches"):
+            self.planner_requests.append(record)
+            if request.url.host in self.fail:
+                return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')
+            n = len(self.planner_requests) - 1
+            return self._reply(request, json.dumps({"search": self.planner_searches[n] if n < len(self.planner_searches) else []}))
         self.requests.append(record)
         if request.url.host in self.fail:
             return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')

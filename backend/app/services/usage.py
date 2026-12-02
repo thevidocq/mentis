@@ -1,8 +1,9 @@
-"""LLM usage per customer and provider, from the chat.answered, chat.checked and integration.planned
-log events (metadata only).
+"""LLM usage per customer and provider, from the chat.answered, chat.checked, chat.search_planned and
+integration.planned log events (metadata only).
 
 Answer checks (level 2) are rows of their own, "<checker> · answer check": one per checked answer.
 Choosing integration lookups (#) too: "<provider> · integration lookups", one per question.
+Planning more searches too (services/search_plan): "<planner> · search planning", one per question.
 
 Usage follows log retention: events older than the log retention period are gone.
 """
@@ -26,7 +27,7 @@ def _price(providers: dict[str, LlmProvider], name: str | None) -> tuple[float |
 
 def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UUID] | None = None) -> dict:
     """Rows per (customer, provider). tenant_ids restricts to those customers (Tenant Admins)."""
-    stmt = select(AuditEvent).where(AuditEvent.action.in_(("chat.answered", "chat.checked", "integration.planned")), AuditEvent.ts >= since, AuditEvent.ts < until)
+    stmt = select(AuditEvent).where(AuditEvent.action.in_(("chat.answered", "chat.checked", "chat.search_planned", "integration.planned")), AuditEvent.ts >= since, AuditEvent.ts < until)
     if tenant_ids is not None:
         stmt = stmt.where(AuditEvent.tenant_id.in_(tenant_ids))
     names = {t.id: t.name for t in db.scalars(select(Tenant))}
@@ -40,7 +41,7 @@ def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UU
             continue  # level 1 only: no model was called
         customer = "All customers" if e.tenant_id is None else names.get(e.tenant_id) or (
             f"{e.tenant_name} (deleted)" if e.tenant_name else "Deleted customer")
-        side = "integration lookups" if e.action == "integration.planned" else "answer check"
+        side = {"integration.planned": "integration lookups", "chat.search_planned": "search planning"}.get(e.action, "answer check")
         # The provider by id when the event has it: a renamed provider keeps its history and prices.
         current = by_id.get(str(d.get("provider_id"))) if d.get("provider_id") else None
         pname = current.name if current is not None else d.get("provider")

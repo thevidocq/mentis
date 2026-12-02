@@ -266,7 +266,7 @@ tr.clickable:hover td { background: var(--raised); }
 .provider-section { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .provider-section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .provider-section-head h2 { font-size: 15px; margin: 0; }
-.role-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role-choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .role-card { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .role-card > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .role-card.on { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, transparent); }

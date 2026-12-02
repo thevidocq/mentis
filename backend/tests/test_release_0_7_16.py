@@ -64,13 +64,13 @@ def test_the_search_leaves_a_trace_without_text(super_admin):
     trace: dict = {}
     found = retrieval.search_tenants(_db(), [uuid.UUID(t["id"])], "Who handles brute force?", limit=3, trace=trace)
     for key in ("queries", "tenants", "tenants_searched", "embed_ms", "by_meaning", "by_words", "by_both", "fused",
-                "search_ms", "reranker", "chosen_by", "chosen", "linked", "completed", "passages", "total_ms", "list"):
+                "search_ms", "reranker", "chosen_by", "chosen", "completed", "passages", "total_ms", "list"):
         assert key in trace, key
     assert trace["passages"] == len(found) == len(trace["list"])
     assert trace["reranker"]["state"] in ("off", "ok", "failed", "nothing to read")
     first = trace["list"][0]
     assert set(first) == {"n", "document", "version", "page", "section", "tenant", "general", "meaning", "words",
-                          "rerank", "linked", "chunk_id"}
+                          "rerank", "round", "chunk_id"}
     assert "Mario Rossi" not in json.dumps(trace)  # metadata only, never a passage's text
 
 

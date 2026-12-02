@@ -28,7 +28,8 @@ class ProviderIn(BaseModel):
     api_key: str | None = None  # write-only; omit to keep, "" to clear
     options: dict = Field(default_factory=dict)
     is_default: bool = False
-    role: str = Field(default=llm_config.ANSWERS, pattern="^(answers|checker)$")  # writes answers, or checks them
+    # writes answers, checks them, or plans the searches after the first one
+    role: str = Field(default=llm_config.ANSWERS, pattern="^(answers|checker|planner)$")
 
 
 class ProviderOut(BaseModel):
@@ -59,6 +60,7 @@ class TenantLlmIn(BaseModel):
     provider_id: uuid.UUID | None = None  # None = platform default
     fallback_id: uuid.UUID | None = None
     checker_id: uuid.UUID | None = None   # None = platform default checker (or the customer's own LLM)
+    planner_id: uuid.UUID | None = None   # None = platform default planner (or the customer's own LLM); changed only when sent
     answer_check: str | None = Field(default=None, pattern="^(warn|hide|off)$")  # None = unchanged
     # Token limit of each level-2 check call; null = default. Changed only when sent.
     check_max_tokens: int | None = Field(default=None, ge=500, le=16000)
@@ -66,7 +68,8 @@ class TenantLlmIn(BaseModel):
     version: str | None = Field(default=None, max_length=64)
 
 
-_LLM_KEYS = ("llm_provider_id", "llm_fallback_id", "checker_provider_id", "answer_check", "check_max_tokens", "admin_can_set_llm")
+_LLM_KEYS = ("llm_provider_id", "llm_fallback_id", "checker_provider_id", "planner_provider_id", "answer_check",
+             "check_max_tokens", "admin_can_set_llm")
 
 
 def _llm_version(s: dict) -> str:
@@ -88,13 +91,13 @@ def _validate(body: ProviderIn) -> None:
 
 
 def _set_default(db: Session, p: LlmProvider) -> None:
-    """One default per role: the default answering model, and the default checker."""
+    """One default per role: the default answering model, checker and search planner."""
     db.execute(update(LlmProvider).where(LlmProvider.id != p.id, LlmProvider.role == p.role).values(is_default=False))
     p.is_default = True
 
 
 def _in_use(db: Session, p: LlmProvider) -> list[str]:
-    keys = ("llm_provider_id", "llm_fallback_id", "checker_provider_id")
+    keys = ("llm_provider_id", "llm_fallback_id", "checker_provider_id", "planner_provider_id")
     return [t.name for t in db.scalars(select(Tenant)) if str(p.id) in [(t.settings or {}).get(k) for k in keys]]
 
 
@@ -209,7 +212,7 @@ def delete_provider(provider_id: uuid.UUID, request: Request, db: Session = Depe
 
 @router.post("/llm/providers/{provider_id}/default", response_model=ProviderOut)
 def make_default(provider_id: uuid.UUID, request: Request, db: Session = Depends(get_db), admin: User = Depends(super_admin)) -> ProviderOut:
-    """Set as default of its role (answers, or answer check)."""
+    """Set as default of its role (answers, answer check or search planning)."""
     p = db.get(LlmProvider, provider_id)
     if p is None:
         raise HTTPException(404, "Provider not found.")
@@ -226,6 +229,8 @@ def test_provider(provider_id: uuid.UUID, db: Session = Depends(get_db), _: User
         raise HTTPException(404, "Provider not found.")
     if p.role == llm_config.CHECKER:
         return _test_checker(p)
+    if p.role == llm_config.PLANNER:
+        return _test_planner(p)
     try:
         reply = llm.call_provider(llm.provider_config(p), "Reply with the single word: ready", [llm.Turn("user", "Are you ready?")], timeout=60)
     except llm.LLMError as e:
@@ -255,6 +260,34 @@ def _test_checker(p: LlmProvider) -> dict:
     return {"ok": False, "error": "the checker also rejected a correct statement"}
 
 
+PLANNER_QUESTION = "Which EDR does host NTR-DC01 have?"
+PLANNER_PASSAGE = "hostname,ip,role,os\nNTR-DC01,10.20.1.10,Domain Controller,Windows Server 2022"
+
+
+def _test_planner(p: LlmProvider) -> dict:
+    """The planner gets a question the first passage cannot answer alone (the host's EDR, while the
+    inventory gives only its operating system): it must ask for the EDR of Windows servers."""
+    import time
+    from types import SimpleNamespace
+
+    from app.services import search_plan
+
+    passage = SimpleNamespace(document_name="asset_inventory.csv", heading=None, text=PLANNER_PASSAGE)
+    t0 = time.monotonic()
+    try:
+        reply = llm.call_provider(llm.provider_config(p), search_plan.RULES,
+                                  [llm.Turn("user", search_plan._message(PLANNER_QUESTION, "", [passage], []))], timeout=60)
+    except llm.LLMError as e:
+        return {"ok": False, "error": str(e)}
+    queries = search_plan.parse(reply.text)
+    took = f"{time.monotonic() - t0:.1f} s"
+    if not queries:
+        return {"ok": False, "error": "the planner did not ask for the missing fact (the EDR of Windows servers)"}
+    if not any("edr" in q.lower() and "windows" in q.lower() for q in queries):
+        return {"ok": False, "error": f"the planner searched for something else: {'; '.join(queries)[:200]}"}
+    return {"ok": True, "reply": f"searched “{queries[0][:80]}” ({took})"}
+
+
 # --- Tenant choice ---------------------------------------------------------------
 
 def _tenant_for(db: Session, user: User, tenant_id: uuid.UUID) -> Tenant:
@@ -279,7 +312,8 @@ def get_tenant_llm(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: Us
 
     return {"provider_id": s.get("llm_provider_id"), "fallback_id": s.get("llm_fallback_id"), "editable": _editable(user, t),
             "admin_can_set_llm": bool(s.get("admin_can_set_llm", True)),
-            "checker_id": s.get("checker_provider_id"), "answer_check": answer_check.mode_of(s),
+            "checker_id": s.get("checker_provider_id"), "planner_id": s.get("planner_provider_id"),
+            "answer_check": answer_check.mode_of(s),
             "check_max_tokens": s.get("check_max_tokens"), "check_max_tokens_default": judge.DEFAULT_MAX_TOKENS,
             "version": _llm_version(s)}
 
@@ -291,22 +325,26 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
     s = t.settings or {}
     if body.version is not None and body.version != _llm_version(s):
         raise HTTPException(409, "Someone else changed these settings meanwhile: reload the page and choose again.")
+    planner = (str(body.planner_id) if body.planner_id else None) if "planner_id" in body.model_fields_set else s.get("planner_provider_id")
     same_models = (str(body.provider_id) if body.provider_id else None, str(body.fallback_id) if body.fallback_id else None,
-                   str(body.checker_id) if body.checker_id else None) == (s.get("llm_provider_id"), s.get("llm_fallback_id"), s.get("checker_provider_id"))
+                   str(body.checker_id) if body.checker_id else None, planner) == (
+        s.get("llm_provider_id"), s.get("llm_fallback_id"), s.get("checker_provider_id"), s.get("planner_provider_id"))
     # When the Super Admin chooses the models, the Tenant Admin can still set what the answer check does.
     if not _editable(user, t) and not same_models:
         raise HTTPException(403, "The Super Admin chooses the LLM of this customer.")
-    for pid, role in ((body.provider_id, llm_config.ANSWERS), (body.fallback_id, llm_config.ANSWERS), (body.checker_id, llm_config.CHECKER)):
+    for pid, role in ((body.provider_id, llm_config.ANSWERS), (body.fallback_id, llm_config.ANSWERS),
+                      (body.checker_id, llm_config.CHECKER), (body.planner_id, llm_config.PLANNER)):
         if pid is None:
             continue
         p = db.get(LlmProvider, pid)
         if p is None:
             raise HTTPException(422, "Unknown provider.")
         if p.role != role:
-            raise HTTPException(422, f"{p.name} is not a model for {'answers' if role == llm_config.ANSWERS else 'the answer check'}.")
+            what = {llm_config.ANSWERS: "answers", llm_config.CHECKER: "the answer check", llm_config.PLANNER: "search planning"}[role]
+            raise HTTPException(422, f"{p.name} is not a model for {what}.")
     t.settings = {**(t.settings or {}), "llm_provider_id": str(body.provider_id) if body.provider_id else None,
                   "llm_fallback_id": str(body.fallback_id) if body.fallback_id else None,
-                  "checker_provider_id": str(body.checker_id) if body.checker_id else None}
+                  "checker_provider_id": str(body.checker_id) if body.checker_id else None, "planner_provider_id": planner}
     if body.answer_check is not None:
         t.settings = {**t.settings, "answer_check": body.answer_check}
     if "check_max_tokens" in body.model_fields_set:  # like the mode: the Tenant Admin may always set it
@@ -314,6 +352,7 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
     db.commit()
     log_event(db, "tenant.llm_updated", actor=user, tenant_id=t.id, target=t.name, ip=client_ip(request),
               detail={"provider_id": t.settings["llm_provider_id"], "fallback_id": t.settings["llm_fallback_id"],
-                      "checker_id": t.settings["checker_provider_id"], "answer_check": t.settings.get("answer_check", "warn"),
+                      "checker_id": t.settings["checker_provider_id"], "planner_id": t.settings["planner_provider_id"],
+                      "answer_check": t.settings.get("answer_check", "warn"),
                       "check_max_tokens": t.settings.get("check_max_tokens")})
     return get_tenant_llm(tenant_id, db, user)

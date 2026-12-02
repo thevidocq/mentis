@@ -32,6 +32,9 @@ _PLATFORM_KEYS = {
     "embedding": ("url", "model"),
     "syslog": tuple(syslog.DEFAULTS),
 }
+# Provider roles: what a default is called, and what a model of that role is for.
+ROLE_LABELS = {"answers": "AI provider", "checker": "answer checker", "planner": "search planner"}
+ROLE_WORK = {"answers": "answers", "checker": "checking answers", "planner": "search planning"}
 
 
 def _int_in(v, lo: int, hi: int) -> bool:
@@ -92,6 +95,7 @@ def export_config(db: Session, tenant_ids: set | None = None) -> dict:
             "llm": by_id.get(str(s.get("llm_provider_id"))) if s.get("llm_provider_id") else None,
             "llm_fallback": by_id.get(str(s.get("llm_fallback_id"))) if s.get("llm_fallback_id") else None,
             "checker": by_id.get(str(s.get("checker_provider_id"))) if s.get("checker_provider_id") else None,
+            "planner": by_id.get(str(s.get("planner_provider_id"))) if s.get("planner_provider_id") else None,
             "answer_check": s.get("answer_check", "warn"),
             "integration_mode": s.get("integration_mode", "standard"),
             "integrations": [{"name": i.name, "plugin": i.plugin, "config": dict(i.config or {}), "enabled": i.enabled}
@@ -153,8 +157,8 @@ def _check(data: dict) -> None:
             raise ImportError_(f"AI provider {p['name']}: {problem}")
         if not isinstance(p.get("is_default", False), bool):
             raise ImportError_(f"AI provider {p['name']}: is_default must be true or false.")
-        if p.get("role", "answers") not in ("answers", "checker"):
-            raise ImportError_(f"AI provider {p['name']}: role must be answers or checker.")
+        if p.get("role", "answers") not in llm_config.ROLES:
+            raise ImportError_(f"AI provider {p['name']}: role must be answers, checker or planner.")
     for t in data.get("tenants", []):
         if t.get("answer_check", "warn") not in ("warn", "hide", "off"):
             raise ImportError_(f"Tenant {t.get('name')}: answer_check must be warn, hide or off.")
@@ -250,11 +254,11 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
     known = set(existing) | {p["name"] for p in data.get("llm_providers", [])}
     roles = {n: getattr(p, "role", "answers") or "answers" for n, p in existing.items()}
     roles.update({p["name"]: p.get("role", "answers") for p in data.get("llm_providers", [])})
-    # One default per role (answers; answer check). Files exported before 0.3.6 have no role: answers.
-    for role in ("answers", "checker"):
+    # One default per role (answers; answer check; search planning). Files exported before 0.3.6 have no role: answers.
+    for role in llm_config.ROLES:
         default = next((p["name"] for p in data.get("llm_providers", []) if p.get("is_default") and p.get("role", "answers") == role), None)
         if default and default in known and not (default in existing and existing[default].is_default):
-            plan.append(f"Make {default} the default {'AI provider' if role == 'answers' else 'answer checker'}")
+            plan.append(f"Make {default} the default {ROLE_LABELS[role]}")
             if apply:
                 for p in existing.values():
                     if p.role == role:
@@ -285,14 +289,15 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
         settings = {**DEFAULT_TENANT_SETTINGS, **(t.get("settings") or {})}
         # Settings the file actually has: an older export lacks newer ones, which keep their current value.
         in_file = set(t.get("settings") or {}) & set(DEFAULT_TENANT_SETTINGS)
-        for key, field in (("llm", "llm_provider_id"), ("llm_fallback", "llm_fallback_id"), ("checker", "checker_provider_id")):
-            if key not in t:  # files exported before 0.3.6 have no checker: keep the current choice
+        for key, field in (("llm", "llm_provider_id"), ("llm_fallback", "llm_fallback_id"), ("checker", "checker_provider_id"),
+                           ("planner", "planner_provider_id")):
+            if key not in t:  # older files have no checker (before 0.3.6) or planner (before 0.8.0): keep the current choice
                 continue
             ref = t.get(key)
-            want = "checker" if key == "checker" else "answers"
+            want = key if key in ("checker", "planner") else "answers"
             if ref and ref in known and roles.get(ref) != want:
-                # As in the panel: a checker never answers, an answers model is not chosen as checker.
-                raise ImportError_(f"Tenant {name}: {ref} is not a model for {'checking answers' if want == 'checker' else 'answers'}.")
+                # As in the panel: each role's models are chosen for that role only.
+                raise ImportError_(f"Tenant {name}: {ref} is not a model for {ROLE_WORK[want]}.")
             if ref and ref not in known:
                 plan.append(f"Tenant {name}: AI provider {ref} not found, keeping the current choice")
             elif ref and apply:
@@ -313,7 +318,8 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
             changed = (not cur.is_global and cur.status != t.get("status", cur.status)) or any(
                 cs.get(k, DEFAULT_TENANT_SETTINGS[k]) != settings[k] for k in in_file) or any(
                 key in t and names.get(str(cs.get(field))) != t[key]
-                for key, field in (("llm", "llm_provider_id"), ("llm_fallback", "llm_fallback_id"), ("checker", "checker_provider_id"))) or (
+                for key, field in (("llm", "llm_provider_id"), ("llm_fallback", "llm_fallback_id"), ("checker", "checker_provider_id"),
+                                   ("planner", "planner_provider_id"))) or (
                 "answer_check" in t and cs.get("answer_check", "warn") != t["answer_check"]) or (
                 "integration_mode" in t and cs.get("integration_mode", "standard") != t["integration_mode"])
             if changed:
@@ -328,7 +334,7 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
                 merged["answer_check"] = t.get("answer_check", "warn")
             if "integration_mode" in t:  # older files have none: keep the current mode
                 merged["integration_mode"] = t["integration_mode"]
-            for field in ("llm_provider_id", "llm_fallback_id", "checker_provider_id"):
+            for field in ("llm_provider_id", "llm_fallback_id", "checker_provider_id", "planner_provider_id"):
                 if field in settings and (settings[field] is None or isinstance(settings[field], str)):
                     if settings[field] is None:
                         merged.pop(field, None)

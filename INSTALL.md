@@ -53,6 +53,7 @@ Next steps in the interface:
 1. **Email (SMTP)**: so invitations are emailed. Without it, the invitation link is shown to you to share. `MENTIS_PUBLIC_URL` must be the address users open.
 2. **Tenants**: onboard each customer.
 3. **AI providers**: add the LLM that writes the answers (for example preset **Anthropic**: paste the API key, **Load models**, pick one) and click **Test**.
+   Optional: under **Answer check** a second model that checks the answers, and under **Search planning** one that plans the searches after the first (both default to the model that answers).
 4. **Users**: invite Tenant Admins and Users, ticking their customers (or **All customers, including future ones**). Give **General** to at least one Tenant Admin: General documents are managed by Tenant Admins, not by the Super Admin.
 
 ## Publish it with HTTPS
@@ -149,7 +150,7 @@ Tenant Admins can download one document, or every document in use of a customer 
 
 The `api` container calls the LLM providers configured in **AI providers**. It needs outbound HTTPS to cloud providers (`api.anthropic.com`, `api.openai.com`). For a model server on the same host (Ollama, vLLM), use `http://host.docker.internal:<port>/v1` as Base URL; for one in another compose project, put it on a shared Docker network and use its service name.
 
-Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can override it in **Settings → Passages read per answer**), `MENTIS_CHAT_MIN_SCORE` (default 0.3, applies to the search by meaning; passages found by their words are not filtered by it) and `MENTIS_CHAT_LINKED_PASSAGES` (default 2, since 0.7.10: passages of other documents of the same customer that name the host, IP address or code the best passages give for the question's subject; 0 = off), then `docker compose up -d api`.
+Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can override it in **Settings → Passages read per answer**), `MENTIS_CHAT_MIN_SCORE` (default 0.3, applies to the search by meaning; passages found by their words are not filtered by it), then `docker compose up -d api`. `MENTIS_CHAT_LINKED_PASSAGES` (0.7.10–0.7.18) is no longer read: since 0.8.0 the search planner (AI providers → **Search planning**) finds the other documents a question needs; remove the line from `.env` if you set it.
 
 Answer language (since 0.7.10): Mentis identifies the language of each question (in code, no model) and tells the AI model to answer in it. `MENTIS_ANSWER_LANGUAGES` lists the languages it chooses among (default `it,en,fr,de,es,pt,nl`; a single code makes every answer use that language).
 

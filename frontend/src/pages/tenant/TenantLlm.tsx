@@ -8,7 +8,7 @@ import { UsageTable, useUsage } from "../platform/Usage";
 
 type CheckMode = "warn" | "hide" | "off";
 interface Choice {
-  provider_id: string | null; fallback_id: string | null; checker_id: string | null; answer_check: CheckMode;
+  provider_id: string | null; fallback_id: string | null; checker_id: string | null; planner_id: string | null; answer_check: CheckMode;
   editable?: boolean; admin_can_set_llm?: boolean;
   check_max_tokens?: number | null; check_max_tokens_default?: number;
   version?: string; // sent back on save: a 409 when someone else saved meanwhile
@@ -35,15 +35,17 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
   if (!providers || !choice) return msg ? <div className="error">{msg.text}</div> : null;
   const answering = providers.filter((p) => (p.role ?? "answers") === "answers");
   const checkers = providers.filter((p) => p.role === "checker");
+  const planners = providers.filter((p) => p.role === "planner");
   const def = answering.find((p) => p.is_default);
   const defChecker = checkers.find((p) => p.is_default);
+  const defPlanner = planners.find((p) => p.is_default);
 
   async function save() {
     setMsg(null);
     try {
       if (!choice) return;
       setChoice(await api<Choice>(`/tenants/${tenantId}/llm`, { method: "PUT", body: {
-        provider_id: choice.provider_id, fallback_id: choice.fallback_id, checker_id: choice.checker_id, answer_check: choice.answer_check,
+        provider_id: choice.provider_id, fallback_id: choice.fallback_id, checker_id: choice.checker_id, planner_id: choice.planner_id ?? null, answer_check: choice.answer_check,
         check_max_tokens: choice.check_max_tokens ?? null, version: choice.version } }));
       setMsg({ ok: true, text: "Saved." });
       onSaved?.();
@@ -106,6 +108,10 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
           ?? (choice.provider_id ? `The LLM for answers (${name(choice.provider_id)})`
             : defChecker ? `Platform default (${label(defChecker)})`
             : `None set: the model that writes the answer checks it${def ? ` (${label(def)})` : ""}`)}</strong></div>
+        <div><span className="muted small">Model that plans the searches</span><br /><strong>{name(choice.planner_id)
+          ?? (choice.provider_id ? `The LLM for answers (${name(choice.provider_id)})`
+            : defPlanner ? `Platform default (${label(defPlanner)})`
+            : `None set: the model that writes the answer plans them${def ? ` (${label(def)})` : ""}`)}</strong></div>
         {checkChoice}
         <div className="row">
           <button className="btn btn-primary" onClick={save}>Save</button>
@@ -140,9 +146,16 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
           {checkers.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
         </select>
       </label>
+      <label className="field">Model that plans the searches
+        <select className="input" value={choice.planner_id ?? ""} onChange={(e) => setChoice({ ...choice, planner_id: e.target.value || null })}>
+          <option value="">{choice.provider_id ? "The LLM for answers chosen above" : defPlanner ? `Platform default (${label(defPlanner)})` : "Platform default (the model that writes the answer)"}</option>
+          {planners.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
+        </select>
+        <span className="muted small">After the first search it reads the passages found and searches again for what is missing, so an answer can join two documents.</span>
+      </label>
       <span className="muted small">
         Use an internal model (gpt-oss, Ollama) when this customer's documents must not reach a cloud provider; in that case leave the fallback empty or internal too.
-        With its own LLM, the answers of this customer are also checked by that LLM unless you choose a checker.
+        With its own LLM, the answers of this customer are also checked, and their searches planned, by that LLM unless you choose a checker or a planner.
       </span>
       {checkChoice}
       <div className="row">

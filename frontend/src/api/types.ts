@@ -171,7 +171,7 @@ export interface ChatMessage {
 }
 
 /** The steps of an answer being written, in order (backend: services/answer_progress). */
-export type Progress = "queued" | "integrations" | "search" | "rerank" | "write" | "check" | "rewrite";
+export type Progress = "queued" | "integrations" | "search" | "rerank" | "more" | "write" | "check" | "rewrite";
 
 /** Answer check: level 1 (values in the sources) and level 2 (a model checks each statement). */
 export interface CheckIssue {
@@ -312,7 +312,7 @@ export interface LlmProvider {
   api_key_set: boolean;
   options: { reasoning_effort?: string; max_tokens?: number; price_in?: number; price_out?: number };
   is_default: boolean;
-  role: "answers" | "checker"; // writes the answers, or checks them (one default per role)
+  role: "answers" | "checker" | "planner"; // writes the answers, checks them, or plans the searches (one default per role)
   // Tenant Admins receive only id, name, model, is_default and role.
 }
 

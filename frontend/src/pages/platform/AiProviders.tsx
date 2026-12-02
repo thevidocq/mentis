@@ -23,7 +23,18 @@ interface Form {
   role: Role;
 }
 
-type Role = "answers" | "checker";
+type Role = "answers" | "checker" | "planner";
+
+// What each role is called where it appears: the default badge, the test, the default notice.
+const ROLE: Record<Role, { card: string; does: string; badge: string; defaultName: string; first: string; useDefault: string; test: string }> = {
+  answers: { card: "Answers", does: "Writes the answers in the chat.", badge: "Default", defaultName: "model for answers",
+    first: "The first model becomes the default for answers.", useDefault: "Use as the default for all customers", test: "Asks for a one-word reply" },
+  checker: { card: "Answer check", does: "Checks every answer against its sources.", badge: "Default checker", defaultName: "checker",
+    first: "The first checker becomes the default checker.", useDefault: "Use as the default checker", test: "Checks a sample answer with a planted error" },
+  planner: { card: "Search planning", does: "Reads the passages found and searches for what is missing.", badge: "Default planner", defaultName: "search planner",
+    first: "The first planner becomes the default search planner.", useDefault: "Use as the default search planner",
+    test: "Gives a sample question that needs a second search" },
+};
 
 const EMPTY: Form = { name: "", kind: "anthropic", base_url: "", model: "", api_key: "", api_key_set: false, reasoning_effort: "", max_tokens: "", price_in: "", price_out: "", is_default: false, role: "answers" };
 
@@ -32,6 +43,8 @@ const SECTIONS: { role: Role; title: string; text: string; empty: string }[] = [
     empty: "No model yet: the chat cannot answer until you add one." },
   { role: "checker", title: "Answer check", text: "Reads every answer and flags what is not in the sources (level 2). Customers choose in their LLM page what happens then.",
     empty: "No checker: each answer is checked by the same model that wrote it (or by the customer's own LLM), which tends to confirm what it wrote. Add a different model here for an independent check." },
+  { role: "planner", title: "Search planning", text: "After the first search, reads the passages found and searches again for what is still missing (up to 3 rounds), so an answer can join two documents. Optional.",
+    empty: "No planner: the model that answers plans the searches (or the customer's own LLM). Add one only to use a different model for this step." },
 ];
 
 function toForm(p: LlmProvider): Form {
@@ -87,7 +100,7 @@ export function AiProviders() {
     setMsg(null);
     try {
       const r = await api<{ ok: boolean; reply?: string; error?: string }>(`/llm/providers/${p.id}/test`, { method: "POST" });
-      const ok = p.role === "checker" ? `${p.name}: ${r.reply}.` : `${p.name} answered: “${r.reply}”.`;
+      const ok = p.role === "answers" ? `${p.name} answered: “${r.reply}”.` : `${p.name}: ${r.reply}.`;
       setMsg(r.ok ? { ok: true, text: ok } : { ok: false, text: `${p.name}: ${r.error ?? "the test failed"}.` });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
@@ -99,7 +112,7 @@ export function AiProviders() {
   async function makeDefault(p: LlmProvider) {
     try {
       await api(`/llm/providers/${p.id}/default`, { method: "POST" });
-      setMsg({ ok: true, text: `${p.name} is now the default ${p.role === "checker" ? "checker" : "model for answers"}.` });
+      setMsg({ ok: true, text: `${p.name} is now the default ${ROLE[p.role ?? "answers"].defaultName}.` });
       load();
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
@@ -131,7 +144,8 @@ export function AiProviders() {
       </PageHead>
       <div className="page-body">
         <p className="muted" style={{ margin: 0 }}>
-          LLMs used by Mentis: some <strong>write the answers</strong>, one <strong>checks them</strong> against the sources.
+          LLMs used by Mentis: some <strong>write the answers</strong>, one <strong>checks them</strong> against the sources,
+          one may <strong>plan the searches</strong> after the first one.
           Documents never leave Mentis except as the passages sent with each question.
         </p>
         {msg && <div className={msg.ok ? "notice" : "error"} role="status">{msg.text}</div>}
@@ -148,7 +162,7 @@ export function AiProviders() {
                     <tbody>
                       {rows.map((p) => (
                         <tr key={p.id}>
-                          <td><strong>{p.name}</strong> {p.is_default && <span className="pill accent">{sec.role === "checker" ? "Default checker" : "Default"}</span>}</td>
+                          <td><strong>{p.name}</strong> {p.is_default && <span className="pill accent">{ROLE[sec.role].badge}</span>}</td>
                           <td className="muted">{kinds[p.kind] ?? p.kind}</td>
                           <td className="mono">{p.model}</td>
                           <td className="mono small">{p.base_url}</td>
@@ -157,7 +171,7 @@ export function AiProviders() {
                             <div className="actions">
                               {!p.is_default && <button className="btn btn-sm" onClick={() => makeDefault(p)}>Set as default</button>}
                               <button className="btn btn-sm" disabled={busy === p.id} onClick={() => test(p)}
-                                title={sec.role === "checker" ? "Checks a sample answer with a planted error" : "Asks for a one-word reply"}>
+                                title={ROLE[sec.role].test}>
                                 <Icon name="zap" />{busy === p.id ? "Testing…" : "Test"}
                               </button>
                               <button className="icon-btn" aria-label={`Edit ${p.name}`} onClick={() => open(toForm(p))}><Icon name="pencil" /></button>
@@ -183,7 +197,7 @@ export function AiProviders() {
           </>}>
           <div className="field">Use for
             <div className="role-choice" role="radiogroup" aria-label="Use for">
-              {([["answers", "Answers", "Writes the answers in the chat."], ["checker", "Answer check", "Checks every answer against its sources."]] as [Role, string, string][]).map(([r, t, d]) => (
+              {(Object.keys(ROLE) as Role[]).map((r) => [r, ROLE[r].card, ROLE[r].does] as const).map(([r, t, d]) => (
                 <button key={r} type="button" role="radio" aria-checked={form.role === r} className={`role-card${form.role === r ? " on" : ""}`}
                   disabled={!!form.id && !!items?.find((i) => i.id === form.id)?.is_default && form.role !== r}
                   onClick={() => set("role", r)}>
@@ -217,10 +231,13 @@ export function AiProviders() {
           {form.role === "checker" && (
             <span className="muted small">A small, fast model is enough. Fact-checking models such as Bespoke-MiniCheck (on Ollama) are recognised by name and used sentence by sentence.</span>
           )}
+          {form.role === "planner" && (
+            <span className="muted small">A fast model that follows instructions well is enough (Claude Haiku, GPT mini). Small local models write vaguer searches.</span>
+          )}
           {firstOfRole(form.role, form.id)
-            ? <span className="muted small"><Icon name="check" size={13} /> {form.role === "checker" ? "The first checker becomes the default checker." : "The first model becomes the default for answers."}</span>
+            ? <span className="muted small"><Icon name="check" size={13} /> {ROLE[form.role].first}</span>
             : <label className="check"><input type="checkbox" checked={form.is_default} disabled={!!form.id && !!items?.find((i) => i.id === form.id)?.is_default}
-                onChange={(e) => set("is_default", e.target.checked)} />{form.role === "checker" ? "Use as the default checker" : "Use as the default for all customers"}
+                onChange={(e) => set("is_default", e.target.checked)} />{ROLE[form.role].useDefault}
                 <span className="muted small"> (replaces the current one)</span></label>}
           <button type="button" className="advanced-toggle" aria-expanded={advanced || !form.base_url.trim()} onClick={() => setAdvanced(!advanced)}>
             <Icon name={advanced || !form.base_url.trim() ? "chevronDown" : "chevronRight"} size={14} />Advanced: API type, address, tokens and prices

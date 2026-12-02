@@ -140,6 +140,7 @@ export function progressText(progress: Progress | null | undefined, scope: strin
     case "queued": return "Waiting to start…";
     case "integrations": return "Reading the customer's tools…";
     case "rerank": return "Reading the best passages…";
+    case "more": return "Looking for what is missing…";
     case "write": return "Writing the answer…";
     case "check": return "Checking the answer against the sources…";
     case "rewrite": return "Writing the answer again…";

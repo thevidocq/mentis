@@ -48,7 +48,10 @@ def same_origin(a: str | None, b: str | None) -> bool:
         return False
 
 
-ANSWERS, CHECKER = "answers", "checker"
+ANSWERS, CHECKER, PLANNER = "answers", "checker", "planner"
+ROLES = (ANSWERS, CHECKER, PLANNER)
+# The tenant setting that chooses each role's model for a customer.
+ROLE_KEYS = {CHECKER: "checker_provider_id", PLANNER: "planner_provider_id"}
 
 
 def default_provider(db: Session, role: str = ANSWERS) -> LlmProvider | None:
@@ -71,6 +74,19 @@ def checker_for(db: Session, tenant: Tenant | None, answered_by: dict | None) ->
     default = default_provider(db, CHECKER)
     if default is not None:
         return provider_config(default)
+    return answered_by
+
+
+def planner_for(db: Session, tenant: Tenant | None, answered_by: dict | None) -> dict | None:
+    """Model that plans the searches after the first one (services/search_plan), in the checker's order:
+    1. the search planner chosen for this customer;
+    2. a customer with its own LLM: that LLM (its documents go only to the provider it chose);
+    3. the platform's default search planner;
+    4. the model that answers."""
+    s = (tenant.settings or {}) if tenant else {}
+    for p in (_get(db, s.get("planner_provider_id")), _get(db, s.get("llm_provider_id")), default_provider(db, PLANNER)):
+        if p is not None:
+            return provider_config(p)
     return answered_by
 
 
