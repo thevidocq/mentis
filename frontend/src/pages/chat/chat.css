@@ -1,5 +1,7 @@
 /* Chat page */
-.chat-shell { --chat-bg: color-mix(in srgb, var(--bg) 72%, #000); height: 100%; flex-wrap: nowrap; position: relative; }
+/* One row: list, conversation and sources side by side. ".shell.chat-shell" outranks the base ".shell"
+   (flex-wrap: wrap), whatever order the stylesheets load in: wrapped, the sources went below the chat. */
+.shell.chat-shell { --chat-bg: color-mix(in srgb, var(--bg) 72%, #000); height: 100%; flex-wrap: nowrap; position: relative; }
 [data-theme="light"] .chat-shell { --chat-bg: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
 .chat-sidebar { flex: 0 0 var(--sidebar-w); height: 100%; overflow: hidden; transition: flex-basis .2s ease, width .2s ease; }
 .chat-history { margin-right: 14px; } /* its scrollbar stays clear of the fold button on the border */
@@ -24,7 +26,7 @@
 .chat-item:hover .chat-item-actions, .chat-item:focus-within .chat-item-actions { display: flex; }
 .chat-item-actions .icon-btn { width: 28px; height: 28px; }
 
-.chat-main { height: 100%; }
+.chat-main { height: 100%; min-width: 0; }
 /* Same height as the menu's logo row, so their bottom lines meet. */
 .chat-head { display: flex; align-items: center; gap: 12px; padding: 0 32px; height: var(--head-h); box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--surface); }
 .chat-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -48,6 +48,11 @@ class FakeLLM:
                                {"text": f"For **{m.group(1)}**: {m.group(2)[:200]}", "cite": [1, 9]}]}],
                            "not_found": False, "followups": followups, "title": title})
 
+    def plan_for(self, user: str) -> list[str]:
+        """The searches the fake planner asks for: `planner_searches`, one list per round."""
+        n = len(self.planner_requests) - 1
+        return self.planner_searches[n] if n < len(self.planner_searches) else []
+
     def judge_unsupported(self, user: str) -> list[int]:
         """Statement numbers (S1, S2...) the fake checker rejects."""
         return self.unsupported
@@ -79,8 +84,7 @@ class FakeLLM:
             self.planner_requests.append(record)
             if request.url.host in self.fail:
                 return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')
-            n = len(self.planner_requests) - 1
-            return self._reply(request, json.dumps({"search": self.planner_searches[n] if n < len(self.planner_searches) else []}))
+            return self._reply(request, json.dumps({"search": self.plan_for(user)}))
         self.requests.append(record)
         if request.url.host in self.fail:
             return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')

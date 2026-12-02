@@ -14,6 +14,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Answer rule 13: a fact that follows from two passages together (what something is; what holds for all things of that kind) may be stated, citing both.
 - Logs: `chat.search_planned` (rounds, searches, passages added, model, tokens, times; never the searches' text) and `more` / `list[].round` in `chat.retrieved`; container log `mentis.search`. LLM usage rows "<planner> · search planning".
 
+### Fixed
+- **Opening Sources on a 1440 px screen showed only the Sources panel**: the base layout let the panel wrap below the chat and the window scrolled to it. List, chat and sources now stay on one row at any width above the phone layout.
+- **A tall window (a customer's LLM settings) could not be closed**: its title and Close button went above the screen. Windows now fit the screen and scroll their content.
+
+### Changed
+- README screenshots retaken on this version (desktop and phone), with the new search planning and progress steps.
+
 ### Removed
 - **The identifier hop of 0.7.10** (`services/linking.py`, `MENTIS_CHAT_LINKED_PASSAGES`): it guessed the question's subject from word overlap and followed identifiers such as `Account_0_Name` out of unrelated use cases. The search planner covers its case (the portal → 172.16.30.5 → the firewall rule) and the reverse one. Remove `MENTIS_CHAT_LINKED_PASSAGES` from `.env` if set (it is ignored).
 

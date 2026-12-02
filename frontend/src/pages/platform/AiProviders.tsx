@@ -43,7 +43,7 @@ const SECTIONS: { role: Role; title: string; text: string; empty: string }[] = [
     empty: "No model yet: the chat cannot answer until you add one." },
   { role: "checker", title: "Answer check", text: "Reads every answer and flags what is not in the sources (level 2). Customers choose in their LLM page what happens then.",
     empty: "No checker: each answer is checked by the same model that wrote it (or by the customer's own LLM), which tends to confirm what it wrote. Add a different model here for an independent check." },
-  { role: "planner", title: "Search planning", text: "After the first search, reads the passages found and searches again for what is still missing (up to 3 rounds), so an answer can join two documents. Optional.",
+  { role: "planner", title: "Search planning", text: "Reads the passages found and searches again for what they lack, so an answer can join two documents. Optional.",
     empty: "No planner: the model that answers plans the searches (or the customer's own LLM). Add one only to use a different model for this step." },
 ];
 
