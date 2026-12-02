@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.16] - 2026-12-02
+
+### Changed
+- **The fold button of the chat list is smaller again** (20 px, was 24), its arrow still exactly at its centre.
+
 ## [0.7.15] - 2026-12-02
 
 ### Fixed
