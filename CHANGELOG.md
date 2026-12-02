@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added
 - **Reranker**, the second stage of retrieval: a cross-encoder (BAAI/bge-reranker-v2-m3, multilingual) in its own Text Embeddings Inference container (`reranker`) reads the 30 best passages of the hybrid search together with the question and reorders them (`services/reranker.py`). On the 160-question test of 0.7.8 the remaining misses were passages that share the question's words but do not answer it ("serve l'ok del Responsabile IT del cliente" before the contacts table with Paolo Greco): only a model that reads question and passage together tells them apart. Optional and fail-safe: off with an empty `MENTIS_RERANKER_URL`; when it fails or is too slow the hybrid order is used. **Test a question** shows its score as "relevance"; the Embedding page shows its state. Needs ~2.5 GB of RAM (see INSTALL).
+- **User help: "How Mentis finds the passages"** (meaning, words, reranking) with tips for writing questions (names and codes as written, one thing per question, short follow-ups, what to do on Not found).
 - `MENTIS_TEST_QDRANT_URL` runs the test suite on a real Qdrant server (the in-memory one computes no BM25 IDF); the BM25 tests now pass on both.
 
 ### Fixed

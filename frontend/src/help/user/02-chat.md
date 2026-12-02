@@ -12,6 +12,23 @@ When you scroll up to read earlier answers, a round button with a down arrow app
 
 With a customer selected, Mentis searches that customer's documentation **plus the General Knowledge Base**: general knowledge shared by all customers (threat-handling procedures, playbooks, best practices). Everyone uses it, nothing to tick. With **All my customers** it searches every active customer assigned to you, plus the knowledge base when every one of them uses it. **General Knowledge Base** at the end of the `@` list asks the knowledge base alone.
 
+## How Mentis finds the passages
+
+Mentis does not read every document for every question. It finds the passages that answer it in three steps:
+
+1. **By meaning**: "who do I call at night" also finds "on-call contacts" and "reperibilità".
+2. **By words**: host names, IP addresses, commands and their options, rule and ticket IDs, acronyms (NTR-DC01, 10.20.1.10, `-PurgeType HardDelete`, RDP) are found as written. Rare words count a lot; words found everywhere count little.
+3. **Read again with your question**: the best 30 passages are read one by one together with your question, and the ones that really answer come first (the contacts table with a name, before a sentence that only mentions the role).
+
+The best passages, 8 unless your Tenant Admin changed it, go to the AI model, which answers only from them.
+
+Tips:
+
+- **Write names and codes exactly** as in the documents (`NTR-FS01`, `rdp-block`, `INC0042`): they are found by their words.
+- **One thing per question** gets more precise passages than three things in one.
+- **In a chat, a short follow-up** ("And his number?", "And the archive?") is understood with the question before it. If the answer seems to be about something else, ask again with the full name.
+- **Not found** although you know the procedure exists: ask with the words the document uses (its title, the role, the host name). If it still is not found, tell your Tenant Admin: in **Test a question** they can see which passages your question finds.
+
 ## The Knowledge Base switch
 
 Next to the customer, the **Knowledge Base** chip is on by default (✓). To answer only from the customer's documents, tap it and confirm **Turn off for this chat**: the chip shows crossed out and the following questions of that chat ignore the knowledge base. Tap it again to turn it back on. A new chat always starts with it on. (A customer can also turn the knowledge base off for all its chats in its Settings.)
