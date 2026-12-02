@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-03
+
+### Changed
+- **Card and window titles stand apart from their content**: every card title (Settings, Account, Integrations, Retention…) and every window title now sits on the theme's raised tone (`--raised`), in Light, Medium and Dark; before, title and content had the same color. Buttons in a title keep a visible hover. No new color: the tone of buttons on hover and selected rows.
+- README screenshots retaken on 0.8.2.
+
 ## [0.8.1] - 2026-12-02
 
 ### Changed

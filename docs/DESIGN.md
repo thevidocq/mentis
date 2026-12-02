@@ -211,6 +211,7 @@ Admin areas use a left menu with the logo top-left; content takes the full width
 **UI rules**
 
 - Three themes: Light, Medium, Dark, chosen in the account page.
+- Card and window titles (`.card-head`, `.modal-head`) sit on the theme's raised tone (`--raised`, the tone of buttons on hover and selected rows), so a title stands apart from its content; their buttons hover one step further (`--raised` mixed with 10% of `--text`). No colour outside the themes (since 0.8.2).
 - Clear but not heavy separators between sidebar blocks and sections. The sidebar (320 px) brand row and the page/chat header share one height (72 px), so their bottom borders form one line. The admin sidebar's context block reads **Tenant** (with the count when there are several) above the tenant switcher.
 - One icon family: inline SVG, same stroke width, round caps and joins, `currentColor`. No emoji or text symbols as icons.
 - Edit (pencil) and delete (trash) icons wherever names and items can change.
