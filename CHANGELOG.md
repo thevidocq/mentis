@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.11] - 2026-12-02
+
+From the benchmark on 0.7.10: two right answers had a statement rejected by level 2.
+
+### Fixed
+- **A documented name is shown to level 2 with its evidence**: "Il firewall di Nordica Trasporti è un FortiGate 200F [11][12]" was still flagged, because the firewall rules never name the company and the checker could not tell what "Nordica Trasporti" is. The line of the customer's documentation that writes the name ("# Policy di conservazione dei log – Nordica Trasporti") now goes to level 2 as CUSTOMER CONTEXT (data only, to know what the name refers to; the statement's facts must still be in its cited passages).
+- **Statements are judged with the ones before them**: "La conservazione online è di 180 giorni [1]" right after "Per i log di Active Directory l'archivio è di 2 anni [1]" was rejected as "gives no log type". The checker prompt says a statement continues the ones before it, and a group of statements after the first starts with the statement before it as context ("S0"), never judged there.
+- **A value the question gives is the user's premise**: "Una P2 su 8 host: che severità diventa?" → "Con 8 host la soglia di 5 è superata" was rejected, since no passage writes 8. Level 2 now reads the question (QUESTION, data only): a value or name taken from it needs no passage, what the statement concludes from it does. At level 1 a value the question writes (an IP address, a name) is a soft issue, marked `from_question`, settled by level 2.
+
 ## [0.7.10] - 2026-12-02
 
 From the 50-question benchmark on 0.7.9 (50/50 correct, 2 warnings) and the earlier runs.

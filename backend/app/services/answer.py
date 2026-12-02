@@ -63,6 +63,7 @@ class Answer:
     units: list | None = None
     blocks: list | None = None  # the blocks themselves, kept with the check for a later replay
     language: str | None = None  # the question's language code (services/language), None when unsure
+    question: str | None = None  # for the answer check: values the user gives are premises, not facts to find
 
 
 GUIDE_START = "I answer questions about"  # the reply to a greeting (shown as a guide, not as "not found")
@@ -334,6 +335,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         units=None if is_not_found else units,
         blocks=None if is_not_found else blocks,
         language=lang,
+        question=question,
     )
 
 
