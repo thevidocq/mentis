@@ -98,12 +98,15 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
       )}
       <CheckNotes check={m.check} placed={marks.length ? placedMarks(m.content, marks) : []} />
       {m.followups.length > 0 && onFollowup && (
-        <div className="followups">
-          {m.followups.map((f) => (
-            <button key={f} type="button" className="followup" disabled={busy} onClick={() => onFollowup(f)}>
-              <Icon name="chevronRight" size={14} />{f}
-            </button>
-          ))}
+        <div className="followups-block" role="group" aria-labelledby={`followups-${m.id}`}>
+          <div className="followups-label" id={`followups-${m.id}`}>Follow-up:</div>
+          <div className="followups">
+            {m.followups.map((f) => (
+              <button key={f} type="button" className="followup" disabled={busy} onClick={() => onFollowup(f)}>
+                <Icon name="chevronRight" size={14} />{f}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <div className="answer-foot">
