@@ -101,7 +101,8 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
         </button>
         {m.provider_name && (
           <span className="muted small answer-model" title={m.model ?? ""}>
-            {m.provider_name}{m.latency_ms != null ? ` · ${(m.latency_ms / 1000).toFixed(1)} s` : ""}
+            {m.provider_name}
+            {m.latency_ms != null && <span title="Time to answer: search, reading and writing"> · {seconds(m.latency_ms)}</span>}
             {m.check?.checker && m.check.level2 !== "off" ? (m.check.checker.name === m.provider_name
               ? <span title="No separate model checks the answers: the model that wrote this answer re-read it against its sources."> · self-checked by {m.check.checker.name}</span>
               : ` · checked by ${m.check.checker.name}`) : ""}
@@ -132,4 +133,10 @@ export function rangeText(nums: number[]): string {
     i = j;
   }
   return parts.join(", ");
+}
+
+
+/** "4.5 s" under ten seconds, "62 s" above. */
+function seconds(ms: number): string {
+  return ms < 10000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
 }

@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.12] - 2026-12-02
+
+From the assessment of 0.7.11 (chat, documents and versions, sharing, API security, help: no blocking issue).
+
+### Fixed
+- **The time under an answer is the time waited**: it showed the model's time alone ("4.5 s") while the User waited about a minute (search and reranking on a small CPU). It is now the whole time from the question to the answer; the model's own time stays in the usage log.
+- **A chat on the General Knowledge Base** no longer starts with "the customer's documentation does not cover this": there is no customer in that chat (answer rule 6).
+- **A wrong premise is answered with its source** (answer rule 12): "Marco Ferri è il Service Manager, vero?" got a right answer with uncited sentences ("Non posso confermare questo nominativo") and advice no document gives ("chiedilo al cliente"), all flagged by the check. The answer now corrects the premise in a statement citing the passage with the right fact, and adds no advice, check or next step that no passage gives.
+
 ## [0.7.11] - 2026-12-02
 
 From the benchmark on 0.7.10: two right answers had a statement rejected by level 2.

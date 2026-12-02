@@ -6,6 +6,7 @@ Log events carry metadata only, never questions or answers.
 """
 
 import logging
+import time
 import uuid
 from datetime import datetime
 
@@ -64,7 +65,7 @@ class MessageOut(BaseModel):
     tenants: list
     provider_name: str | None
     model: str | None
-    latency_ms: int | None
+    latency_ms: int | None  # since 0.7.12 the time the User waited (search included); before, the model's time
     feedback: int | None
     created_at: datetime
     check: dict | None = None  # answer check result (see services/answer_check)
@@ -203,6 +204,7 @@ def _scope_usable(db: Session, chat: Chat, user: User) -> bool:
 def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request,
          background: BackgroundTasks | None = None) -> Exchange:
     user_rate_limit(request, user.id, "chat")
+    started = time.monotonic()
     question = question.replace("\x00", "").strip()
     if not question:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Write a question.")
@@ -240,9 +242,12 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
         content += "\n\n*The answer was cut at the length limit of the AI provider. Ask for the rest, or ask a Super Admin to raise Max answer tokens.*"
     if result.live_notes:
         content += "\n\n" + "\n".join(f"*{n}*" for n in result.live_notes)
+    # The time the User waited for this answer (search, reranking, model, level-1 check and, in hide
+    # mode, level 2 and a rewrite), not the model's alone: that one stays in the usage log.
+    waited = int((time.monotonic() - started) * 1000)
     a = ChatMessage(chat_id=chat.id, role="assistant", content=content, status=result.status,
                     citations=result.citations, followups=result.followups, tenants=result.tenants,
-                    provider_name=result.provider_name, model=result.model, latency_ms=result.latency_ms,
+                    provider_name=result.provider_name, model=result.model, latency_ms=waited if result.provider_name else None,
                     input_tokens=result.input_tokens, output_tokens=result.output_tokens, check=check,
                     searched=result.searched, read_documents=result.read_documents or None)
     db.add(a)
@@ -259,7 +264,8 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
     log_event(db, "chat.answered", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=client_ip(request),
               detail={"status": result.status, "provider": result.provider_name, "model": result.model,
                       "provider_id": (result.used or {}).get("id") if isinstance(result.used, dict) else None,
-                      "latency_ms": result.latency_ms, "passages": result.passages, "citations": len(result.citations),
+                      "latency_ms": result.latency_ms, "answer_ms": waited, "passages": result.passages,
+                      "citations": len(result.citations),
                       "integration_calls": result.live_calls,
                       "input_tokens": result.input_tokens, "output_tokens": result.output_tokens})
     failed = (result.used or {}).get("_failed") if isinstance(result.used, dict) else None
