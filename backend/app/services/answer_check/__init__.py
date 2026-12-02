@@ -271,11 +271,14 @@ def language(content: str, expected: str | None, units: list | None = None) -> l
 
 
 def level2(cfg: dict, content: str, passages: dict[int, str], names: list[str] | None = None,
-           units: list | None = None) -> tuple[list[dict], judge_mod.Verdict]:
+           units: list | None = None, context: list[dict] | None = None,
+           question: str | None = None) -> tuple[list[dict], judge_mod.Verdict]:
     """Statements the checker rejects, as issues (raises llm.LLMError when it cannot check). The
-    verdict also lists the statements it read (`verdict.statements`), for `settle`."""
+    verdict also lists the statements it read (`verdict.statements`), for `settle`. `context`: the
+    lines of the customer's documentation that write a name the cited passages lack
+    (runner.documented_names)."""
     units = units if units is not None else units_mod.split(content)
-    verdict = judge_mod.judge(cfg, units, passages, blank=names_blank([], names))
+    verdict = judge_mod.judge(cfg, units, passages, blank=names_blank([], names), context=context, question=question)
     verdict.statements = {units[i].text or units[i].raw for i in verdict.judged}
     return [_level2_issue(units[v["unit"]], v["reason"]) for v in verdict.unsupported], verdict
 

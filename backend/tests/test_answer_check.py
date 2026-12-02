@@ -410,7 +410,7 @@ def test_headings_and_absence_sentences_are_not_sent_to_the_checker():
     assert any(not v for k, v in flags.items() if "3331234567" in k)  # a number: still checked
     sent = []
 
-    def fake_group(cfg, group, units, passages, timeout, label, deadline):
+    def fake_group(cfg, group, units, passages, timeout, label, deadline, **_):
         sent.extend(units[i].plain for i, _ in group)
         return [], 0, 0
     real = judge_mod._judge_group
@@ -492,7 +492,7 @@ def test_a_customer_named_in_a_general_knowledge_base_answer_is_a_label():
     assert not [i for i in issues if i["kind"] == "value"], issues
     sent = []
     real = judge_mod._judge_group
-    judge_mod._judge_group = lambda cfg, group, units, p, t, label, deadline: (sent.extend(units[i].plain for i, _ in group), ([], 0, 0))[1]
+    judge_mod._judge_group = lambda cfg, group, units, p, t, label, deadline, **_: (sent.extend(units[i].plain for i, _ in group), ([], 0, 0))[1]
     try:
         judge_mod.judge({"name": "x", "model": "m"}, split("La documentazione del Cliente #2 non descrive questi KPI.\n\nTempo di triage [1]."),
                         passages, blank=answer_check.names_blank([], ["Customer #2"]))

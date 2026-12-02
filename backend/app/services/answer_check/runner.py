@@ -2,6 +2,7 @@
 mode) and after it (level 2 in "warn" mode, as a background task)."""
 
 import logging
+import re
 import uuid
 from collections.abc import Callable
 
@@ -58,7 +59,8 @@ def _run_level2(cfg: dict | None, result) -> tuple[list[dict], str, object]:
         return [], "unavailable", None
     try:
         issues, verdict = answer_check.level2(cfg, result.content, answer_check.labelled(result.passage_texts, result.citations),
-                                              names=getattr(result, "source_names", None), units=getattr(result, "units", None))
+                                              names=getattr(result, "source_names", None), units=getattr(result, "units", None),
+                                              context=getattr(result, "name_context", None), question=getattr(result, "question", None))
         # "Matches the sources" needs the checker to have read the answer: with nothing it could
         # check against, the answer is not verified.
         return issues, "ok" if verdict.checked else "unavailable", verdict
@@ -133,47 +135,85 @@ def _log_check(db: Session, chat: Chat, check: dict, cfg: dict | None, verdict, 
                       "latency_ms": getattr(verdict, "latency_ms", None)}, commit=commit)
 
 
+EVIDENCE_CHARS = 300  # a line of context for level 2
+
+
 def _flat(text: str) -> str:
     return " ".join(values.normalize(text).split()).lower()
 
 
-def _in_documentation(db: Session, chat: Chat, name: str) -> bool:
-    """Whether a document in use of the chat's customers writes this name (any page, not only the
-    passages of this answer)."""
+def _line_with(text: str, name: str) -> str | None:
+    """The line (sentence, table row, title) of a text that writes `name`, as evidence for level 2."""
+    key = _flat(name)
+    for line in (text or "").split("\n"):
+        if key in _flat(line):
+            return " ".join(line.split())[:EVIDENCE_CHARS]
+    return None
+
+
+def _in_documentation(db: Session, chat: Chat, name: str) -> tuple[str, str] | None:
+    """(document name, line) of a document in use of the chat's customers that writes this name
+    (any page, not only the passages of this answer)."""
     from sqlalchemy import func, select
 
-    from app.models import Chunk, DocumentVersion, VersionStatus
+    from app.models import Chunk, Document, DocumentVersion, VersionStatus
 
     tenant_ids = [t.id for t in _customers(db, chat)]
     if not tenant_ids:
-        return False
-    found = db.scalar(select(Chunk.id).join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
-                      .where(Chunk.tenant_id.in_(tenant_ids), DocumentVersion.is_active.is_(True),
-                             DocumentVersion.status == VersionStatus.READY,
-                             func.lower(Chunk.text).contains(name.lower(), autoescape=True)).limit(1))
-    return found is not None
+        return None
+    row = db.execute(select(Document.name, Chunk.text).join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
+                     .join(Document, Document.id == DocumentVersion.document_id)
+                     .where(Chunk.tenant_id.in_(tenant_ids), DocumentVersion.is_active.is_(True),
+                            DocumentVersion.status == VersionStatus.READY,
+                            func.lower(Chunk.text).contains(name.lower(), autoescape=True)).limit(1)).first()
+    if row is None:
+        return None
+    return row[0], _line_with(row[1], name) or name
 
 
 def documented_names(db: Session, chat: Chat, result, issues: list[dict]) -> list[dict]:
     """A name the statement's own passages do not write is "not in the sources". When another
     passage of this answer, or another document of the chat's customers, writes it (the customer's
     company name, a contact on another page), the name is not invented: whether the statement uses
-    it rightly is a matter of reading, so the issue becomes soft and level 2 settles it. A name no
-    document writes stays a hard issue."""
+    it rightly is a matter of reading, so the issue becomes soft and level 2 settles it, with the
+    line that writes the name as context (`result.name_context`: "Policy ... – Nordica Trasporti"
+    tells the checker the name is the customer's own). A name no document writes stays hard."""
     names = [i for i in issues if i.get("kind") == "value" and i.get("value_kind") == "name" and not i.get("soft")]
     if not names:
         return issues
+    context: dict[str, tuple[str | None, str]] = {}
     try:
-        passages = " ".join(_flat(t) for t in (getattr(result, "passage_texts", None) or {}).values())
-        known: dict[str, bool] = {}
+        texts = getattr(result, "passage_texts", None) or {}
         for i in names:
             key = " ".join(i["text"].split())
-            if key not in known:
-                known[key] = _flat(key) in passages or _in_documentation(db, chat, key)
+            if key in context:
+                continue
+            line = next((ln for ln in (_line_with(t, key) for t in texts.values()) if ln), None)
+            found = (None, line) if line else _in_documentation(db, chat, key)
+            if found:
+                context[key] = found
     except Exception:  # noqa: BLE001 - only a help for the check: on error the issue stays as it is
         _log.exception("answer check: looking up names in the documentation failed")
         return issues
-    return [{**i, "soft": True, "documented": True} if i in names and known[" ".join(i["text"].split())] else i
+    result.name_context = [{"name": k, "document": d, "line": ln} for k, (d, ln) in context.items()]
+    return [{**i, "soft": True, "documented": True} if i in names and " ".join(i["text"].split()) in context else i
+            for i in issues]
+
+
+def question_values(result, issues: list[dict]) -> list[dict]:
+    """A value or name the user's question gives ("Una P2 su 8 host: che severità diventa?") is the
+    user's premise: the answer repeats it ("Con 8 host la soglia di 5 è superata"), no passage writes
+    it. Such an issue becomes soft, marked `from_question`, and level 2, which reads the question,
+    settles whether the rule applied to it is the passages' one."""
+    question = _flat(getattr(result, "question", None) or "")
+    if not question:
+        return issues
+
+    def given(text: str) -> bool:
+        return re.search(rf"(?<![\w.]){re.escape(_flat(text))}(?![\w]|\.\d)", question) is not None
+
+    return [{**i, "soft": True, "from_question": True}
+            if i.get("kind") == "value" and not i.get("soft") and i.get("text") and given(i["text"]) else i
             for i in issues]
 
 
@@ -206,7 +246,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     tenant = _tenant(db, chat)
     mode = _mode(db, chat, tenant)
     cfg = _checker(db, tenant, result.used, chat) if mode != "off" else None
-    l1 = documented_names(db, chat, result, _run_level1(result))
+    l1 = documented_names(db, chat, result, question_values(result, _run_level1(result)))
     if mode == "off":
         check = {"level2": "off", "issues": l1, "checker": None}
         _log_check(db, chat, check, None, None, mode, commit=False)
@@ -233,7 +273,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         if second is not None:
             second.source_names = _with_documents(names, second)
         if second is not None and second.status == "ok":
-            l1b = documented_names(db, chat, second, _run_level1(second))
+            l1b = documented_names(db, chat, second, question_values(second, _run_level1(second)))
             l2b, state, verdict = _run_level2(cfg, second)
             if state == "unavailable":
                 text = HIDDEN_TEXT if l1b else UNCHECKED_TEXT
