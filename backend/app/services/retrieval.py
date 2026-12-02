@@ -145,7 +145,8 @@ def _fused_passages(db: Session, rankings, hits, dense, words, *, active_only: b
 
 
 def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | list[str], limit: int = 8,
-                   min_score: float = 0.0, variety: str = "off", trace: dict | None = None) -> list[Passage]:
+                   min_score: float = 0.0, variety: str = "off", trace: dict | None = None,
+                   on_stage=None) -> list[Passage]:
     """Active documents of the given tenants (the caller decides which tenants, e.g. customer + General).
 
     Hybrid search: by meaning (the embedding model) and by words (BM25, services/lexical), merged by
@@ -193,7 +194,7 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
               "by_both": len(words & set(dense)), "fused": len(passages), "search_ms": _ms(t1)})
     # A follow-up is read with the question before it ("Con che protocollo?" alone means nothing).
     subject = queries[1] if len(queries) > 1 else queries[0]
-    passages, relevance, vectors = _reranked(subject, passages, relevance, vectors, t)
+    passages, relevance, vectors = _reranked(subject, passages, relevance, vectors, t, on_stage)
     if pool <= limit:
         chosen = passages[:limit]
         t["chosen_by"] = "rank"
@@ -238,7 +239,8 @@ def rerank_text(p: Passage) -> str:
     return "\n".join(x for x in (p.document_name, p.heading, p.text) if x)
 
 
-def _reranked(question: str, passages: list[Passage], relevance: list[float], vectors: list, trace: dict | None = None):
+def _reranked(question: str, passages: list[Passage], relevance: list[float], vectors: list, trace: dict | None = None,
+              on_stage=None):
     """The first `reranker_candidates` passages reordered by the reranker (services/reranker), its
     score as their relevance; the rest after them. Unchanged when the reranker is off or fails."""
     t = trace if trace is not None else {}
@@ -247,6 +249,8 @@ def _reranked(question: str, passages: list[Passage], relevance: list[float], ve
     if not reranker.enabled() or not head:
         t["reranker"] = {"state": "off" if not reranker.enabled() else "nothing to read"}
         return passages, relevance, vectors
+    if on_stage:
+        on_stage("rerank")  # the step the User sees (services/answer_progress)
     t0 = time.monotonic()
     scores = reranker.rerank(question, [rerank_text(p) for p in head])
     if scores is None:

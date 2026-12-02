@@ -31,7 +31,10 @@ class ChatMessage(IdMixin, CreatedMixin, Base):
     role: Mapped[str] = mapped_column(String(10), nullable=False)  # user | assistant
     content: Mapped[str] = mapped_column(Text, nullable=False)
     # Assistant only:
-    status: Mapped[str] = mapped_column(String(12), default="ok", nullable=False)  # ok | not_found | error
+    status: Mapped[str] = mapped_column(String(12), default="ok", nullable=False)  # ok | not_found | error | pending
+    # While an answer is written in the background (status "pending"): the step it is at, as it
+    # happens (services/answer_progress.STAGES). None once it is done.
+    progress: Mapped[str | None] = mapped_column(String(20))
     citations: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     followups: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     tenants: Mapped[list] = mapped_column(JSON, default=list, nullable=False)  # names the answer refers to

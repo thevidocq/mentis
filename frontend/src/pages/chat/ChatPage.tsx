@@ -14,6 +14,9 @@ import "./chat.css";
 
 // Polling of a pending answer check: 90 x 1.5 s outlasts the 120 s after which the server reports it unavailable.
 const MAX_TRIES = 90;
+// Polling of an answer being written: every 1.5 s for up to 16 min (the server ends an answer still
+// pending after 15 min as interrupted).
+const ANSWER_TRIES = 640;
 
 export function ChatPage() {
   const { chatId } = useParams();
@@ -112,6 +115,28 @@ export function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checking, chat?.id]);
 
+  // An answer being written in the background: ask for it until it is done, showing each step.
+  const writing = chat?.messages.find((m) => m.status === "pending")?.id;
+  useEffect(() => {
+    if (!writing || !chat) return;
+    const id = chat.id;
+    let tries = 0;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      timer = setTimeout(() => {
+        chatApi.message(id, writing).then((m) => {
+          if (stop || shown.current !== id) return;
+          setChat((c) => (c && c.id === id ? { ...c, messages: c.messages.map((x) => (x.id === m.id ? m : x)) } : c));
+          if (m.status === "pending") { if (++tries < ANSWER_TRIES) tick(); } else refreshList(queryRef.current);
+        }).catch(() => { if (!stop && ++tries < ANSWER_TRIES) tick(); });
+      }, 1500);
+    };
+    tick();
+    return () => { stop = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writing, chat?.id]);
+
   const integrationTenant = chat ? chat.scope_tenant_id : draftScope?.is_general ? null : draftScope?.id ?? null;
   useEffect(() => {
     if (!integrationTenant) { setIntegrations(null); return; }
@@ -153,7 +178,7 @@ export function ChatPage() {
   }
 
   async function send(text: string) {
-    if (pending || loadingChat) return;
+    if (pending || loadingChat || writing) return;
     const from = chatId;
     setPending({ text, chat: from });
     setError(null);
@@ -257,8 +282,9 @@ export function ChatPage() {
               </div>
             )}
             {messages.map((m, i) =>
-              m.role === "user" ? <UserMessage key={m.id} m={m} onEdit={pending ? undefined : (text) => setFill({ text, at: Date.now() })} /> : (
-                <AssistantMessage key={m.id} m={m} busy={!!pending || !!unavailable} onFollowup={send}
+              m.role === "user" ? <UserMessage key={m.id} m={m} onEdit={pending || writing ? undefined : (text) => setFill({ text, at: Date.now() })} /> :
+              m.status === "pending" ? <Thinking key={m.id} scope={scopeLabel} progress={m.progress} since={messages[i - 1]?.created_at ?? m.created_at} /> : (
+                <AssistantMessage key={m.id} m={m} busy={!!pending || !!writing || !!unavailable} onFollowup={send}
                   onFeedback={(v) => feedback(m, v)}
                   sourcesOpen={sources?.messageId === m.id}
                   onSources={(n) => setSources({ messageId: m.id, focus: n, at: Date.now() })}
@@ -276,7 +302,7 @@ export function ChatPage() {
           </button>
         </div>
         <div className="chat-bottom">
-          <Composer scopes={scopes} scope={scope} locked={locked} disabled={!!pending || loadingChat || !!unavailable} disabledReason={unavailable}
+          <Composer scopes={scopes} scope={scope} locked={locked} disabled={!!pending || !!writing || loadingChat || !!unavailable} disabledReason={unavailable}
             onScope={setDraftScope} onSend={send}
             useGeneral={chat ? chat.use_general !== false : draftGeneral} onUseGeneral={setUseGeneral}
             integrations={integrations && integrations.tenant === integrationTenant ? integrations.items : []}

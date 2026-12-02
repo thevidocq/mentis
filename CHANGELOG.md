@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.17] - 2026-12-02
+
+### Added
+- **Answers are written in the background, with the real step shown.** The question returns at once (HTTP 202, `Prefer: respond-async`) and the browser asks for the answer every 1.5 s. While it is written the chat shows the step Mentis is on, recorded by the server as it starts: reading the customer's tools, searching, reading the best passages (reranker), writing, checking, writing again; after 5 s also the seconds passed. Leaving or reloading the page does not lose the answer. New endpoint `GET /chats/{id}/messages/{message_id}`; migration 0022 (`chat_messages.progress`).
+
+### Fixed
+- **Long answers were lost behind a proxy**: Cloudflare cuts a request after about 100 s (HTTP 524) and the browser showed "Mentis cannot be reached" while the server finished the answer. Every request is now short.
+
+### Changed
+- One answer at a time per chat (a second question while one is written gets 409). A pending answer is not sent to the model as history and is not in shared links; one still pending after 15 minutes (Mentis restarted) is shown as interrupted. An unexpected fault while writing ends the answer as an error instead of leaving it open.
+
 ## [0.7.16] - 2026-12-02
 
 From the second assessment (User and Super Admin roles; no blocking issue).

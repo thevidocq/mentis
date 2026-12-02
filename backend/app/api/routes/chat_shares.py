@@ -113,6 +113,9 @@ def view_shared(token: str, request: Request, db: Session = Depends(get_db), use
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_AVAILABLE)
     msgs = db.scalars(select(ChatMessage).where(ChatMessage.chat_id == chat.id)
                       .order_by(ChatMessage.created_at, ChatMessage.role.desc())).all()
+    # A question still being answered is not shown yet (nor its empty answer).
+    msgs = [m for i, m in enumerate(msgs) if m.status != "pending" and not (
+        m.role == "user" and i + 1 < len(msgs) and msgs[i + 1].status == "pending")]
     vis = chat_visibility.Visibility(db, user)  # what the VIEWER may read
     if chat.scope_tenant_id is None:
         # A disabled customer closes the links of its own chats: its answers in "All customers" chats too.

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ChatMessage, Citation } from "../../api/types";
+import { useEffect, useState } from "react";
+import type { ChatMessage, Citation, Progress } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { useCurrentTenant } from "../../auth/currentTenant";
 import { Markdown, placedMarks } from "../../components/Markdown";
@@ -134,10 +134,34 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
   );
 }
 
-export function Thinking({ scope }: { scope: string }) {
+/** What Mentis is doing on an answer being written: the step the server recorded, never a guess. */
+export function progressText(progress: Progress | null | undefined, scope: string): string {
+  switch (progress) {
+    case "queued": return "Waiting to start…";
+    case "integrations": return "Reading the customer's tools…";
+    case "rerank": return "Reading the best passages…";
+    case "write": return "Writing the answer…";
+    case "check": return "Checking the answer against the sources…";
+    case "rewrite": return "Writing the answer again…";
+    default: return `Searching the documentation of ${scope}…`;
+  }
+}
+
+/** An answer being written: its current step and the seconds since the question. */
+export function Thinking({ scope, progress, since }: { scope: string; progress?: Progress | null; since?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!since) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [since]);
+  const elapsed = since ? Math.max(0, Math.round((now - Date.parse(since)) / 1000)) : null;
   return (
     <div className="msg-assistant">
-      <div className="thinking" role="status"><span className="dots"><i /><i /><i /></span>Searching the documentation of {scope}…</div>
+      <div className="thinking" role="status">
+        <span className="dots"><i /><i /><i /></span>{progressText(progress, scope)}
+        {elapsed !== null && elapsed >= 5 && <span className="thinking-time">{elapsed} s</span>}
+      </div>
     </div>
   );
 }

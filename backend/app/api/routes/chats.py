@@ -17,6 +17,7 @@ from fastapi import (
     HTTPException,
     Query,
     Request,
+    Response,
     status,
 )
 from pydantic import BaseModel, Field
@@ -33,6 +34,7 @@ from app.services import (
     access,
     answer_check,
     answer_format,
+    answer_progress,
     chat_redaction,
     chat_visibility,
     integrations,
@@ -53,6 +55,16 @@ readers = require_roles(Role.TENANT_ADMIN, Role.USER)
 MAX_QUESTION = 4000
 
 
+def _respond_async(request: Request, response: Response) -> bool:
+    """`Prefer: respond-async` (RFC 7240): the answer is written in the background (HTTP 202)."""
+    prefs = {p.strip().split("=")[0].lower() for p in request.headers.get("prefer", "").split(",")}
+    if "respond-async" not in prefs:
+        return False
+    response.status_code = status.HTTP_202_ACCEPTED
+    response.headers["Preference-Applied"] = "respond-async"
+    return True
+
+
 # --- Schemas -------------------------------------------------------------------
 
 class MessageOut(BaseModel):
@@ -70,6 +82,7 @@ class MessageOut(BaseModel):
     created_at: datetime
     check: dict | None = None  # answer check result (see services/answer_check)
     guide: bool = False        # the reply to a greeting: what can be asked, not a "not found"
+    progress: str | None = None  # the step of an answer being written (status "pending"): services/answer_progress
 
 
 class ChatSummary(BaseModel):
@@ -172,7 +185,8 @@ def _msg(m: ChatMessage, hidden: bool | str | None = False) -> MessageOut:
                       followups=m.followups or [], tenants=m.tenants or [], provider_name=m.provider_name,
                       model=m.model, latency_ms=m.latency_ms, feedback=m.feedback, created_at=m.created_at,
                       check=answer_check.public(m.check, m.created_at) if m.role == "assistant" else None,
-                      guide=m.role == "assistant" and m.status == "not_found" and (m.content or "").startswith(answering.GUIDE_START))
+                      guide=m.role == "assistant" and m.status == "not_found" and (m.content or "").startswith(answering.GUIDE_START),
+                      progress=m.progress if m.status == "pending" else None)
 
 
 def _own_chat(db: Session, user: User, chat_id: uuid.UUID) -> Chat:
@@ -201,15 +215,40 @@ def _scope_usable(db: Session, chat: Chat, user: User) -> bool:
     return t is not None and t.status != "disabled" and access.sees(db, user, t.id)
 
 
-def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request,
-         background: BackgroundTasks | None = None) -> Exchange:
+def _start(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request) -> tuple[ChatMessage, ChatMessage, str]:
+    """Saves the question and an empty answer (status "pending") at once: the answer is then written
+    by _finish, in this request or in the background (see services/answer_progress)."""
     user_rate_limit(request, user.id, "chat")
-    started = time.monotonic()
     question = question.replace("\x00", "").strip()
     if not question:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Write a question.")
+    if chat.id is not None:
+        for m in db.scalars(select(ChatMessage).where(ChatMessage.chat_id == chat.id, ChatMessage.status == "pending")).all():
+            if not answer_progress.expire(db, m):
+                raise HTTPException(status.HTTP_409_CONFLICT, "Mentis is still writing the previous answer of this chat. Wait for it.")
+    q = ChatMessage(chat_id=chat.id, role="user", content=question)
+    db.add(q)
+    db.flush()
+    a = ChatMessage(chat_id=chat.id, role="assistant", content="", status="pending", progress="queued",
+                    citations=[], followups=[], tenants=[])
+    db.add(a)
+    if first and not chat.title_locked:
+        # The title is the question itself: a title written by the model may repeat a passage, and
+        # titles are shown even when the answer is hidden (access removed, document deleted).
+        chat.title = question[:60] or chat.title
+    chat.updated_at = utcnow()
+    db.commit()
+    db.refresh(q)
+    db.refresh(a)
+    return q, a, question
+
+
+def _finish(db: Session, user: User, chat: Chat, q: ChatMessage, a: ChatMessage, question: str, first: bool,
+            ip: str | None, progress=None):
+    """Writes the answer `a` to the question `q`. `progress(stage)` records each step as it starts.
+    Returns (result, run level 2 of the check later?)."""
     try:
-        result = answering.answer(db, chat, question, first)
+        result = answering.answer(db, chat, question, first, progress=progress)
     except (LLMError, EmbeddingError, VectorIndexError) as e:
         # The user gets a plain message; the details (addresses, provider replies) go to the logs only.
         result = answering.Answer(status="error", content=f"The answer could not be generated: {public_message(e)}")
@@ -220,7 +259,8 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
     try:
         result, check, later = check_runner.before_save(
             db, chat, question, first, result,
-            lambda problems: answering.answer(db, chat, question, first, correction=problems, live=result.live))
+            lambda problems: answering.answer(db, chat, question, first, correction=problems, live=result.live),
+            progress=progress)
     except (LLMError, EmbeddingError, VectorIndexError):
         check, later = {"level2": "unavailable", "issues": [], "checker": None}, False
     except Exception:  # noqa: BLE001 - a broken check must never lose the answer
@@ -230,9 +270,6 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
     if check is not None and result.status == "ok" and result.blocks:
         # The statements with their sources, for replaying the check after a change (never sent to the browser).
         check = {**check, "blocks": answer_format.dump(result.blocks)}
-    q = ChatMessage(chat_id=chat.id, role="user", content=question)
-    db.add(q)
-    db.flush()
     content = result.content
     # Added after the check: links to the records found, and lookups that failed or found nothing.
     if result.live_links and result.status == "ok" and result.citations:  # not under a hidden answer
@@ -244,24 +281,22 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
         content += "\n\n" + "\n".join(f"*{n}*" for n in result.live_notes)
     # The time the User waited for this answer (search, reranking, model, level-1 check and, in hide
     # mode, level 2 and a rewrite), not the model's alone: that one stays in the usage log.
-    waited = int((time.monotonic() - started) * 1000)
-    a = ChatMessage(chat_id=chat.id, role="assistant", content=content, status=result.status,
-                    citations=result.citations, followups=result.followups, tenants=result.tenants,
-                    provider_name=result.provider_name, model=result.model, latency_ms=waited if result.provider_name else None,
-                    input_tokens=result.input_tokens, output_tokens=result.output_tokens, check=check,
-                    searched=result.searched, read_documents=result.read_documents or None)
-    db.add(a)
-    if first and not chat.title_locked:
-        # The title is the question itself: a title written by the model may repeat a passage, and
-        # titles are shown even when the answer is hidden (access removed, document deleted).
-        chat.title = question.strip()[:60] or chat.title
+    waited = _since(q.created_at)
+    # Read again, locked: the chat may have been deleted meanwhile (then the answer is dropped).
+    db.refresh(a, with_for_update=True)
+    a.content, a.status, a.progress = content, result.status, None
+    a.citations, a.followups, a.tenants = result.citations, result.followups, result.tenants
+    a.provider_name, a.model = result.provider_name, result.model
+    a.latency_ms = waited if result.provider_name else None
+    a.input_tokens, a.output_tokens, a.check = result.input_tokens, result.output_tokens, check
+    a.searched, a.read_documents = result.searched, result.read_documents or None
     # A document deleted while this answer was written: the answer is removed now, not kept for ever.
     if a.status == "ok" and chat_redaction.uses_deleted(db, a):
         chat_redaction.clear(a)
     chat.updated_at = utcnow()
     db.commit()
     # Metadata only: never the question or the answer.
-    log_event(db, "chat.answered", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=client_ip(request),
+    log_event(db, "chat.answered", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=ip,
               detail={"message_id": str(a.id), "status": result.status, "provider": result.provider_name, "model": result.model,
                       "provider_id": (result.used or {}).get("id") if isinstance(result.used, dict) else None,
                       "latency_ms": result.latency_ms, "answer_ms": waited, "passages": result.passages,
@@ -276,11 +311,65 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
     if failed:  # the answer came from the fallback: the first model's failure is an LLM error to see
         log_event(db, "chat.llm_failover", kind="system", level="warning", tenant_id=chat.scope_tenant_id,
                   target=str(chat.id), detail={"answered_by": result.provider_name, "errors": [str(e)[:200] for e in failed]})
+    return result, later
+
+
+def _since(t: datetime) -> int:
+    t = t if t.tzinfo else t.replace(tzinfo=utcnow().tzinfo)
+    return max(0, int((utcnow() - t).total_seconds() * 1000))
+
+
+def _failed(db: Session, user: User, chat_id: uuid.UUID, message_id: uuid.UUID, tenant_id) -> None:
+    """An answer that broke unexpectedly: marked as an error, so the chat can go on."""
+    db.rollback()
+    a = db.get(ChatMessage, message_id, populate_existing=True)
+    if a is not None and a.status == "pending":
+        a.status, a.progress, a.content = "error", None, "The answer could not be generated. Ask the question again."
+        db.commit()
+    log_event(db, "chat.error", kind="system", level="error", actor=user, tenant_id=tenant_id,
+              target=str(chat_id), detail={"error": "unexpected error while writing the answer"})
+
+
+def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request,
+         background: BackgroundTasks, respond_async: bool = False) -> Exchange:
+    q, a, question = _start(db, user, chat, question, first, request)
+    ip = client_ip(request)
+    if respond_async:
+        # HTTP 202: the question and the pending answer now; the answer is written in the background.
+        background.add_task(_answer_in_background, user.id, chat.id, q.id, a.id, question, first, ip)
+        return Exchange(chat=_summary(db, chat), question=_msg(q), answer=_msg(a))
+    try:
+        result, later = _finish(db, user, chat, q, a, question, first, ip)
+    except Exception:
+        _log.exception("answer failed")
+        _failed(db, user, chat.id, a.id, chat.scope_tenant_id)
+        raise
     db.refresh(q)
     db.refresh(a)
-    if later and background is not None:
+    if later:
         background.add_task(check_runner.after_save, a.id, chat.id, result)
     return Exchange(chat=_summary(db, chat), question=_msg(q), answer=_msg(a))
+
+
+def _answer_in_background(user_id: uuid.UUID, chat_id: uuid.UUID, q_id: uuid.UUID, a_id: uuid.UUID,
+                          question: str, first: bool, ip: str | None) -> None:
+    """Writes a pending answer after the response, in its own session; each step is recorded on it."""
+    db = next(get_db())
+    try:
+        user, chat = db.get(User, user_id), db.get(Chat, chat_id)
+        q, a = db.get(ChatMessage, q_id), db.get(ChatMessage, a_id)
+        if None in (user, chat, q, a) or a.status != "pending":
+            return  # the chat was deleted meanwhile
+        try:
+            result, later = _finish(db, user, chat, q, a, question, first, ip, progress=answer_progress.reporter(a_id))
+        except Exception:  # noqa: BLE001 - never a pending answer for ever
+            _log.exception("answer failed")
+            _failed(db, user, chat_id, a_id, chat.scope_tenant_id)
+            return
+    finally:
+        db.close()
+    if later:
+        check_runner.after_save(a_id, chat_id, result)
 
 
 # --- Routes --------------------------------------------------------------------
@@ -338,7 +427,8 @@ def list_chats(q: str | None = Query(None, max_length=200), limit: int = Query(1
 
 
 @router.post("", response_model=Exchange, status_code=status.HTTP_201_CREATED)
-def new_chat(body: NewChat, request: Request, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(readers)) -> Exchange:
+def new_chat(body: NewChat, request: Request, background: BackgroundTasks, response: Response,
+             db: Session = Depends(get_db), user: User = Depends(readers)) -> Exchange:
     _check_scope(db, user, body.tenant_id)
     chosen = _check_integrations(db, body.tenant_id, body.integration_ids)
     chat = Chat(user_id=user.id, scope_tenant_id=body.tenant_id, use_general=body.use_general, integration_ids=chosen)
@@ -347,13 +437,16 @@ def new_chat(body: NewChat, request: Request, background: BackgroundTasks, db: S
     if chosen:
         log_event(db, "chat.integrations", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id),
                   detail={"integrations": chosen}, commit=False)
-    return _ask(db, user, chat, body.message, True, request, background)
+    later = _respond_async(request, response)
+    return _ask(db, user, chat, body.message, True, request, background, later)
 
 
 @router.get("/{chat_id}", response_model=ChatOut)
 def get_chat(chat_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(readers)) -> ChatOut:
     chat = _own_chat(db, user, chat_id)
     msgs = db.scalars(select(ChatMessage).where(ChatMessage.chat_id == chat.id).order_by(ChatMessage.created_at, ChatMessage.role.desc())).all()
+    if any([answer_progress.expire(db, m) for m in msgs]):
+        db.commit()
     s = _summary(db, chat)
     vis = chat_visibility.Visibility(db, user)
     shared = db.scalar(select(ChatShare.id).where(ChatShare.chat_id == chat.id, ChatShare.revoked_at.is_(None),
@@ -363,13 +456,27 @@ def get_chat(chat_id: uuid.UUID, db: Session = Depends(get_db), user: User = Dep
 
 
 @router.post("/{chat_id}/messages", response_model=Exchange)
-def ask(chat_id: uuid.UUID, body: NewMessage, request: Request, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(readers)) -> Exchange:
+def ask(chat_id: uuid.UUID, body: NewMessage, request: Request, background: BackgroundTasks, response: Response,
+        db: Session = Depends(get_db), user: User = Depends(readers)) -> Exchange:
     chat = _own_chat(db, user, chat_id)
     # The scope is the chat's own; the request cannot change it.
     if not _scope_usable(db, chat, user):
         raise HTTPException(status.HTTP_409_CONFLICT, "The customer of this chat is no longer available. Start a new chat.")
     _check_scope(db, user, chat.scope_tenant_id)
-    return _ask(db, user, chat, body.message, False, request, background)
+    later = _respond_async(request, response)
+    return _ask(db, user, chat, body.message, False, request, background, later)
+
+
+@router.get("/{chat_id}/messages/{message_id}", response_model=MessageOut)
+def get_message(chat_id: uuid.UUID, message_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(readers)) -> MessageOut:
+    """One message: the browser asks for a pending answer until it is written."""
+    chat = _own_chat(db, user, chat_id)
+    m = db.get(ChatMessage, message_id)
+    if m is None or m.chat_id != chat.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found.")
+    if answer_progress.expire(db, m):
+        db.commit()
+    return _msg(m, chat_visibility.Visibility(db, user).reason(chat, m))
 
 
 @router.patch("/{chat_id}", response_model=ChatSummary)

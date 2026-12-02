@@ -111,6 +111,7 @@
 .answer-foot .muted { margin-left: 8px; }
 
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.thinking-time { font-variant-numeric: tabular-nums; opacity: .7; font-size: .9em; }
 .dots { display: inline-flex; gap: 4px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); animation: blink 1.2s infinite ease-in-out; }
 .dots i:nth-child(2) { animation-delay: 0.2s; }
