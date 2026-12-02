@@ -115,7 +115,7 @@ def _history(db: Session, chat: Chat) -> list[ChatMessage]:
     vis = chat_visibility.Visibility(db, db.get(User, chat.user_id))
     turns: list[ChatMessage] = []
     for q, a in zip(rows, rows[1:], strict=False):
-        if q.role == "user" and a.role == "assistant" and a.status != "error" and not vis.hidden(chat, a):
+        if q.role == "user" and a.role == "assistant" and a.status not in ("error", "pending") and not vis.hidden(chat, a):
             turns += [q, a]
     return turns[-HISTORY_TURNS:]
 
@@ -217,9 +217,11 @@ def not_found_text(scope_label: str) -> str:
 
 
 def answer(db: Session, chat: Chat, question: str, first: bool, correction: str | None = None,
-           live: integrations_live.Live | None = None) -> Answer:
+           live: integrations_live.Live | None = None, progress=None) -> Answer:
     """`correction`: problems of a first draft found by the answer check, for a second attempt;
-    `live`: the integration data of that first draft (read once per question)."""
+    `live`: the integration data of that first draft (read once per question);
+    `progress(stage)`: records each step as it starts (services/answer_progress)."""
+    report = progress or (lambda _stage: None)
     tenants, scope_label, scope_tenant = scope_tenants(db, chat)
     history = _history(db, chat)
     s = get_settings()
@@ -235,6 +237,8 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         if not [t for t in tenants if not t.is_global]:
             tenants = []  # the General Knowledge Base alone is not "All customers"
     # Live data from the chat's # integrations first: the question is usually about that object.
+    if live is None and tenants and scope_tenant is not None and chat.integration_ids:
+        report("integrations")
     if live is None:
         live = integrations_live.gather(db, chat, question, _context_text(history), primary, fallback) \
             if tenants and scope_tenant is not None else integrations_live.Live()
@@ -244,9 +248,11 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     tset = (scope_tenant.settings or {}) if scope_tenant else {}
     variety = tset.get("passage_variety") if tset.get("passage_variety") in diversity.LEVELS else diversity.DEFAULT
     trace: dict = {}
+    if tenants:
+        report("search")
     docs = retrieval.search_tenants(db, [t.id for t in tenants], _retrieval_query(question, history),
                                     limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
-                                    variety=variety, trace=trace) if tenants else []
+                                    variety=variety, trace=trace, on_stage=report) if tenants else []
     passages = [*live.passages, *docs]
     if trace:
         # Numbered as the model sees them: live records first ([1]..), then documents.
@@ -280,6 +286,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
                     f"{prompts.data_text(correction)}\nAnswer again strictly from the passages.")
     turns.append(llm.Turn("user", message))
 
+    report("write")
     reply, used, latency = llm.call_with_failover(primary, fallback, system, turns)
 
     reply_data = answer_format.parse(reply.text)

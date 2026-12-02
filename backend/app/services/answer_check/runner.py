@@ -240,8 +240,11 @@ def _with_documents(names: list[str], result) -> list[str]:
     return list(dict.fromkeys([*names, *docs]))
 
 
-def before_save(db: Session, chat: Chat, question: str, first: bool, result, regenerate: Callable[[str], object]):
-    """Returns (result to save, check, run level 2 later?). Only answers with status ok are checked."""
+def before_save(db: Session, chat: Chat, question: str, first: bool, result, regenerate: Callable[[str], object],
+                progress=None):
+    """Returns (result to save, check, run level 2 later?). Only answers with status ok are checked.
+    `progress(stage)`: records "check" and "rewrite" as they start (services/answer_progress)."""
+    report = progress or (lambda _stage: None)
     if result.status != "ok":
         return result, None, False
     # Every customer's name is a label wherever it appears ("la documentazione di Customer #2 non..."),
@@ -251,6 +254,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     tenant = _tenant(db, chat)
     mode = _mode(db, chat, tenant)
     cfg = _checker(db, tenant, result.used, chat) if mode != "off" else None
+    report("check")
     l1 = documented_names(db, chat, result, question_values(result, _run_level1(result)))
     if mode == "off":
         check = {"level2": "off", "issues": l1, "checker": None}
@@ -270,6 +274,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     issues = answer_check.merge(answer_check.settle(l1, l2, verdict), l2) + _too_long(verdict)
     if issues:
         problems = "; ".join(_problem(i) for i in issues)[:900]
+        report("rewrite")
         try:
             second = regenerate(problems)
         except Exception:  # noqa: BLE001 - no second answer: the first one stays hidden

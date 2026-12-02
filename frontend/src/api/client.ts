@@ -24,13 +24,14 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
-export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
   const res = await send(path, {
     method: options.method ?? "GET",
     credentials: "same-origin",
     headers: {
       "X-Mentis-Request": "1",
       ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
     },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });

@@ -671,6 +671,14 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
                     exp = ALLOW if a == owner == mo else 404
                 feedback.append(Probe(a, "POST", path, exp, {"json": {"value": None}}))
     add("POST", "/chats/{chat_id}/messages/{message_id}/feedback", feedback)
+    one_message = []
+    for a in ACTORS:
+        for owner in CHAT_OWNERS:
+            for mo in CHAT_OWNERS:  # message of another chat under this chat id (IDOR)
+                path = f"{A}/chats/{w.chat[owner]}/messages/{w.msg[mo]}"
+                exp = 401 if a in LOGGED_OUT else 403 if a == "sa" else ALLOW if a == owner == mo else 404
+                one_message.append(Probe(a, "GET", path, exp))
+    add("GET", "/chats/{chat_id}/messages/{message_id}", one_message)
 
     # Share links: only the owner creates or revokes them (the allowed case would replace the world's link).
     add("GET", "/chats/{chat_id}/share", chat_route(w, "GET", A + "/chats/{chat}/share"))

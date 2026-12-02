@@ -156,7 +156,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  status: "ok" | "not_found" | "error";
+  status: "ok" | "not_found" | "error" | "pending"; // pending: being written (see progress)
   citations: Citation[];
   followups: string[];
   tenants: string[];
@@ -167,7 +167,11 @@ export interface ChatMessage {
   created_at: string;
   check?: AnswerCheck | null;
   guide?: boolean;   // the reply to a greeting: what can be asked (no "Not found" badge)
+  progress?: Progress | null; // the step of an answer being written
 }
+
+/** The steps of an answer being written, in order (backend: services/answer_progress). */
+export type Progress = "queued" | "integrations" | "search" | "rerank" | "write" | "check" | "rewrite";
 
 /** Answer check: level 1 (values in the sources) and level 2 (a model checks each statement). */
 export interface CheckIssue {
