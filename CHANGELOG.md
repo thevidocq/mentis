@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 - **Questions and answers in the same frame**: a question had a smaller bottom-right corner and a lighter background, so its teal hairline and trail at the top-left barely showed. It now has the answer's corners, background, hairline and trail.
+- **The fold button of the chat list is smaller** (24 px, was 28) and its arrow sits exactly at its centre.
 
 ## [0.7.14] - 2026-12-02
 
