@@ -7,7 +7,7 @@ import { Icon } from "../../components/Icon";
 import { chatApi } from "./chatApi";
 import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
-import { AssistantMessage, Thinking, UserMessage } from "./MessageView";
+import { AssistantMessage, SENDING, Thinking, UserMessage } from "./MessageView";
 import { ShareDialog } from "./ShareDialog";
 import { SourcesPanel } from "./Sources";
 import "./chat.css";
@@ -290,7 +290,7 @@ export function ChatPage() {
                   onSources={(n) => setSources({ messageId: m.id, focus: n, at: Date.now() })}
                   onRetry={i === messages.length - 1 && messages[i - 1] ? () => send(messages[i - 1].content) : undefined} />
               ))}
-            {pendingHere && <><UserMessage m={{ content: pendingHere }} /><Thinking scope={scopeLabel} /></>}
+            {pendingHere && <><UserMessage m={{ content: pendingHere }} /><Thinking scope={scopeLabel} progress={SENDING} /></>}
             {error && <div className="answer-error" role="alert"><Icon name="alert" /><div style={{ flex: 1 }}>{error}</div></div>}
             <div ref={end} />
           </div>

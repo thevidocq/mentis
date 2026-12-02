@@ -147,6 +147,10 @@ export function progressText(progress: Progress | null | undefined, scope: strin
   }
 }
 
+/** The step shown while the question is being sent: the server's first step ("queued"), so the text
+ * does not go Searching → Waiting to start → Searching when the server's first reply arrives. */
+export const SENDING: Progress = "queued";
+
 /** An answer being written: its current step and the seconds since the question. */
 export function Thinking({ scope, progress, since }: { scope: string; progress?: Progress | null; since?: string }) {
   const [now, setNow] = useState(() => Date.now());
