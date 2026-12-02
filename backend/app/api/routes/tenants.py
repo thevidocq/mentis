@@ -47,7 +47,11 @@ class TenantDelete(BaseModel):
     confirm_name: str
 
 
-def _out(db: Session, t: Tenant) -> TenantOut:
+def _out(db: Session, t: Tenant, user: User | None = None) -> TenantOut:
+    if user is not None and user.role == Role.USER.value:
+        # A User only chats: the customer's name is all it needs. Its settings (answer check, approval,
+        # models) and how many people use it are for those who administer it (least privilege).
+        return TenantOut(id=t.id, name=t.name, slug=t.slug, is_global=t.is_global, status=t.status, settings={}, users=0)
     return TenantOut(
         id=t.id, name=t.name, slug=t.slug, is_global=t.is_global, status=t.status,
         settings=svc.merge_settings(t.settings or {}, {}), users=svc.user_count(db, t),
@@ -71,7 +75,7 @@ def list_tenants(db: Session = Depends(get_db), user: User = Depends(current_use
         rows = access.managed(db, user)  # what it administers and can hand out
     else:
         rows = access.tenants(db, user)
-    return [_out(db, t) for t in rows]
+    return [_out(db, t, user) for t in rows]
 
 
 @router.post("", response_model=TenantOut, status_code=status.HTTP_201_CREATED)
@@ -94,7 +98,7 @@ def create_tenant(body: TenantCreate, request: Request, db: Session = Depends(ge
 def get_tenant(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> TenantOut:
     if user.role != Role.SUPER_ADMIN.value and not access.sees(db, user, tenant_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
-    return _out(db, _get(db, tenant_id))
+    return _out(db, _get(db, tenant_id), user)
 
 
 @router.patch("/{tenant_id}", response_model=TenantOut)

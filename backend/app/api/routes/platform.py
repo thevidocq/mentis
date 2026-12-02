@@ -102,6 +102,16 @@ def platform_status(db: Session = Depends(get_db), _: User = Depends(super_admin
         {"name": "Embeddings", "category": "AI", "state": "ok" if em_ok else "down", "latency_ms": em_ms,
          "detail": cfg["model"] if em_ok else f"not reachable at {cfg['url']}"},
     ]
+    from app.services import reranker
+
+    rr_t0 = time.perf_counter()
+    rr = reranker.info()
+    if rr.get("enabled"):
+        # Optional: when it does not answer, answers keep the hybrid order (slower to be right, never down).
+        services.append({"name": "Reranker", "category": "AI", "state": "ok" if rr.get("reachable") else "degraded",
+                         "latency_ms": round((time.perf_counter() - rr_t0) * 1000) if rr.get("reachable") else None,
+                         "detail": f"{rr.get('model')} · {rr.get('candidates')} passages" if rr.get("reachable")
+                         else "not reachable: answers use the hybrid search order"})
     services.extend(_llm_status(db))
     services.extend(_integration_status(db))
     from app.services import syslog

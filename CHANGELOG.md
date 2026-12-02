@@ -8,6 +8,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [0.7.16] - 2026-12-02
 
+From the second assessment (User and Super Admin roles; no blocking issue).
+
+### Added
+- **The reranker on Service status**: its line (model, passages read) was missing; **Degraded** when it does not answer, since answers then go on in the hybrid search order.
+
+### Fixed
+- **A User received each customer's settings and user count** in the customer list (answer check mode, approval, models): it now gets only id, name, slug and status. Least privilege; nothing secret was exposed.
+- **"The documentation does not cover…" sentences were not checked by level 1** whatever they held: an invented phone number in one passed. A contact, address, code or time in such a sentence must now be in the answer's sources; a value the question gives is left to level 2.
+
 ### Changed
 - **The fold button of the chat list is smaller again** (20 px, was 24), its arrow still exactly at its centre.
 
