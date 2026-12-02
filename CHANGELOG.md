@@ -15,7 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Changed
 - **The sentence saying what the documentation does not cover is marked by the model** (`"missing": true` in the answer's JSON): "Nella documentazione di Customer #2 non risulta il nome Marco Ferri" was flagged *No source cited* because level 1 knew such sentences only from a list of wordings. The mark replaces the guess for answers in blocks; the sentence borrows no source, its values must still be in the answer's sources, and level 2 still reads it.
 - The left sidebar is 50 px wider (370 px).
-- **The chat page is one color**, the sidebar's: the conversation, the box below it, the search field and the + button (the box below was a different shade).
+- **The chat is one color**: the dark background of the conversation now also runs behind the box where you write (it was a lighter band). That band's color is now the background of the chat search field and of the + button.
 - **Scrollbars in the theme's colors**, thin, in every page, instead of the system's grey bar; the chat list keeps its scrollbar clear of the fold button.
 
 ## [0.7.12] - 2026-12-02
