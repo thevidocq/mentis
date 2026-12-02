@@ -47,6 +47,10 @@ The customer may be named in Mentis by a label ("Customer #2") and in its docume
 A statement about the documentation itself (how many documents or passages cover a topic, that
 sources disagree) is not a fact of the procedure: it is supported unless the cited passages agree
 where it says they differ.
+A statement that corrects or mentions an earlier answer of this conversation ("my previous answer gave
+only Elena Russo, but the contacts document gives Giulia Marino") is judged on the facts it states about
+the documentation: supported when its cited passages state them; what the earlier answer said is not a
+fact the passages can confirm or deny.
 A statement marked (introduces the next lines) is a heading or the lead line of a list, a code block
 or a table: it is supported unless it states a fact of its own (a name, number, contact, time, action
 or condition) that its passages do not support.

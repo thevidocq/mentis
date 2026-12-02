@@ -7,7 +7,9 @@
 - **Audit** events: who did what. Sign-ins and failed sign-ins, 2FA, users and invitations, tenants, documents and approvals, document downloads (`document.downloaded`, `document.exported`, `documents.exported`), AI provider and settings changes, chat answers, integrations (`integration.called` for every lookup, with integration, operation and object; `integration.created`, `.updated`, `.deleted`, `.tested`; `chat.integrations`; `platform.integrations`), exports and imports.
 - **System** events: what the platform did by itself or what went wrong. Document processing, indexing failures, LLM errors (also when the fallback answered: `chat.llm_failover`, warning, with the first model's error), retention purges, the choice of integration lookups (`integration.planned`, with model and tokens).
 
-Chat events carry **metadata only**: customer, model, tokens, time and number of sources. Questions and answers are never written to the logs; integration lookups record which ticket, host, alert or user was read, never search words or results.
+Each answer writes `chat.retrieved` (how its passages were found: searches, reranker, the passages chosen with their document and scores), `chat.answered` and `chat.checked`. Chat events carry **metadata only**: customer, model, tokens, times, documents and scores. Questions and answers are never written to the logs; integration lookups record which ticket, host, alert or user was read, never search words or results.
+
+**Log reference** (in this guide) lists every action with its meaning and details.
 
 ## Find events
 

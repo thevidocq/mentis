@@ -64,6 +64,7 @@ class Answer:
     blocks: list | None = None  # the blocks themselves, kept with the check for a later replay
     language: str | None = None  # the question's language code (services/language), None when unsure
     question: str | None = None  # for the answer check: values the user gives are premises, not facts to find
+    retrieval: dict | None = None  # how the passages were found (retrieval.search_tenants trace): the chat.retrieved log
 
 
 GUIDE_START = "I answer questions about"  # the reply to a greeting (shown as a guide, not as "not found")
@@ -242,12 +243,19 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     # Passages per answer and their variety: the customer's own settings, else the platform defaults.
     tset = (scope_tenant.settings or {}) if scope_tenant else {}
     variety = tset.get("passage_variety") if tset.get("passage_variety") in diversity.LEVELS else diversity.DEFAULT
+    trace: dict = {}
     docs = retrieval.search_tenants(db, [t.id for t in tenants], _retrieval_query(question, history),
                                     limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
-                                    variety=variety) if tenants else []
+                                    variety=variety, trace=trace) if tenants else []
     passages = [*live.passages, *docs]
+    if trace:
+        # Numbered as the model sees them: live records first ([1]..), then documents.
+        trace["live"] = len(live.passages)
+        trace["list"] = [{**x, "n": x["n"] + len(live.passages)} for x in trace.get("list", [])]
     if _GREETING.fullmatch(question.strip()):
         passages = []  # a greeting is answered with what to ask, never with passages it happened to match
+        if trace:
+            trace["greeting"] = True
     if not passages:
         # No LLM call: nothing to ground an answer on, so nothing can be invented.
         content = not_found_text(scope_label)
@@ -255,7 +263,8 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
             content = (f"{GUIDE_START} {_whose(scope_label)} procedures from the documents in use, "
                        "for example: *Who do I call for a brute-force alert?* or *What is the SLA for a critical incident?*")
         return Answer(status="not_found", content=content, tenants=[scope_label],
-                      title=question[:60] if first else None, live_notes=live.notes, live_calls=live.calls, live=live)
+                      title=question[:60] if first else None, live_notes=live.notes, live_calls=live.calls, live=live,
+                      retrieval=trace or None)
 
     want_followups = (scope_tenant.settings or {}).get("suggested_followups", True) if scope_tenant else True
     system = prompts.system_prompt(followups=want_followups, title=False)  # the chat is titled with the question
@@ -336,6 +345,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         blocks=None if is_not_found else blocks,
         language=lang,
         question=question,
+        retrieval=trace or None,
     )
 
 
