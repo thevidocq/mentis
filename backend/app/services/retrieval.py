@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import (
     Chunk,
     Document,
@@ -20,7 +21,7 @@ from app.models import (
     VersionPage,
     VersionStatus,
 )
-from app.services import diversity, embeddings, indexing, lexical, vector_index
+from app.services import diversity, embeddings, indexing, lexical, reranker, vector_index
 
 
 @dataclass
@@ -39,6 +40,7 @@ class Passage:
     text: str
     chunk_id: uuid.UUID | None = None
     keywords: bool = False  # found by its words (BM25), not only by meaning
+    rerank: float | None = None  # the reranker's score (0-1), when it read this passage
 
 
 def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[Passage]:
@@ -156,12 +158,14 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     queries = [question] if isinstance(question, str) else list(dict.fromkeys(question))
     query_vectors = embeddings.embed(cfg, queries)
     pool = diversity.pool_size(limit, variety)
+    # The reranker chooses among its candidates: each ranking must hold at least that many.
+    fetch = max(pool, get_settings().reranker_candidates) if reranker.enabled() else pool
     rankings, hits, dense, words = [], {}, {}, set()
     for tid in tenant_ids:
         in_use = _in_use(db, tid)
         if not in_use:
             continue
-        r, h, d, w = _hybrid(tid, queries, query_vectors, pool, min_score, with_vectors=pool > limit, version_ids=in_use)
+        r, h, d, w = _hybrid(tid, queries, query_vectors, fetch, min_score, with_vectors=pool > limit, version_ids=in_use)
         rankings += r
         hits.update({k: v for k, v in h.items() if k not in hits})
         for k, v in d.items():
@@ -170,10 +174,32 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     passages, relevance, vectors = _fused_passages(db, rankings, hits, dense, words, active_only=True)
     keep = [i for i, p in enumerate(passages) if p.tenant_id in set(tenant_ids)]
     passages, relevance, vectors = [passages[i] for i in keep], [relevance[i] for i in keep], [vectors[i] for i in keep]
+    # A follow-up is read with the question before it ("Con che protocollo?" alone means nothing).
+    passages, relevance, vectors = _reranked(queries[1] if len(queries) > 1 else queries[0], passages, relevance, vectors)
     if pool <= limit:
         return complete_short(db, passages[:limit])
     chosen = diversity.select(relevance[:pool], vectors[:pool], limit, variety)
     return complete_short(db, [passages[i] for i in chosen])
+
+
+def rerank_text(p: Passage) -> str:
+    """What the reranker reads: the passage with its document and section, as the model will."""
+    return "\n".join(x for x in (p.document_name, p.heading, p.text) if x)
+
+
+def _reranked(question: str, passages: list[Passage], relevance: list[float], vectors: list):
+    """The first `reranker_candidates` passages reordered by the reranker (services/reranker), its
+    score as their relevance; the rest after them. Unchanged when the reranker is off or fails."""
+    n = get_settings().reranker_candidates
+    head = passages[:n]
+    scores = reranker.rerank(question, [rerank_text(p) for p in head])
+    if scores is None:
+        return passages, relevance, vectors
+    for p, score in zip(head, scores, strict=True):
+        p.rerank = round(score, 4)
+    order = sorted(range(len(head)), key=lambda i: scores[i], reverse=True)
+    return ([head[i] for i in order] + passages[n:], [scores[i] for i in order] + [0.0] * len(passages[n:]),
+            [vectors[i] for i in order] + vectors[n:])
 
 
 def search_version(db: Session, version: DocumentVersion, question: str, limit: int = 5) -> list[Passage]:
@@ -183,8 +209,10 @@ def search_version(db: Session, version: DocumentVersion, question: str, limit: 
     vectors = embeddings.embed(cfg, [question])
     # Passages with no real similarity are dropped unless their words match: the admin sees
     # "nothing found" instead of noise.
-    r, h, d, w = _hybrid(version.tenant_id, [question], vectors, limit, 0.05, version_id=version.id)
-    passages, _, _ = _fused_passages(db, r, h, d, w, active_only=False, version_id=version.id)
+    n = max(limit, get_settings().reranker_candidates)
+    r, h, d, w = _hybrid(version.tenant_id, [question], vectors, n, 0.05, version_id=version.id)
+    passages, relevance, vecs = _fused_passages(db, r, h, d, w, active_only=False, version_id=version.id)
+    passages, _, _ = _reranked(question, passages, relevance, vecs)
     return passages[:limit]
 
 

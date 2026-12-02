@@ -151,6 +151,10 @@ Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can
 
 The chat searches each customer's passages **by meaning and by words** (hybrid search: dense vectors from the embedding model plus BM25 keyword vectors, both in Qdrant, merged by Reciprocal Rank Fusion). After upgrading from a version before 0.7.8, run **Reindex everything** once (Administration → Embedding and Qdrant): collections built before have no keyword vectors and are searched by meaning only until then; the page says how many.
 
+**Reranker** (since 0.7.9): the `reranker` container (Hugging Face TEI with BAAI/bge-reranker-v2-m3) reads the 30 best passages of each question together with it and puts the ones that answer first. **On first start it downloads the model (about 2.3 GB)** and needs about **2.5 GB of RAM** (`MENTIS_RERANKER_MEMORY`, default 3g) and CPU time on every question (`MENTIS_RERANKER_CPUS`, default 2): plan at least 8 GB of RAM for the host with it. Until it answers, and whenever it fails or takes more than `MENTIS_RERANKER_TIMEOUT_SECONDS` (60), answers use the hybrid search order; the Embedding page shows its state. To run without it: `MENTIS_RERANKER_URL=` (empty) and `MENTIS_RERANKER_REPLICAS=0` in `.env`, then `docker compose up -d`. Other settings: `MENTIS_RERANKER_MODEL`, `MENTIS_RERANKER_CANDIDATES` (30).
+
+If a reindex cannot index some documents (the embedding service too slow, for example), the Embedding page lists them with **Index the missing documents**, which indexes just those. Answers pause only while a document in use is missing.
+
 ## Integrations
 
 The integration plugins in `plugins/` (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID) are installed into the `api` image at build time. They are off until a Super Admin enables them in **Integrations**; Tenant Admins then configure them for their customers.

@@ -58,14 +58,15 @@ def enqueue_ingest(version_id: str) -> None:
     )
 
 
-def enqueue_reindex() -> None:
+def enqueue_reindex(missing_only: bool = False) -> None:
+    """`missing_only`: index again just the versions the last reindex could not index."""
     if _runner is not None:
-        _runner("reindex", "")
+        _runner("reindex", "missing" if missing_only else "")
         return
     from rq import Queue
 
     Queue(MAINTENANCE, connection=redis_connection()).enqueue(
-        "app.worker.tasks.reindex_all", job_timeout=6 * 3600, result_ttl=3600, failure_ttl=7 * 24 * 3600,
+        "app.worker.tasks.reindex_all", missing_only, job_timeout=6 * 3600, result_ttl=3600, failure_ttl=7 * 24 * 3600,
     )
 
 

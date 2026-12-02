@@ -36,7 +36,14 @@ def client():
     queued: list[tuple[str, str]] = []
     jobs.set_runner(lambda name, vid: queued.append((name, vid)))
     # In-memory Qdrant and deterministic embeddings (no services needed).
-    vector_index.set_client(QdrantClient(":memory:"))
+    import os
+    # MENTIS_TEST_QDRANT_URL runs the tests on a real Qdrant server (the in-memory one computes no BM25 IDF).
+    url = os.environ.get("MENTIS_TEST_QDRANT_URL")
+    vector_index.set_client(QdrantClient(url=url) if url else QdrantClient(":memory:"))
+    if url:  # a shared server: every test starts from an empty index, like the in-memory one
+        for col in vector_index.client().get_collections().collections:
+            if col.name.startswith("mentis_"):
+                vector_index.client().delete_collection(col.name)
     embeddings.set_embedder(fake_embeddings.embed)
     from app.services import retry
     retry.DELAYS = (0, 0, 0)  # retries without waiting
@@ -58,7 +65,7 @@ def run_jobs(c):
 
     while c.queued:
         name, vid = c.queued.pop(0)
-        ingest_version(vid) if name == "ingest" else (reprocess_all(vid == "resume") if name == "reprocess" else reindex_all())
+        ingest_version(vid) if name == "ingest" else (reprocess_all(vid == "resume") if name == "reprocess" else reindex_all(vid == "missing"))
 
 
 def approve_general(c):

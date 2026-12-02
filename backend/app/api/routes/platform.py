@@ -194,6 +194,8 @@ def get_embedding(db: Session = Depends(get_db), _: User = Depends(super_admin))
     again = db.get(PlatformSetting, REPROCESS_STATE)
     # "active": queued or running and recent; a job left "running" by a stopped worker is not.
     out["reindex"] = {**row.value, "active": job_active("reindex", row.value)} if row and row.value else None
+    from app.services import reranker
+    out["reranker"] = reranker.info()
     out["reprocess"] = {**again.value, "active": job_active("reprocess", again.value)} if again and again.value else None
     try:
         out["index"] = vector_index.stats()
@@ -235,7 +237,9 @@ def test_embedding(db: Session = Depends(get_db), _: User = Depends(super_admin)
 
 
 @router.post("/embedding/reindex", status_code=202)
-def reindex(request: Request, db: Session = Depends(get_db), admin: User = Depends(super_admin)) -> dict:
+def reindex(request: Request, missing: bool = False, db: Session = Depends(get_db),
+            admin: User = Depends(super_admin)) -> dict:
+    """`missing=true`: index again only the versions the last reindex listed as missing."""
     from app.models import PlatformSetting
     from app.models.base import utcnow
     from app.services import jobs
@@ -251,19 +255,25 @@ def reindex(request: Request, db: Session = Depends(get_db), admin: User = Depen
     # An index cleared by a failed or interrupted run stays "blocking" until a run succeeds.
     blocking = bool(row and (row.value or {}).get("blocking"))
     queued = {"status": "queued", "requested_at": utcnow().isoformat(), "blocking": blocking}
+    if missing:
+        listed = (row.value or {}).get("missing") if row else None
+        if not listed:
+            raise HTTPException(409, "No document is missing from the index.")
+        queued["missing"] = listed  # kept for the run, which indexes just these
     if row is None:
         db.add(PlatformSetting(key=REINDEX_STATE, value=queued))
     else:
         row.value = queued
     db.commit()
     try:
-        jobs.enqueue_reindex()
+        jobs.enqueue_reindex(missing_only=missing)
     except Exception:  # noqa: BLE001 - Redis down: do not leave the state "queued" forever (it blocks every later reindex)
         row = db.get(PlatformSetting, REINDEX_STATE)
-        row.value = {"status": "failed", "error": "The job queue (Redis) is not reachable. Try again later.", "blocking": blocking}
+        row.value = {"status": "failed", "error": "The job queue (Redis) is not reachable. Try again later.", "blocking": blocking,
+                     "missing": queued.get("missing")}
         db.commit()
         raise HTTPException(503, "The job queue (Redis) is not reachable. Try again later.") from None
-    log_event(db, "index.reindex_requested", actor=admin, ip=client_ip(request))
+    log_event(db, "index.reindex_requested", actor=admin, ip=client_ip(request), detail={"missing_only": missing})
     return {"status": "queued"}
 
 

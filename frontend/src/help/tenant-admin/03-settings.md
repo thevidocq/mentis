@@ -31,7 +31,7 @@ Empty by default: the platform value (8, set by the operator) applies. For each 
 
 More passages mean slightly slower and more expensive answers. Use **Test a question** on a document to see which passages a question finds.
 
-Passages are found **by meaning and by words** together (hybrid search). The search by meaning finds "who do I call at night" in "on-call contacts"; the search by words finds what has little meaning but identifies one passage: a command flag such as `-PurgeType HardDelete`, a host name, an IP address, a rule or ticket ID, an acronym. Words that appear in many of your passages count little, rare ones count a lot. The two rankings are merged, nothing to set. **Test a question** shows for each passage whether it was found by meaning, by words, or both.
+Passages are found **by meaning and by words** together (hybrid search). The search by meaning finds "who do I call at night" in "on-call contacts"; the search by words finds what has little meaning but identifies one passage: a command flag such as `-PurgeType HardDelete`, a host name, an IP address, a rule or ticket ID, an acronym. Words that appear in many of your passages count little, rare ones count a lot. The two rankings are merged, then a reranker reads the best 30 passages together with the question and puts first the ones that answer it (a contacts table with a name before a sentence that only mentions the role). Nothing to set. **Test a question** shows for each passage whether it was found by meaning, by words, or both.
 
 ## Questions that ask several things
 

@@ -4,6 +4,7 @@ Works with Hugging Face TEI (default, bge-m3 in the `embeddings` container), Oll
 or a cloud provider. Settings: platform setting "embedding" over environment defaults.
 """
 
+import logging
 import math
 from collections.abc import Callable
 
@@ -14,6 +15,8 @@ from app.core import crypto
 from app.core.config import get_settings
 from app.models import PlatformSetting
 from app.services import retry as _retry
+
+_log = logging.getLogger("mentis.embeddings")
 
 EMBED_KEY = "embedding"
 
@@ -155,12 +158,8 @@ def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False, backgroun
     try:
         with httpx.Client(timeout=s.embedding_timeout_seconds) as client:
             size = s.embedding_background_batch_size if background else s.embedding_batch_size
-            for i in range(0, len(texts), max(size, 1)):
-                if i and stop is not None and stop():
-                    raise ProcessingStopped()
-                batch = texts[i : i + max(size, 1)]
-
-                def send(batch=batch):
+            def vectors_for(batch: list[str]) -> list[list[float]]:
+                def send():
                     with client.stream("POST", f"{cfg['url']}/embeddings", json={"model": cfg["model"], "input": batch},
                                        headers=headers) as r:
                         body = _read_capped(r)
@@ -174,6 +173,15 @@ def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False, backgroun
                     except _Busy as e:
                         code, body = e.args
                         r = httpx.Response(code)
+                    except httpx.TimeoutException:
+                        # The service is up but too slow for this batch (a saturated CPU during a
+                        # reindex): the two halves are tried on their own, down to one text, instead
+                        # of failing the whole document.
+                        if len(batch) == 1:
+                            raise
+                        half = len(batch) // 2
+                        _log.warning("embedding: batch of %d timed out, trying it in two halves", len(batch))
+                        return vectors_for(batch[:half]) + vectors_for(batch[half:])
                 else:
                     r, body = send()
                 if r.status_code != 200:
@@ -182,7 +190,12 @@ def embed(cfg: dict, texts: list[str], stop=None, retry: bool = False, backgroun
                     raise EmbeddingError(f"Embedding service answered {r.status_code}: {text[:200]}")
                 import json
 
-                out.extend(_vectors(json.loads(body)["data"], len(batch), out))
+                return _vectors(json.loads(body)["data"], len(batch), out)
+
+            for i in range(0, len(texts), max(size, 1)):
+                if i and stop is not None and stop():
+                    raise ProcessingStopped()
+                out.extend(vectors_for(texts[i : i + max(size, 1)]))
     except httpx.HTTPError as e:
         raise EmbeddingError(f"Embedding service not reachable at {cfg['url']}: {e.__class__.__name__}") from None
     except (KeyError, ValueError, TypeError) as e:
