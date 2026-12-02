@@ -146,7 +146,7 @@ def _fused_passages(db: Session, rankings, hits, dense, words, *, active_only: b
 
 def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | list[str], limit: int = 8,
                    min_score: float = 0.0, variety: str = "off", trace: dict | None = None,
-                   on_stage=None, rerank: bool = True) -> list[Passage]:
+                   on_stage=None, rerank: bool = True, version_ids: set | None = None) -> list[Passage]:
     """Active documents of the given tenants (the caller decides which tenants, e.g. customer + General).
 
     Hybrid search: by meaning (the embedding model) and by words (BM25, services/lexical), merged by
@@ -158,6 +158,8 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     `variety` ("off" | "normal" | "high"): with "normal" or "high", more candidates are read and the
     `limit` passages are chosen to be relevant and different from each other (services/diversity),
     so a question asking two things finds passages for both.
+    `version_ids`: only these document versions (in use) are read: a planner search pointed at one
+    document (services/search_plan).
     `rerank`: False for the planner's searches (services/search_plan): the reranker reads the
     question, which does not name what those searches look for.
     `trace`: filled with how the passages were found, step by step (metadata only, never text), for
@@ -180,6 +182,8 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     searched = 0
     for tid in tenant_ids:
         in_use = _in_use(db, tid)
+        if version_ids is not None:
+            in_use = [v for v in in_use if v in version_ids]
         if not in_use:
             continue
         searched += 1

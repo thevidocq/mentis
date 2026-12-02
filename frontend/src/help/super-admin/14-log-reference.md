@@ -32,7 +32,7 @@ One question writes up to four events with the same **target** (the chat id), a 
 | Action | Type, level | When | Details |
 |---|---|---|---|
 | `chat.retrieved` | system, info | The passages for an answer were chosen | See **Retrieval details** below |
-| `chat.search_planned` | system, info or warning | The search planner read the first passages and searched for what was missing | `rounds` (model calls, at most 3); `searches` run; `added` passages; the planner's `provider`, `provider_id`, `model`, `input_tokens`, `output_tokens`, `latency_ms` (its own time); `ms` (planning and searches); `status` (ok, error); `error` when it failed (the answer went on with the first passages; warning). Never the searches' text: they quote the question |
+| `chat.search_planned` | system, info or warning | The search planner read the first passages and searched for what was missing | `rounds` (model calls, at most 3); `searches` run; `added` passages; `catalog` (documents listed to the planner); `documents` (names of the documents searches were pointed at, since 0.8.1); the planner's `provider`, `provider_id`, `model`, `input_tokens`, `output_tokens`, `latency_ms` (its own time); `ms` (planning and searches); `status` (ok, error); `error` when it failed (the answer went on with the first passages; warning). Never the searches' text: they quote the question |
 | `chat.answered` | audit, info | An answer was given (or *Not found*) | `message_id`; `status` (ok, not_found, error); `provider`, `provider_id`, `model`; `latency_ms` (the model's time); `answer_ms` (the time the user waited, search included); `passages` given to the model; `citations` used; `integration_calls`; `language` of the question (it, en…; empty when unsure); `input_tokens`, `output_tokens` |
 | `chat.checked` | system, info or warning | The answer check ran | `mode` (off, warn, hide); `level2` (ok, pending, unavailable, off); `issues` shown; `kinds` (value, statement, uncited, no_citations, language…); `found_by` (1, 2); `soft` issues left to level 2; `documented_names` (a name found in the customer's other documents); `from_question` (a value the question gives); `rewritten` (hide mode wrote the answer again); `hidden`; `unchecked` statements; the checker's `provider`, `model`, tokens and `latency_ms`. Warning when an issue is shown |
 | `chat.error` | system, error | No answer could be written | `error` (the cause: model, embedding or index unavailable, index being rebuilt; "unexpected error while writing the answer" for a fault, its trace in the container log `mentis.chats`) |
@@ -66,7 +66,7 @@ How Mentis found the passages of one answer, step by step. All times are millise
 | `reranker.read`, `reranker.ms`, `reranker.best` | Passages the reranker read, its time, its three best scores (0-1) |
 | `chosen_by` | `rank` (the best ones) or `mmr` (relevant and different from each other, *variety*) |
 | `chosen` | Passages chosen |
-| `more` | The search planner: `rounds`, `searches`, `added` passages, `ms`, `planner_ms`, `planner` and `model`; `error` when it failed |
+| `more` | The search planner: `rounds`, `searches`, `added` passages, `catalog`, `documents` (pointed at), `ms`, `planner_ms`, `planner` and `model`; `error` when it failed |
 | `completed` | Passages added to give a short document whole |
 | `live` | Records read from integrations, numbered before the documents |
 | `passages` | Passages given to the model |

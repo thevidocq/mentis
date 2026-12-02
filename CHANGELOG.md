@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-02
+
+### Changed
+- **The search planner chooses where to search, not only what** (metadata routing, the "self-query" / "auto-retrieval" of LangChain and LlamaIndex). On the server, "Che EDR ha NTR-DC01?" still missed the SOC FAQ in 0.8.0: the planner's searches ("EDR server Windows") were filled by test use cases sharing those words, three passages of one onboarding document among them. The planner now also reads the catalog of the documents in use (names and section headings, never their text, `services/doc_catalog.py`) and may point a search at one document; that search reads only it.
+- **Its searches are diversified like the first one**: the customer's passage variety (MMR) and one passage per document per search, so the added passages come from different documents (result diversification, the "host crowding" of web search).
+- Logs: `chat.search_planned` and `chat.retrieved.more` add `catalog` (documents listed) and `documents` (the names of the documents searches were pointed at).
+
 ## [0.8.0] - 2026-12-02
 
 ### Added
