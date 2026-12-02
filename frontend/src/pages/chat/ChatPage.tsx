@@ -26,6 +26,7 @@ export function ChatPage() {
   const [draftScope, setDraftScope] = useState<ScopeOption | null>(null);
   const [draftGeneral, setDraftGeneral] = useState(true); // on by default; turned off only explicitly
   const [draftIntegrations, setDraftIntegrations] = useState<string[]>([]);
+  const [fill, setFill] = useState<{ text: string; at: number } | undefined>(); // Edit on a question
   // Integrations (#) of the customer of the chat (or of the draft): reloaded when the customer changes.
   const [integrations, setIntegrations] = useState<{ tenant: string; items: IntegrationOption[] } | null>(null);
   const [chat, setChat] = useState<ChatFull | null>(null);
@@ -42,6 +43,12 @@ export function ChatPage() {
     if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200);
   }, []);
   const [drawer, setDrawer] = useState(false);
+  // The history sidebar folded away (computer only; on a phone it is a drawer). Remembered on this device.
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem("mentis.chat.sidebar") === "folded"; } catch { return false; } });
+  function fold(v: boolean) {
+    setFolded(v);
+    try { localStorage.setItem("mentis.chat.sidebar", v ? "folded" : "open"); } catch { /* private mode: not remembered */ }
+  }
   const [sharing, setSharing] = useState(false);
   useEffect(() => { setSources(null); setSharing(false); }, [chatId]); // another chat: close the sources panel and the share dialog
   useEffect(() => setDrawer(false), [location.key]); // close the menu after navigating (also to the chat already shown)
@@ -194,7 +201,7 @@ export function ChatPage() {
   const sourcesMessage = sources ? messages.find((m) => m.id === sources.messageId && m.role === "assistant") : undefined;
 
   return (
-    <div className={`shell chat-shell${drawer ? " drawer-open" : ""}${sourcesMessage ? " sources-open" : ""}`}>
+    <div className={`shell chat-shell${drawer ? " drawer-open" : ""}${sourcesMessage ? " sources-open" : ""}${folded ? " sidebar-folded" : ""}`}>
       <MobileBar title={chat?.title ?? "New chat"} onMenu={() => setDrawer(true)}
         right={<>
           {chat && <button className="icon-btn" style={{ border: 0 }} aria-label="Share chat" onClick={() => setSharing(true)}><Icon name="share" size={19} /></button>}
@@ -212,6 +219,11 @@ export function ChatPage() {
           setChats((cs) => cs.filter((c) => c.id !== id));
           if (chat?.id === id) newChat();
         }} />
+      <button type="button" className="sidebar-fold" onClick={() => fold(!folded)}
+        aria-label={folded ? "Show the chat list" : "Hide the chat list"} title={folded ? "Show the chat list" : "Hide the chat list"}
+        aria-expanded={!folded}>
+        <Icon name={folded ? "chevronRight" : "chevronLeft"} size={14} />
+      </button>
       <main className="main chat-main">
         <header className="chat-head">
           <h1 className="chat-title">{chat?.title ?? "New chat"}</h1>
@@ -245,7 +257,7 @@ export function ChatPage() {
               </div>
             )}
             {messages.map((m, i) =>
-              m.role === "user" ? <UserMessage key={m.id} m={m} /> : (
+              m.role === "user" ? <UserMessage key={m.id} m={m} onEdit={pending ? undefined : (text) => setFill({ text, at: Date.now() })} /> : (
                 <AssistantMessage key={m.id} m={m} busy={!!pending || !!unavailable} onFollowup={send}
                   onFeedback={(v) => feedback(m, v)}
                   sourcesOpen={sources?.messageId === m.id}
@@ -268,7 +280,7 @@ export function ChatPage() {
             onScope={setDraftScope} onSend={send}
             useGeneral={chat ? chat.use_general !== false : draftGeneral} onUseGeneral={setUseGeneral}
             integrations={integrations && integrations.tenant === integrationTenant ? integrations.items : []}
-            selected={chat ? chat.integration_ids ?? [] : draftIntegrations} onIntegrations={setChosenIntegrations} />
+            selected={chat ? chat.integration_ids ?? [] : draftIntegrations} onIntegrations={setChosenIntegrations} fill={fill} />
           <div className="muted small chat-disclaimer">Mentis answers only from the documents in use and the integrations chosen with #. Check the sources before acting.</div>
         </div>
       </main>

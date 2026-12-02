@@ -232,10 +232,10 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
                                "statement": statement})
         elif _NOT_COVERED.search(plain) or units_mod.source_note(plain) or (
-                units_mod.absence(plain) and all(v.kind == "priority" for v in values.extract(plain))):
+                (u.missing or units_mod.absence(plain)) and all(v.kind == "priority" for v in values.extract(plain))):
             continue
-        elif units_mod.absence(plain) and not [i for i in values.check(plain, all_cited, cited_texts)
-                                               if i.get("value_kind") != "priority"]:
+        elif (u.missing or units_mod.absence(plain)) and not [i for i in values.check(plain, all_cited, cited_texts)
+                                                              if i.get("value_kind") != "priority"]:
             # "Why port 443 is used for the VPN is not documented": what is missing, its values (443,
             # from the question) all in the answer's sources. A value they lack is still an issue.
             continue

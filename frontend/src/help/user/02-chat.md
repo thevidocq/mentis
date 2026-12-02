@@ -58,6 +58,7 @@ The answer cites the records like documents: their numbers open the **Sources** 
 - A customer's own procedure wins over the General Knowledge Base; when they differ, the answer says so.
 - **Not found**: if the documentation in use does not cover the question, Mentis says so and does not guess. Ask your Tenant Admin to add the missing procedure. A greeting gets a short guide to what you can ask, without the *Not found* badge.
 - **Not searched: <customer>** under an *All customers* answer: that customer chose its own AI model, and its documentation goes only to that model. Ask in a chat on that customer.
+- Under each of your questions: **Copy** puts it on the clipboard; **Edit** puts it in the box below, to change it and ask again (the earlier answer stays). On a computer they show when you point at the question.
 - Under the answer: up to three **suggested questions** (one click asks them), thumbs up / thumbs down buttons to rate the answer, copy, the name of the AI model that wrote it with the time you waited for the answer (search included), and the name of the one that checked it. *Self-checked* means the model that wrote the answer also checked it, a weaker check: it happens when the customer's own AI model is chosen and no checker is chosen for the customer (the customer's model comes before the default checker). A Tenant Admin or Super Admin can choose a checker in the customer's AI settings.
 
 ## The answer check
@@ -108,6 +109,10 @@ Items of a list take the citation of their heading: under "If it is a true posit
 - The link opens the chat **read-only**, with its sources. Only colleagues **signed in to Mentis** can open it, and only if they see the chat's customer; for an *All customers* chat, every customer it searched (the link closes if you no longer have any customer). It also closes when the chat's customer is disabled, and you cannot share a chat on a customer you no longer have. Answers that used a customer they do not see (or one disabled or deleted) stay hidden, with their questions (and the title becomes *Shared chat* when the first question is one of them). It reopens when the customer is enabled again.
 - Copy the link when you create it: for security Mentis does not keep it. **New link** creates another one and the old one stops working; **Revoke link** stops it. A link expires after 30 days, or when the chat is deleted.
 - Whoever opens it cannot add questions or see your ratings. Creating, revoking and opening links is in the audit log.
+
+## Hide the chat list
+
+On a computer, the round button with **‹** at mid-height of the chat list's right edge hides the list, so the chat takes the whole width. The same button with **›** on the left edge shows it again. Mentis remembers your choice on that device.
 
 ## On a phone
 

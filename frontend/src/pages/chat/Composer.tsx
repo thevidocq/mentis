@@ -15,6 +15,7 @@ interface Props {
   integrations: IntegrationOption[];  // the customer's integrations that can be chosen with #
   selected: string[];                 // chosen for this chat
   onIntegrations: (ids: string[]) => void;
+  fill?: { text: string; at: number }; // a question to edit (Edit on a question): put in the box, focused
 }
 
 const AT = /(^|\s)@([^\s@]*)$/;
@@ -22,7 +23,7 @@ const HASH = /(^|\s)#([^\s#]*)$/;
 const TYPE_LABEL: Record<string, string> = { ticketing: "Ticketing", edr: "EDR", siem: "SIEM", identity: "Identity" };
 
 export function Composer({ scopes, scope, locked, disabled, disabledReason, onScope, onSend, useGeneral, onUseGeneral,
-  integrations, selected, onIntegrations }: Props) {
+  integrations, selected, onIntegrations, fill }: Props) {
   const [confirmOff, setConfirmOff] = useState(false);
   const gkbScope = scopes.find((s) => s.is_general);
   // Asking the knowledge base alone: no separate switch for it.
@@ -57,6 +58,17 @@ export function Composer({ scopes, scope, locked, disabled, disabledReason, onSc
   }, [text]);
 
   useEffect(() => { if (!disabled) ta.current?.focus(); }, [disabled]);
+
+  useEffect(() => {
+    if (!fill) return;
+    setText(fill.text);
+    requestAnimationFrame(() => {
+      const el = ta.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }, [fill]);
 
   function change(v: string) {
     setText(v);

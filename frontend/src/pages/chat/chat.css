@@ -1,6 +1,16 @@
 /* Chat page */
-.chat-shell { height: 100%; flex-wrap: nowrap; }
-.chat-sidebar { flex: 0 0 var(--sidebar-w); height: 100%; overflow: hidden; }
+.chat-shell { height: 100%; flex-wrap: nowrap; position: relative; }
+.chat-sidebar { flex: 0 0 var(--sidebar-w); height: 100%; overflow: hidden; transition: flex-basis .2s ease, width .2s ease; }
+.chat-history { margin-right: 14px; } /* its scrollbar stays clear of the fold button on the border */
+/* The fold button: a dot at mid-height of the sidebar's border; on the left edge when it is folded. */
+.sidebar-fold { position: absolute; top: 50%; left: calc(var(--sidebar-w) - 14px); z-index: 6; width: 28px; height: 28px; padding: 0;
+  transform: translateY(-50%); border-radius: 50%; border: 1px solid var(--border); background: var(--raised); color: var(--muted);
+  display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: left .2s ease, color .15s, background .15s; }
+.sidebar-fold:hover { color: var(--text); background: var(--border); }
+.sidebar-fold:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.sidebar-folded .chat-sidebar { flex-basis: 0; width: 0; border-right: 0; }
+.sidebar-folded .sidebar-fold { left: 8px; }
+@media (prefers-reduced-motion: reduce) { .chat-sidebar, .sidebar-fold { transition: none; } }
 .chat-history { overflow-y: auto; min-height: 0; }
 .chat-item { position: relative; }
 .nav .chat-item a { flex-direction: column; align-items: flex-start; gap: 0; padding-right: 64px; }
@@ -12,7 +22,7 @@
 .chat-item:hover .chat-item-actions, .chat-item:focus-within .chat-item-actions { display: flex; }
 .chat-item-actions .icon-btn { width: 28px; height: 28px; }
 
-.chat-main { height: 100%; }
+.chat-main { height: 100%; background: var(--surface); } /* one color with the sidebar, the box below included */
 /* Same height as the menu's logo row, so their bottom lines meet. */
 .chat-head { display: flex; align-items: center; gap: 12px; padding: 0 32px; height: var(--head-h); box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--surface); }
 .chat-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -26,8 +36,7 @@
 .shared-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, var(--surface)); }
 .shared-main { flex: 1; }
 /* The conversation sits on a slightly deeper tone than the page, so questions and answers stand out. */
-.chat-scroll-wrap { --chat-bg: color-mix(in srgb, var(--bg) 72%, #000); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-[data-theme="light"] .chat-scroll-wrap { --chat-bg: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
+.chat-scroll-wrap { --chat-bg: var(--surface); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-scroll { flex: 1; overflow-y: auto; min-height: 0; background: var(--chat-bg); }
 /* "Go to the bottom": a soft glass circle over a fade, shown only when scrolled up. */
 .to-bottom-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; pointer-events: none; opacity: 0; transition: opacity .2s; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--chat-bg) 90%, transparent)); }
@@ -40,7 +49,11 @@
 .chat-empty { margin: 8vh auto 0; max-width: 560px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .chat-empty p { margin: 0; }
 
-.msg-user { display: flex; justify-content: flex-end; }
+.msg-user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.msg-user-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.msg-user:hover .msg-user-actions, .msg-user-actions:focus-within { opacity: 1; }
+.msg-user-actions .icon-btn { width: 28px; height: 28px; border: 0; color: var(--muted); }
+@media (hover: none) { .msg-user-actions { opacity: 1; } }
 /* A question: the same faint teal corner and trail as an answer (below), on its own raised tone. */
 .msg-user .bubble { position: relative; max-width: 75%; background: var(--raised); border-radius: 12px 12px 4px 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
   box-shadow: -8px -6px 22px -14px color-mix(in srgb, var(--accent-text) 26%, transparent), 0 8px 20px -12px rgba(0, 0, 0, 0.45); }
@@ -121,6 +134,9 @@
 @media (max-width: 900px) {
   .chat-shell { height: 100dvh; display: flex; flex-direction: column; }
   .chat-sidebar { position: fixed; height: 100%; flex: none; }
+  .sidebar-fold { display: none; } /* a phone has the drawer */
+  .sidebar-folded .chat-sidebar { width: min(300px, 86vw); border-right: 1px solid var(--border); }
+  .chat-history { margin-right: 0; }
   .chat-main { flex: 1; min-height: 0; height: auto; }
   .chat-head { display: none; }
   .chat-head.shared-head { display: flex; padding: 0 12px; gap: 8px; height: 56px; }
@@ -195,3 +211,6 @@ mark.check-mark { background: none; color: inherit; border-bottom: 1px solid col
 .record-link { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--border-soft); border-radius: 6px; font-size: 12.5px; color: var(--accent-text); text-decoration: none; }
 .record-link:hover { background: var(--raised); }
 .record-inline-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* The chat search and the + button on the sidebar's own color. */
+.chat-tools .input, .chat-tools .new-chat-btn { background: var(--surface); }
