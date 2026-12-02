@@ -262,12 +262,16 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
     db.commit()
     # Metadata only: never the question or the answer.
     log_event(db, "chat.answered", actor=user, tenant_id=chat.scope_tenant_id, target=str(chat.id), ip=client_ip(request),
-              detail={"status": result.status, "provider": result.provider_name, "model": result.model,
+              detail={"message_id": str(a.id), "status": result.status, "provider": result.provider_name, "model": result.model,
                       "provider_id": (result.used or {}).get("id") if isinstance(result.used, dict) else None,
                       "latency_ms": result.latency_ms, "answer_ms": waited, "passages": result.passages,
                       "citations": len(result.citations),
-                      "integration_calls": result.live_calls,
+                      "integration_calls": result.live_calls, "language": getattr(result, "language", None),
                       "input_tokens": result.input_tokens, "output_tokens": result.output_tokens})
+    if getattr(result, "retrieval", None):
+        # How the passages were found, step by step (metadata only: never the question or a passage's text).
+        log_event(db, "chat.retrieved", kind="system", tenant_id=chat.scope_tenant_id, target=str(chat.id),
+                  detail={"message_id": str(a.id), **result.retrieval})
     failed = (result.used or {}).get("_failed") if isinstance(result.used, dict) else None
     if failed:  # the answer came from the fallback: the first model's failure is an LLM error to see
         log_event(db, "chat.llm_failover", kind="system", level="warning", tenant_id=chat.scope_tenant_id,

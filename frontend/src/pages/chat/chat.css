@@ -4,7 +4,7 @@
 .chat-sidebar { flex: 0 0 var(--sidebar-w); height: 100%; overflow: hidden; transition: flex-basis .2s ease, width .2s ease; }
 .chat-history { margin-right: 14px; } /* its scrollbar stays clear of the fold button on the border */
 /* The fold button: a dot at mid-height of the sidebar's border; on the left edge when it is folded. */
-.sidebar-fold { position: absolute; top: 50%; left: calc(var(--sidebar-w) - 12px); z-index: 6; width: 24px; height: 24px; padding: 0; box-sizing: border-box; line-height: 0;
+.sidebar-fold { position: absolute; top: 50%; left: calc(var(--sidebar-w) - 10px); z-index: 6; width: 20px; height: 20px; padding: 0; box-sizing: border-box; line-height: 0;
   transform: translateY(-50%); border-radius: 50%; border: 1px solid var(--border); background: var(--raised); color: var(--muted);
   display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: left .2s ease, color .15s, background .15s; }
 .sidebar-fold:hover { color: var(--text); background: var(--border); }
@@ -102,7 +102,7 @@
 .followups-block { display: flex; flex-direction: column; gap: 6px; }
 .followups-label { font-size: 12px; font-weight: 700; color: var(--muted); }
 .followups { display: flex; flex-wrap: wrap; gap: 8px; }
-.followup { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-soft); background: transparent; color: var(--text); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.followup { display: inline-flex; align-items: center; gap: 6px; text-align: left; border: 1px solid var(--border-soft); background: transparent; color: var(--text); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .followup:hover { border-color: var(--accent); color: var(--accent-text); }
 .followup:disabled { opacity: 0.5; cursor: not-allowed; }
 .answer-foot { display: flex; align-items: center; gap: 2px; margin: -2px -6px 0; }

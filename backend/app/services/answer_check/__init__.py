@@ -231,14 +231,16 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
                 # The model wrote an address no passage gives: removed, and said so.
                 issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
                                "statement": statement})
-        elif _NOT_COVERED.search(plain) or units_mod.source_note(plain) or (
-                (u.missing or units_mod.absence(plain)) and all(v.kind == "priority" for v in values.extract(plain))):
+        elif units_mod.source_note(plain):
             continue
-        elif (u.missing or units_mod.absence(plain)) and not [i for i in values.check(plain, all_cited, cited_texts)
-                                                              if i.get("value_kind") != "priority"]:
-            # "Why port 443 is used for the VPN is not documented": what is missing, its values (443,
-            # from the question) all in the answer's sources. A value they lack is still an issue.
-            continue
+        elif _NOT_COVERED.search(plain) or u.missing or units_mod.absence(plain):
+            # What the documentation does not cover ("Why port 443 is used for the VPN is not documented"):
+            # no citation needed, but a contact, address, code or time in it must be in the answer's sources
+            # (a priority or a bare number names the topic: "Cliente #2", "the 3 steps"). A value they lack
+            # is a value issue: one the question gives is settled by level 2, which reads the question
+            # (runner.question_values); an invented one stays.
+            issues += _in(statement, [i for i in values.check(plain, all_cited, cited_texts)
+                                      if i.get("value_kind") not in ("priority", "number")])
         elif u.heading and len(plain.split()) <= 8 and not values.check(plain, all_cited, cited_texts):
             continue  # a short heading ("P4 – Bassa") whose values are in the answer's sources: a topic  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
         elif values.extract(plain) or (not u.intro and u.block != "row"
