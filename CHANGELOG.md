@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.14] - 2026-12-02
+
+### Fixed
+- **Chat colors as intended**: 0.7.13 gave the whole chat page the sidebar's color. Now the dark background of the conversation also runs behind the box where you write (it was a lighter band), the sidebar keeps its color, and the color of that band becomes the background of the chat search field and of the + button.
+
 ## [0.7.13] - 2026-12-02
 
 ### Added

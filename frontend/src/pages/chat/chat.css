@@ -1,5 +1,6 @@
 /* Chat page */
-.chat-shell { height: 100%; flex-wrap: nowrap; position: relative; }
+.chat-shell { --chat-bg: color-mix(in srgb, var(--bg) 72%, #000); height: 100%; flex-wrap: nowrap; position: relative; }
+[data-theme="light"] .chat-shell { --chat-bg: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
 .chat-sidebar { flex: 0 0 var(--sidebar-w); height: 100%; overflow: hidden; transition: flex-basis .2s ease, width .2s ease; }
 .chat-history { margin-right: 14px; } /* its scrollbar stays clear of the fold button on the border */
 /* The fold button: a dot at mid-height of the sidebar's border; on the left edge when it is folded. */
@@ -22,7 +23,7 @@
 .chat-item:hover .chat-item-actions, .chat-item:focus-within .chat-item-actions { display: flex; }
 .chat-item-actions .icon-btn { width: 28px; height: 28px; }
 
-.chat-main { height: 100%; background: var(--surface); } /* one color with the sidebar, the box below included */
+.chat-main { height: 100%; }
 /* Same height as the menu's logo row, so their bottom lines meet. */
 .chat-head { display: flex; align-items: center; gap: 12px; padding: 0 32px; height: var(--head-h); box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--surface); }
 .chat-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -36,7 +37,7 @@
 .shared-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, var(--surface)); }
 .shared-main { flex: 1; }
 /* The conversation sits on a slightly deeper tone than the page, so questions and answers stand out. */
-.chat-scroll-wrap { --chat-bg: var(--surface); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-scroll-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-scroll { flex: 1; overflow-y: auto; min-height: 0; background: var(--chat-bg); }
 /* "Go to the bottom": a soft glass circle over a fade, shown only when scrolled up. */
 .to-bottom-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; pointer-events: none; opacity: 0; transition: opacity .2s; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--chat-bg) 90%, transparent)); }
@@ -109,7 +110,7 @@
 .dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 
-.chat-bottom { padding: 8px 32px 14px; }
+.chat-bottom { padding: 8px 32px 14px; background: var(--chat-bg); } /* one color with the conversation above */
 .chat-disclaimer { max-width: 860px; margin: 6px auto 0; text-align: center; }
 .composer-wrap { position: relative; max-width: 860px; margin: 0 auto; }
 .composer { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -212,5 +213,5 @@ mark.check-mark { background: none; color: inherit; border-bottom: 1px solid col
 .record-link:hover { background: var(--raised); }
 .record-inline-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 
-/* The chat search and the + button on the sidebar's own color. */
-.chat-tools .input, .chat-tools .new-chat-btn { background: var(--surface); }
+/* The chat search and the + button in the page color (the band that was behind the box below). */
+.chat-tools .input, .chat-tools .new-chat-btn { background: var(--bg); }
