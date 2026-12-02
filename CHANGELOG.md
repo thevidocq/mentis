@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.15] - 2026-12-02
+
+### Changed
+- **Questions and answers in the same frame**: a question had a smaller bottom-right corner and a lighter background, so its teal hairline and trail at the top-left barely showed. It now has the answer's corners, background, hairline and trail.
+
 ## [0.7.14] - 2026-12-02
 
 ### Fixed
