@@ -58,7 +58,7 @@ The answer cites the records like documents: their numbers open the **Sources** 
 - A customer's own procedure wins over the General Knowledge Base; when they differ, the answer says so.
 - **Not found**: if the documentation in use does not cover the question, Mentis says so and does not guess. Ask your Tenant Admin to add the missing procedure. A greeting gets a short guide to what you can ask, without the *Not found* badge.
 - **Not searched: <customer>** under an *All customers* answer: that customer chose its own AI model, and its documentation goes only to that model. Ask in a chat on that customer.
-- Under the answer: up to three **suggested questions** (one click asks them), thumbs up / thumbs down buttons to rate the answer, copy, and the name of the AI model that wrote it and of the one that checked it. *Self-checked* means the model that wrote the answer also checked it, a weaker check: it happens when the customer's own AI model is chosen and no checker is chosen for the customer (the customer's model comes before the default checker). A Tenant Admin or Super Admin can choose a checker in the customer's AI settings.
+- Under the answer: up to three **suggested questions** (one click asks them), thumbs up / thumbs down buttons to rate the answer, copy, the name of the AI model that wrote it with the time you waited for the answer (search included), and the name of the one that checked it. *Self-checked* means the model that wrote the answer also checked it, a weaker check: it happens when the customer's own AI model is chosen and no checker is chosen for the customer (the customer's model comes before the default checker). A Tenant Admin or Super Admin can choose a checker in the customer's AI settings.
 
 ## The answer check
 
