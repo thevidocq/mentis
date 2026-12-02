@@ -35,6 +35,9 @@ INDENT = "    "  # a nested item, as the chat reads it (components/Markdown.tsx)
 class Sentence:
     text: str
     cite: list[int] = field(default_factory=list)
+    # The sentence of answer rule 4 saying what the documentation does not cover, marked by the model
+    # ("missing": true): the check knows it from the flag, not from its wording. Only without a cite.
+    missing: bool = False
 
 
 @dataclass
@@ -182,7 +185,8 @@ def _sentence(raw) -> Sentence | None:
     text = _GROUPED.sub(lambda m: "".join(f"[{n.strip()}]" for n in m.group(1).split(",")), text)
     cite += [int(n) for n in _CITE.findall(text) if int(n) not in cite]
     text = re.sub(r"\s+([.;:!?,])", r"\1", " ".join(_CITE.sub("", text).split()))  # "Rossi [1]." -> "Rossi."
-    return Sentence(text, cite) if text.strip(" " + _END) else None
+    missing = raw.get("missing") is True and not cite
+    return Sentence(text, cite, missing) if text.strip(" " + _END) else None
 
 
 def _sentences(raw: dict) -> list[Sentence]:

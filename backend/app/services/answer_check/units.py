@@ -61,6 +61,7 @@ class Unit:
     heading: bool = False    # a heading ("#" or a bold line standing alone)
     item: bool = False       # a list item
     section: str = ""        # the heading above it, as shown ("P3 – Media"): read with it by level 2
+    missing: bool = False    # says what the documentation does not cover (marked by the model, answer_format)
 
     @property
     def plain(self) -> str:
@@ -364,7 +365,9 @@ def from_blocks(blocks) -> list[Unit]:
             for j, s in enumerate(b.sentences):
                 text = _trim(s.text)
                 cites, inherited = list(s.cite), False
-                if not cites and parent:
+                if s.missing:
+                    pass  # what the documentation lacks: it borrows no source (its values still need one)
+                elif not cites and parent:
                     cites, inherited = list(parent), True
                 elif not cites:
                     # No cited parent: a later cited sentence of the same block, never an earlier one.
@@ -374,7 +377,7 @@ def from_blocks(blocks) -> list[Unit]:
                 intro = heads and j == len(b.sentences) - 1
                 units.append(Unit(raw=text, cites=cites, intro=intro, inherited=inherited,
                                   scope=below if intro and not cites else [], text=text,
-                                  item=b.type == "item", section=section))
+                                  item=b.type == "item", section=section, missing=s.missing and not cites))
                 own_all += cites
             own_all = list(dict.fromkeys(own_all))
             if b.type == "item":

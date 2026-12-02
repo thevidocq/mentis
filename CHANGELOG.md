@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- **Copy and Edit on questions**: under each question in a chat (on hover). Edit puts the question in the box, focused, to change and ask again.
+
+### Changed
+- **The sentence saying what the documentation does not cover is marked by the model** (`"missing": true` in the answer's JSON): "Nella documentazione di Customer #2 non risulta il nome Marco Ferri" was flagged *No source cited* because level 1 knew such sentences only from a list of wordings. The mark replaces the guess for answers in blocks; the sentence borrows no source, its values must still be in the answer's sources, and level 2 still reads it.
+- The left sidebar is 50 px wider (370 px); the chat search field is a little darker than the sidebar.
+
 ## [0.7.12] - 2026-12-02
 
 From the assessment of 0.7.11 (chat, documents and versions, sharing, API security, help: no blocking issue).

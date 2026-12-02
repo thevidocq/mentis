@@ -26,6 +26,7 @@ export function ChatPage() {
   const [draftScope, setDraftScope] = useState<ScopeOption | null>(null);
   const [draftGeneral, setDraftGeneral] = useState(true); // on by default; turned off only explicitly
   const [draftIntegrations, setDraftIntegrations] = useState<string[]>([]);
+  const [fill, setFill] = useState<{ text: string; at: number } | undefined>(); // Edit on a question
   // Integrations (#) of the customer of the chat (or of the draft): reloaded when the customer changes.
   const [integrations, setIntegrations] = useState<{ tenant: string; items: IntegrationOption[] } | null>(null);
   const [chat, setChat] = useState<ChatFull | null>(null);
@@ -245,7 +246,7 @@ export function ChatPage() {
               </div>
             )}
             {messages.map((m, i) =>
-              m.role === "user" ? <UserMessage key={m.id} m={m} /> : (
+              m.role === "user" ? <UserMessage key={m.id} m={m} onEdit={pending ? undefined : (text) => setFill({ text, at: Date.now() })} /> : (
                 <AssistantMessage key={m.id} m={m} busy={!!pending || !!unavailable} onFollowup={send}
                   onFeedback={(v) => feedback(m, v)}
                   sourcesOpen={sources?.messageId === m.id}
@@ -268,7 +269,7 @@ export function ChatPage() {
             onScope={setDraftScope} onSend={send}
             useGeneral={chat ? chat.use_general !== false : draftGeneral} onUseGeneral={setUseGeneral}
             integrations={integrations && integrations.tenant === integrationTenant ? integrations.items : []}
-            selected={chat ? chat.integration_ids ?? [] : draftIntegrations} onIntegrations={setChosenIntegrations} />
+            selected={chat ? chat.integration_ids ?? [] : draftIntegrations} onIntegrations={setChosenIntegrations} fill={fill} />
           <div className="muted small chat-disclaimer">Mentis answers only from the documents in use and the integrations chosen with #. Check the sources before acting.</div>
         </div>
       </main>

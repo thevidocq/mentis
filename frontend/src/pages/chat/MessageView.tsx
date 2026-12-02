@@ -12,8 +12,26 @@ function recordUrls(citations: Citation[]): Set<string> | undefined {
   return urls.length ? new Set(urls) : undefined;
 }
 
-export function UserMessage({ m }: { m: Pick<ChatMessage, "content"> }) {
-  return <div className="msg-user"><div className="bubble">{m.content}</div></div>;
+/** A question: Copy puts it on the clipboard, Edit puts it in the box below to change and ask again
+ * (the answer above stays). Both absent while it is being answered or in a shared chat. */
+export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content">; onEdit?: (text: string) => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="msg-user">
+      <div className="bubble">{m.content}</div>
+      {onEdit && (
+        <div className="msg-user-actions">
+          <button type="button" className="icon-btn" aria-label="Copy question" title="Copy"
+            onClick={() => { navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); }}>
+            <Icon name={copied ? "check" : "copy"} size={15} />
+          </button>
+          <button type="button" className="icon-btn" aria-label="Edit question" title="Edit" onClick={() => onEdit(m.content)}>
+            <Icon name="pencil" size={15} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface Props {
