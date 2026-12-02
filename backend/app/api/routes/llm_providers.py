@@ -283,9 +283,9 @@ def _test_planner(p: LlmProvider) -> dict:
     took = f"{time.monotonic() - t0:.1f} s"
     if not queries:
         return {"ok": False, "error": "the planner did not ask for the missing fact (the EDR of Windows servers)"}
-    if not any("edr" in q.lower() and "windows" in q.lower() for q in queries):
-        return {"ok": False, "error": f"the planner searched for something else: {'; '.join(queries)[:200]}"}
-    return {"ok": True, "reply": f"searched “{queries[0][:80]}” ({took})"}
+    if not any("edr" in q.query.lower() and "windows" in q.query.lower() for q in queries):
+        return {"ok": False, "error": f"the planner searched for something else: {'; '.join(q.query for q in queries)[:200]}"}
+    return {"ok": True, "reply": f"searched “{queries[0].query[:80]}” ({took})"}
 
 
 # --- Tenant choice ---------------------------------------------------------------

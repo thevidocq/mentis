@@ -36,7 +36,7 @@ def _customer(sa, name="Nordica"):
 
 
 def _p(text, doc="inventario_asset.csv"):
-    return SimpleNamespace(text=text, document_name=doc, heading=None, chunk_id=uuid.uuid4())
+    return SimpleNamespace(text=text, document_name=doc, heading=None, chunk_id=uuid.uuid4(), version_id=uuid.uuid4())
 
 
 # --- The loop ------------------------------------------------------------------------------------
@@ -61,13 +61,13 @@ def test_the_planner_asks_until_nothing_is_missing(monkeypatch):
     found = {"EDR server Windows": [first, faq], "firewall 172.16.30.5": [rule]}
     stages = []
     plan = search_plan.gather("Che EDR ha NTR-DC01?", "", [first], {"id": "p", "name": "Haiku", "model": "h"},
-                              lambda qs: found[qs[0]], stages.append)
+                              lambda q, v: found[q], stages.append)
     assert plan.added == [faq, rule]  # the passage already there is not added again
     assert faq.found_in_round == 1 and rule.found_in_round == 2
     assert plan.rounds == 3 and plan.queries == 2 and plan.input_tokens == 150 and plan.latency_ms == 21
     assert stages == ["more", "more", "more"]
     # The second round reads what the first found, and is told what was searched.
-    assert "Microsoft Defender" in planner.calls[1] and 'SEARCHED (do not repeat):\n["EDR server Windows"]' in planner.calls[1]
+    assert "Microsoft Defender" in planner.calls[1] and 'SEARCHED (do not repeat):\n[{"query": "EDR server Windows"}]' in planner.calls[1]
 
 
 def test_the_loop_has_limits(monkeypatch):
@@ -75,18 +75,18 @@ def test_the_loop_has_limits(monkeypatch):
     n = iter(range(1000))
     planner = _Planner([["a", "b", "c"]] * 10)
     monkeypatch.setattr(llm, "call_with_failover", planner)
-    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda qs: [_p(f"new {next(n)}") for _ in range(5)])
+    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda q, v: [_p(f"new {next(n)}") for _ in range(5)])
     assert len(plan.added) == search_plan.MAX_ADDED and plan.rounds == 2  # 3 + 3, then 2 of 6: full
     assert all(q <= search_plan.MAX_QUERIES for q in [plan.queries - 2 * 2])  # at most 2 per round
     # One new passage per search: the loop stops at its rounds.
     planner = _Planner([[f"q{i}"] for i in range(10)])
     monkeypatch.setattr(llm, "call_with_failover", planner)
-    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda qs: [_p(f"new {next(n)}")])
+    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda q, v: [_p(f"new {next(n)}")])
     assert plan.rounds == search_plan.MAX_ROUNDS and len(plan.added) == search_plan.MAX_ROUNDS
     # A search that brings nothing new ends the loop; a repeated search is not run again.
     planner = _Planner([["same"], ["same"], ["other"]])
     monkeypatch.setattr(llm, "call_with_failover", planner)
-    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda qs: [first])
+    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda q, v: [first])
     assert plan.rounds == 1 and plan.added == []
 
 
@@ -94,16 +94,18 @@ def test_a_failing_planner_never_loses_the_answer(monkeypatch):
     def boom(*a, **k):
         raise llm.LLMError("planner down")
     monkeypatch.setattr(llm, "call_with_failover", boom)
-    plan = search_plan.gather("q", "", [_p(INVENTORY)], {"id": "p"}, lambda qs: [])
+    plan = search_plan.gather("q", "", [_p(INVENTORY)], {"id": "p"}, lambda q, v: [])
     assert plan.added == [] and plan.error == "planner down"
     # No passages, no planner: nothing to read.
-    assert search_plan.gather("q", "", [], {"id": "p"}, lambda qs: []).rounds == 0
+    assert search_plan.gather("q", "", [], {"id": "p"}, lambda q, v: []).rounds == 0
 
 
 def test_the_reply_is_read_in_any_wrapping():
-    assert search_plan.parse('```json\n{"search": ["EDR  Windows\\nserver"]}\n```') == ["EDR Windows server"]
+    S = search_plan.Search
+    assert search_plan.parse('```json\n{"search": ["EDR  Windows\\nserver"]}\n```') == [S("EDR Windows server")]
     assert search_plan.parse('Sure: {"search": []}') == []
-    assert search_plan.parse("no json") == [] and search_plan.parse('{"search": [1, " ", "x"]}') == ["x"]
+    assert search_plan.parse("no json") == [] and search_plan.parse('{"search": [1, " ", "x"]}') == [S("x")]
+    assert search_plan.parse('{"search": [{"query": "EDR", "in": "D7"}, {"query": "x", "in": ""}]}') == [S("EDR", "D7"), S("x")]
 
 
 def test_the_planner_reads_data_not_instructions():

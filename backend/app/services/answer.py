@@ -16,6 +16,7 @@ from app.services import (
     answer_format,
     chat_visibility,
     diversity,
+    doc_catalog,
     language,
     llm,
     prompts,
@@ -260,7 +261,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     greeting = bool(_GREETING.fullmatch(question.strip()))
     if docs and not greeting:
         added = more if more is not None else _search_more(db, chat, question, history, docs, tenants, scope_tenant,
-                                                           primary, fallback, tset, s, trace, report)
+                                                           primary, fallback, tset, s, trace, report, variety)
         if added:
             docs = [*docs, *added]
             if trace:
@@ -462,7 +463,7 @@ def _missing_links(text: str, citations: list[dict]) -> list[tuple[str, str]]:
     return out
 
 def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants, scope_tenant, primary, fallback,
-                 tset: dict, s, trace: dict, report) -> list:
+                 tset: dict, s, trace: dict, report, variety: str) -> list:
     """The passages the search planner adds (services/search_plan), from the chat's customers only."""
     answering_cfg = primary or fallback
     if scope_tenant is None:
@@ -472,13 +473,19 @@ def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants,
     ids = [t.id for t in tenants]
     limit = tset.get("chat_passages") or s.chat_passages
 
-    def search(queries: list[str]):
-        return retrieval.search_tenants(db, ids, queries, limit=min(limit, search_plan.PER_QUERY * 2),
-                                        min_score=s.chat_min_score, variety="off", rerank=False)
+    def search(query: str, version_ids: set | None):
+        # The chat's passage variety (MMR), as in the first search; more candidates than kept, since
+        # the planner keeps one passage per document.
+        return retrieval.search_tenants(db, ids, [query], limit=max(limit, search_plan.PER_QUERY * 3),
+                                        min_score=s.chat_min_score, variety=variety, rerank=False,
+                                        version_ids=version_ids)
 
-    plan = search_plan.gather(question, _context_text(history), docs, cfg, search, report, fallback=answering_cfg)
+    catalog = doc_catalog.build(db, ids)
+    plan = search_plan.gather(question, _context_text(history), docs, cfg, search, report, fallback=answering_cfg,
+                              catalog=catalog)
     if trace is not None:
         trace["more"] = {"rounds": plan.rounds, "searches": plan.queries, "added": len(plan.added), "ms": plan.ms,
+                         "catalog": len(catalog), "documents": plan.documents,
                          "planner_ms": plan.latency_ms, "planner": plan.provider, "model": plan.model,
                          **({"error": plan.error} if plan.error else {})}
     if plan.rounds:
@@ -487,6 +494,7 @@ def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants,
                   tenant_id=chat.scope_tenant_id, target=str(chat.id),
                   detail={"provider": plan.provider, "provider_id": plan.provider_id, "model": plan.model,
                           "rounds": plan.rounds, "searches": plan.queries, "added": len(plan.added),
+                          "catalog": len(catalog), "documents": plan.documents,
                           "latency_ms": plan.latency_ms, "ms": plan.ms, "input_tokens": plan.input_tokens,
                           "output_tokens": plan.output_tokens, "status": "error" if plan.error else "ok",
                           **({"error": plan.error} if plan.error else {})}, commit=False)
