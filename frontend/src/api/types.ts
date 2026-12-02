@@ -172,15 +172,17 @@ export interface ChatMessage {
 /** Answer check: level 1 (values in the sources) and level 2 (a model checks each statement). */
 export interface CheckIssue {
   level: (1 | 2)[];
-  kind: "value" | "statement" | "uncited" | "no_citations";
+  kind: "value" | "statement" | "uncited" | "no_citations" | "language";
   text: string;
-  expected?: string;
+  expected?: string;    // the value the source gives; kind "language": the question's language
   reason?: string;
   statement?: string;   // a value issue: the statement it was found in
   value_kind?: string;  // "phone", "command", "role" (a cell of another table row), "name", "url"...
   elsewhere?: boolean;  // the value is in the sources, but for another fact
   wrong_source?: boolean; // right, but another passage of the answer has it (cites: that one)
   cites?: number[];     // the passages the statement cites (also inherited from its parent)
+  documented?: boolean; // a name its passages lack but another document of the customer writes
+  found?: string;       // kind "language": the language the answer is written in ...
 }
 
 export interface AnswerCheck {

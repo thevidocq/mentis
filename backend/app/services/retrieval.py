@@ -21,7 +21,7 @@ from app.models import (
     VersionPage,
     VersionStatus,
 )
-from app.services import diversity, embeddings, indexing, lexical, reranker, vector_index
+from app.services import diversity, embeddings, indexing, lexical, linking, reranker, vector_index
 
 
 @dataclass
@@ -41,6 +41,7 @@ class Passage:
     chunk_id: uuid.UUID | None = None
     keywords: bool = False  # found by its words (BM25), not only by meaning
     rerank: float | None = None  # the reranker's score (0-1), when it read this passage
+    linked: str | None = None  # found by the identifier of another passage (services/linking)
 
 
 def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[Passage]:
@@ -175,11 +176,18 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     keep = [i for i, p in enumerate(passages) if p.tenant_id in set(tenant_ids)]
     passages, relevance, vectors = [passages[i] for i in keep], [relevance[i] for i in keep], [vectors[i] for i in keep]
     # A follow-up is read with the question before it ("Con che protocollo?" alone means nothing).
-    passages, relevance, vectors = _reranked(queries[1] if len(queries) > 1 else queries[0], passages, relevance, vectors)
+    subject = queries[1] if len(queries) > 1 else queries[0]
+    passages, relevance, vectors = _reranked(subject, passages, relevance, vectors)
     if pool <= limit:
-        return complete_short(db, passages[:limit])
-    chosen = diversity.select(relevance[:pool], vectors[:pool], limit, variety)
-    return complete_short(db, [passages[i] for i in chosen])
+        chosen = passages[:limit]
+    else:
+        chosen = [passages[i] for i in diversity.select(relevance[:pool], vectors[:pool], limit, variety)]
+    # A second hop: the documents that name the host or address the best passages give for the
+    # question's subject (the firewall rule of the portal's IP), searched in the same customers only.
+    allowed = set(tenant_ids)
+    chosen += linking.linked(db, subject, chosen, get_settings().chat_linked_passages,
+                             lambda tid: _in_use(db, tid) if tid in allowed else [])
+    return complete_short(db, chosen)
 
 
 def rerank_text(p: Passage) -> str:

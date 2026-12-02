@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.models import Chat, ChatMessage, Tenant
 from app.services import all_customers, answer_check, llm
+from app.services.answer_check import values
 from app.services.llm_config import checker_for
 from app.services.logs import log_event
 
@@ -92,6 +93,8 @@ def _problem(issue: dict) -> str:
         return f'"{text}" has no citation'
     if kind == "no_citations":
         return "the answer cites no passage"
+    if kind == "language":
+        return f"the answer is written in {issue.get('found')}: write it in {issue.get('expected')}"
     if issue.get("wrong_source"):
         return f'"{text}" cites the wrong passage ({issue["reason"]}): cite the right one'
     if kind == "unchecked":
@@ -105,6 +108,7 @@ def _run_level1(result) -> list[dict]:
         issues = answer_check.level1(result.content, result.citations, result.passage_texts,
                                      general=getattr(result, "general_passages", None) or set(),
                                      names=getattr(result, "source_names", None), units=units)
+        issues += answer_check.language(result.content, getattr(result, "language", None), units)
         if getattr(result, "cut", False):
             # The last statement of an answer cut by the token limit lost its citation to the cut, not
             # to the model: flagging it would blame the sources (the answer already says it was cut).
@@ -127,6 +131,50 @@ def _log_check(db: Session, chat: Chat, check: dict, cfg: dict | None, verdict, 
                       "model": cfg["model"] if cfg and verdict else None,
                       "input_tokens": getattr(verdict, "input_tokens", 0), "output_tokens": getattr(verdict, "output_tokens", 0),
                       "latency_ms": getattr(verdict, "latency_ms", None)}, commit=commit)
+
+
+def _flat(text: str) -> str:
+    return " ".join(values.normalize(text).split()).lower()
+
+
+def _in_documentation(db: Session, chat: Chat, name: str) -> bool:
+    """Whether a document in use of the chat's customers writes this name (any page, not only the
+    passages of this answer)."""
+    from sqlalchemy import func, select
+
+    from app.models import Chunk, DocumentVersion, VersionStatus
+
+    tenant_ids = [t.id for t in _customers(db, chat)]
+    if not tenant_ids:
+        return False
+    found = db.scalar(select(Chunk.id).join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
+                      .where(Chunk.tenant_id.in_(tenant_ids), DocumentVersion.is_active.is_(True),
+                             DocumentVersion.status == VersionStatus.READY,
+                             func.lower(Chunk.text).contains(name.lower(), autoescape=True)).limit(1))
+    return found is not None
+
+
+def documented_names(db: Session, chat: Chat, result, issues: list[dict]) -> list[dict]:
+    """A name the statement's own passages do not write is "not in the sources". When another
+    passage of this answer, or another document of the chat's customers, writes it (the customer's
+    company name, a contact on another page), the name is not invented: whether the statement uses
+    it rightly is a matter of reading, so the issue becomes soft and level 2 settles it. A name no
+    document writes stays a hard issue."""
+    names = [i for i in issues if i.get("kind") == "value" and i.get("value_kind") == "name" and not i.get("soft")]
+    if not names:
+        return issues
+    try:
+        passages = " ".join(_flat(t) for t in (getattr(result, "passage_texts", None) or {}).values())
+        known: dict[str, bool] = {}
+        for i in names:
+            key = " ".join(i["text"].split())
+            if key not in known:
+                known[key] = _flat(key) in passages or _in_documentation(db, chat, key)
+    except Exception:  # noqa: BLE001 - only a help for the check: on error the issue stays as it is
+        _log.exception("answer check: looking up names in the documentation failed")
+        return issues
+    return [{**i, "soft": True, "documented": True} if i in names and known[" ".join(i["text"].split())] else i
+            for i in issues]
 
 
 def _customer_names(db: Session) -> list[str]:
@@ -158,7 +206,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     tenant = _tenant(db, chat)
     mode = _mode(db, chat, tenant)
     cfg = _checker(db, tenant, result.used, chat) if mode != "off" else None
-    l1 = _run_level1(result)
+    l1 = documented_names(db, chat, result, _run_level1(result))
     if mode == "off":
         check = {"level2": "off", "issues": l1, "checker": None}
         _log_check(db, chat, check, None, None, mode, commit=False)
@@ -185,7 +233,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         if second is not None:
             second.source_names = _with_documents(names, second)
         if second is not None and second.status == "ok":
-            l1b = _run_level1(second)
+            l1b = documented_names(db, chat, second, _run_level1(second))
             l2b, state, verdict = _run_level2(cfg, second)
             if state == "unavailable":
                 text = HIDDEN_TEXT if l1b else UNCHECKED_TEXT

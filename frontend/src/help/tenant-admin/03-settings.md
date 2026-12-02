@@ -33,6 +33,8 @@ More passages mean slightly slower and more expensive answers. Use **Test a ques
 
 Passages are found **by meaning and by words** together (hybrid search). The search by meaning finds "who do I call at night" in "on-call contacts"; the search by words finds what has little meaning but identifies one passage: a command flag such as `-PurgeType HardDelete`, a host name, an IP address, a rule or ticket ID, an acronym. Words that appear in many of your passages count little, rare ones count a lot. The two rankings are merged, then a reranker reads the best 30 passages together with the question and puts first the ones that answer it (a contacts table with a name before a sentence that only mentions the role). Nothing to set. **Test a question** shows for each passage whether it was found by meaning, by words, or both.
 
+When the best passages name a host, an IP address or a code for what was asked (the inventory row of the customer portal, NTR-WEB01, 172.16.30.5), up to 2 passages of **other documents of the same customer** that name it are added after the passages read per answer (the firewall rule for 172.16.30.5). This joins documents that never use the same words: keep host names and addresses written the same way in every document. **Test a question** reads one document, so it does not show these passages. The Super Admin sets their number for the platform (`MENTIS_CHAT_LINKED_PASSAGES`, 0 turns them off).
+
 ## Questions that ask several things
 
 **Normal** by default. Decides how Mentis chooses the passages above.

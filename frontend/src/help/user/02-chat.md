@@ -14,13 +14,15 @@ With a customer selected, Mentis searches that customer's documentation **plus t
 
 ## How Mentis finds the passages
 
-Mentis does not read every document for every question. It finds the passages that answer it in three steps:
+Mentis does not read every document for every question. It finds the passages that answer it in four steps:
 
 1. **By meaning**: "who do I call at night" also finds "on-call contacts" and "reperibilità".
 2. **By words**: host names, IP addresses, commands and their options, rule and ticket IDs, acronyms (NTR-DC01, 10.20.1.10, `-PurgeType HardDelete`, RDP) are found as written. Rare words count a lot; words found everywhere count little.
 3. **Read again with your question**: the best 30 passages are read one by one together with your question, and the ones that really answer come first (the contacts table with a name, before a sentence that only mentions the role).
 
-The best passages, 8 unless your Tenant Admin changed it, go to the AI model, which answers only from them.
+4. **Followed by name or address**: when the best passages name a host, an IP address or a code for what you asked about, up to 2 passages of other documents of the same customer that name it are added. *Is the customer portal reachable from the internet?* finds the portal in the asset inventory (NTR-WEB01, 172.16.30.5), then the firewall rule for 172.16.30.5, which never says "portal".
+
+The best passages, 8 unless your Tenant Admin changed it, go to the AI model, which answers only from them, **in the language of your question**. A very short question ("SLA P1?") takes the language of your earlier questions in the chat.
 
 Tips:
 
@@ -66,10 +68,12 @@ A second check compares each answer with its sources. Every statement of an answ
 - **Value of another fact** (Level 1 + 2): the value is in the sources, but for something else (the P1 time given for P2, the lockout threshold given as the number of attempts); the right value is shown.
 - **Value of another row** (Level 1 + 2): a cell or a name belongs to another row of the source table (the backup given as primary, the status of the other ticket); the source's value is shown.
 - **Command not as in the sources** (Level 1): a command line is not written as in the source: a flag or argument added, dropped or moved, or a command the source says not to run.
-- **Name not in the sources** (Level 1): a person's name that no passage it cites gives (another customer's contact, for example).
+- **Name not in the sources** (Level 1): a person's name that no document of the customer gives (another customer's contact, for example).
+- **Name not in the cited passage** (Level 1 + 2): the name is in the customer's documentation, but not in the passage the statement cites, and the model did not accept the statement: check that the name belongs there. When the model accepts it (the customer's company name, for example), nothing is shown.
 - **Address not in the sources** (Level 1): the answer gave an address no source has; it was removed (*[link removed]*).
 - **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason: for example the statement says the opposite of its passage (*allowed* where it says *forbidden*), drops an *only*, or gives another time. Also (Level 1) a statement from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
+- **Written in another language** (Level 1, a line under the answer): the answer is not in the language of your question. It says nothing about the facts; ask again, or ask for the answer in your language.
 - **Wrong source cited** (Level 1 + 2): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it.
 
 Customer names and the *General Knowledge Base* show in *italics* in answers: they say where a fact comes from and are never checked as values.
