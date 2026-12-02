@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.18] - 2026-12-02
+
+### Fixed
+- **The first step of an answer flickered**: while the question was sent the chat showed *Searching the documentation…*, then the server's first step *Waiting to start…*, then *Searching…* again. It now shows *Waiting to start…* until the server reports the next step.
+
 ## [0.7.17] - 2026-12-02
 
 ### Added
