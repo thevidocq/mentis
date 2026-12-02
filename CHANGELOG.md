@@ -8,6 +8,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [0.7.15] - 2026-12-02
 
+### Fixed
+- **Back to Mentis from Help returned to the home page** (Documents for a Tenant Admin) instead of the page Help was opened from, a chat for example. It now returns to that page, per browser tab.
+
+### Added
+- Frontend unit tests (`npm test` in `frontend/`, Vitest), starting with this bug.
+
 ### Changed
 - **Questions and answers in the same frame**: a question had a smaller bottom-right corner and a lighter background, so its teal hairline and trail at the top-left barely showed. It now has the answer's corners, background, hairline and trail.
 - **Suggested questions have a label**: a small bold *Follow-up:* line above them, between the check line and the buttons, so they read as suggestions.

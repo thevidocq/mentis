@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { Brand } from "../components/Logo";
 import { Markdown } from "../components/Markdown";
 import { MobileBar } from "../layouts/AdminShell";
+import { helpReturn } from "../layouts/helpReturn";
 import { helpFor } from "../help";
 
 export function Help() {
@@ -44,7 +45,7 @@ export function Help() {
             </div>
           ))}
         </nav>
-        <Link to={homePath(user)} className="user-link"><Icon name="arrowLeft" />Back to Mentis</Link>
+        <Link to={helpReturn() ?? homePath(user)} className="user-link"><Icon name="arrowLeft" />Back to Mentis</Link>
       </aside>
       <main className="main">
         <div className="page-body" style={{ maxWidth: 820 }}>
