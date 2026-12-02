@@ -15,7 +15,7 @@ function title(i: CheckIssue): string {
     if (i.elsewhere) return "Value of another fact";
     if (i.value_kind === "role") return "Value of another row";
     if (i.value_kind === "command") return "Command not as in the sources";
-    if (i.value_kind === "name") return "Name not in the sources";
+    if (i.value_kind === "name") return i.documented ? "Name not in the cited passage" : "Name not in the sources";
     if (i.value_kind === "url") return "Address not in the sources";
     return "Value not in the sources";
   }
@@ -31,6 +31,7 @@ function detail(i: CheckIssue): string {
     if (i.value_kind === "role") return `“${i.text}” belongs to another row of the source table${i.expected ? `: here it says ${i.expected}` : ""}.`;
     if (i.value_kind === "command") return i.expected ? `The source writes this command as: ${i.expected}.` : `“${i.text}” is not in the command the source gives.`;
     if (i.value_kind === "url") return "The answer gave an address no source has: it was removed.";
+    if (i.documented) return `“${i.text}” is in the customer's documentation, but not in the passage this statement cites: check that it belongs here.`;
     return `“${i.text}” is not in the passage it cites${i.expected ? `: the source says ${i.expected}` : ""}.`;
   }
   if (i.kind === "statement") return i.reason ? reasonText(i.reason) : "The passage it cites does not support this statement.";
@@ -100,6 +101,8 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
     );
   }
   const marked = markedIssues(check);
+  const language = check.issues.find((i) => i.kind === "language");
+  const aboutSources = check.issues.filter((i) => i.kind !== "language");
   // Statements, not issues: two problems in one sentence are one statement to check.
   const inText = new Set(marked.filter((_, k) => placed?.[k]).map((i) => i.statement ?? i.text)).size;
   const loose = marked.filter((_, k) => !placed?.[k]);
@@ -107,6 +110,9 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
     <div className="check-notes" aria-live="polite">
       {check.issues.some((i) => i.kind === "no_citations") && (
         <Line>Unverified answer: it cites no source. Check the documents before acting.</Line>
+      )}
+      {language && (
+        <Line level={levelText(language.level)}>Written in {language.found ?? "another language"}, not in the language of the question{language.expected ? ` (${language.expected})` : ""}.</Line>
       )}
       {inText > 0 && (
         <Line>{inText === 1 ? "1 statement may not match the sources: check the marked one." : `${inText} statements may not match the sources: check the marked ones.`}</Line>
@@ -117,7 +123,7 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
       {check.rewritten && (
         <div className="check-line muted"><Icon name="refresh" size={13} /><span>A first draft did not match the sources and was written again.</span></div>
       )}
-      {check.issues.length === 0 && check.level2 === "ok" && !check.unchecked && (
+      {aboutSources.length === 0 && check.level2 === "ok" && !check.unchecked && (
         <div className="check-line ok"><Icon name="check" size={13} /><span>Matches the sources</span></div>
       )}
       {check.level2 === "ok" && !!check.unchecked && (

@@ -31,9 +31,12 @@ export const failedNow = (d: DocSummary) => d.latest.status === "failed";
 
 export type BulkAction = "approve" | "reject" | "retry" | "delete";
 
-export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
+/** The list keeps its shape while it loads and while statuses change (no jump under the pointer):
+ * search and filters are there from the start, and every row of "Needs attention" keeps room for
+ * its checkbox, so a row that becomes selectable (processed, failed) or stops being so stays put. */
+export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading = false }: {
   docs: DocSummary[]; selected: string | null; onSelect: (id: string) => void; onOverview: () => void;
-  onBulk?: (action: BulkAction, versionIds: string[]) => Promise<void>;
+  onBulk?: (action: BulkAction, versionIds: string[]) => Promise<void>; loading?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -92,12 +95,13 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
         ))}
       </div>
       <div className="doc-items">
-        {docs.length > 0 && (
+        {(loading || docs.length > 0) && (
           <button className={`doc-item doc-overview-link${selected ? "" : " on"}`} aria-current={!selected} onClick={onOverview}>
             <Icon name="bars" /><span className="doc-item-text"><span className="doc-item-name">Overview</span></span>
           </button>
         )}
-        {groups.length === 0 && <p className="muted small doc-empty">{docs.length ? "No document matches." : "No documents yet. Upload procedures, escalation matrices and runbooks."}</p>}
+        {groups.length === 0 && <p className="muted small doc-empty">{loading ? "Loading documents…" : docs.length ? "No document matches."
+          : "No documents yet. Upload procedures, escalation matrices and runbooks."}</p>}
         {groups.map((g) => (
           <section key={g.label} aria-label={g.label}>
             <div className="doc-group">{g.label}</div>
@@ -137,7 +141,7 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk }: {
               const a = attention(d);
               const can = onBulk && (waiting(d) || failedNow(d));
               return (
-                <div key={d.id} className={`doc-row${can ? " pickable" : ""}`}>
+                <div key={d.id} className={`doc-row${can || (onBulk && g.label === "Needs attention") ? " pickable" : ""}`}>
                   {can && (
                     <input type="checkbox" className="doc-pick" checked={picked.has(d.latest.id)} aria-label={`Select ${d.name} v${d.latest.version}`}
                       onChange={() => toggle(d.latest.id)} />

@@ -38,7 +38,7 @@ STRICT RULES
 8. When passages from different customers apply, answer separately for each customer and name it.
 9. Be concise and operational: numbered steps for procedures, exact names, phone numbers and times as written. Use the block types below for structure (headings, items, code, tables); inside a statement you may use **bold** and `inline code`. A heading names the topic only ("Triage", "If it is a true positive"), with no comment in brackets. One statement is one sentence or one short fact.
 10. Write customer names exactly as in the passages' customer label (never translated: "Customer #2", not "Cliente #2"), and call general knowledge "General Knowledge Base".
-11. Answer in the same language as the user's question, but keep names, commands, queries, field values, queue names, codes and quoted text exactly as written in the passages.
+11. Answer in the ANSWER LANGUAGE given after the question (when none is given, in the language of the question): every statement, heading, follow-up and title, even when the passages are in another language. Keep names, commands, queries, field values, queue names, codes and quoted text exactly as written in the passages.
 
 OUTPUT
 Reply with a single JSON object and nothing else. The answer is a list of blocks, in reading order; every statement carries its own sources:
@@ -83,5 +83,7 @@ def passages_block(passages) -> str:
     return "\n".join(lines)
 
 
-def user_message(question: str, passages, scope_label: str) -> str:
-    return f"{passages_block(passages)}\n\nCUSTOMER SCOPE: {scope_label}\nQUESTION: {question}"
+def user_message(question: str, passages, scope_label: str, language: str | None = None) -> str:
+    """`language`: the name of the language to answer in (services/language), when identified."""
+    tail = f"\nANSWER LANGUAGE: {language}" if language else ""
+    return f"{passages_block(passages)}\n\nCUSTOMER SCOPE: {scope_label}\nQUESTION: {question}{tail}"

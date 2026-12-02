@@ -147,7 +147,9 @@ Tenant Admins can download one document, or every document in use of a customer 
 
 The `api` container calls the LLM providers configured in **AI providers**. It needs outbound HTTPS to cloud providers (`api.anthropic.com`, `api.openai.com`). For a model server on the same host (Ollama, vLLM), use `http://host.docker.internal:<port>/v1` as Base URL; for one in another compose project, put it on a shared Docker network and use its service name.
 
-Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can override it in **Settings → Passages read per answer**) and `MENTIS_CHAT_MIN_SCORE` (default 0.3, applies to the search by meaning; passages found by their words are not filtered by it), then `docker compose up -d api`.
+Retrieval tuning in `.env`: `MENTIS_CHAT_PASSAGES` (default 8; each customer can override it in **Settings → Passages read per answer**), `MENTIS_CHAT_MIN_SCORE` (default 0.3, applies to the search by meaning; passages found by their words are not filtered by it) and `MENTIS_CHAT_LINKED_PASSAGES` (default 2, since 0.7.10: passages of other documents of the same customer that name the host, IP address or code the best passages give for the question's subject; 0 = off), then `docker compose up -d api`.
+
+Answer language (since 0.7.10): Mentis identifies the language of each question (in code, no model) and tells the AI model to answer in it. `MENTIS_ANSWER_LANGUAGES` lists the languages it chooses among (default `it,en,fr,de,es,pt,nl`; a single code makes every answer use that language).
 
 The chat searches each customer's passages **by meaning and by words** (hybrid search: dense vectors from the embedding model plus BM25 keyword vectors, both in Qdrant, merged by Reciprocal Rank Fusion). After upgrading from a version before 0.7.8, run **Reindex everything** once (Administration → Embedding and Qdrant): collections built before have no keyword vectors and are searched by meaning only until then; the page says how many.
 

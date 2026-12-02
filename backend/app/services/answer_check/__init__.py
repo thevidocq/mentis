@@ -17,7 +17,7 @@ chosen by llm_config.checker_for, and judges the meaning. Per customer (tenant s
 The result is stored on the message (ChatMessage.check):
   {"level2": "pending" | "ok" | "unavailable" | "off", "issues": [...], "checker": {"name", "model"},
    "hidden": bool, "hidden_answer": str (audit only), "blocks": [...] (the answer in blocks, for replay.py)}
-Issues: {"level": [1] | [2] | [1, 2], "kind": "value" | "statement" | "uncited" | "no_citations", "text",
+Issues: {"level": [1] | [2] | [1, 2], "kind": "value" | "statement" | "uncited" | "no_citations" | "language", "text",
          "statement"?, "expected"?, "reason"?, "soft"?}
 "level2" is "ok" only when the checker read at least one statement ("unavailable" otherwise).
 """
@@ -254,6 +254,22 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
     return out
 
 
+def language(content: str, expected: str | None, units: list | None = None) -> list[dict]:
+    """The answer in another language than the question's (services/language): one issue, level 1.
+    Only the answer's own prose is read (not code blocks or table rows, often copied from English
+    documents), and only a clear identification counts."""
+    from app.services import language as lang
+
+    if not expected:
+        return []
+    units = units if units is not None else units_mod.split(content)
+    prose = "\n".join(u.plain for u in units if u.block not in ("code", "row"))
+    found = lang.of_answer(prose)
+    if found is None or found == expected:
+        return []
+    return [{"level": [1], "kind": "language", "text": "", "expected": lang.name(expected), "found": lang.name(found)}]
+
+
 def level2(cfg: dict, content: str, passages: dict[int, str], names: list[str] | None = None,
            units: list | None = None) -> tuple[list[dict], judge_mod.Verdict]:
     """Statements the checker rejects, as issues (raises llm.LLMError when it cannot check). The
@@ -321,7 +337,8 @@ def public(check: dict | None, created_at=None) -> dict | None:
 
 def history_note(check: dict | None) -> str:
     """Added to a flagged answer when it goes back to the LLM as history, so the error does not spread."""
-    issues = (check or {}).get("issues") or []
+    # The language of an answer says nothing about its facts.
+    issues = [i for i in (check or {}).get("issues") or [] if i.get("kind") != "language"]
     if (check or {}).get("hidden"):  # a hidden answer is already replaced by a plain note
         return ""
     if not issues:

@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-02
+
+From the 50-question benchmark on 0.7.9 (50/50 correct, 2 warnings) and the earlier runs.
+
+### Added
+- **Linked passages** (`services/linking.py`): a second search hop for questions that need two documents joined by a host, an address or a code. "Is the customer portal reachable from the internet, and on which port?" found the inventory row (NTR-WEB01, 172.16.30.5) but not the firewall rule, which names only 172.16.30.5. The identifiers of the lines of the best passages that are about the question's subject are searched by their words in the same customer's documents, and up to `MENTIS_CHAT_LINKED_PASSAGES` (2; 0 = off) passages that write them are added. Multi-hop retrieval with entity expansion, no model in the loop, never across customers.
+- **Answer language** (`services/language.py`): the question's language is identified in code (langid.py, as py3langid, among `MENTIS_ANSWER_LANGUAGES`, default it,en,fr,de,es,pt,nl) and given to the model with the question. Short Italian questions among English passages ("Che EDR ha NTR-DC01?", "Posso isolare NTR-FS01 dall'EDR senza chiedere?") were answered in English. A very short question takes the language of the chat's earlier questions. The answer check flags an answer clearly in another language (level 1, "Written in English, not in the language of the question"); hide mode rewrites it in the right language. New dependency: `py3langid` (BSD).
+
+### Changed
+- **A name in the customer's documentation is left to level 2**: "the firewall of Nordica Trasporti" was flagged *Name not in the sources* because the cited passages lack the company name, which other documents of the customer give. A name that another passage of the answer, or a document in use of the chat's customers, writes is now a soft issue: shown (as *Name not in the cited passage*) only when level 2 also rejects the statement. A name no document of those customers writes is still flagged at once. No customer or company name is written in the code.
+
+### Fixed
+- **Document list jumped while documents were processed**: rows under *Needs attention* gained or lost the checkbox space as their status changed (failed → processing → ready), and the search and filters appeared only after loading. The rows keep their place and the list keeps its shape while it loads.
+
 ## [0.7.9] - 2026-12-02
 
 ### Added
