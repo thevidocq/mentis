@@ -60,6 +60,14 @@ describe("column", () => {
     expect(css).toMatch(/\.chat-shell \{ --chat-col: 860px; \}/);
     expect(css).toMatch(/\.chat-thread \{ max-width: calc\(var\(--chat-col\) \+ 64px\);[^}]*padding: 24px 32px 12px/);
     expect(css).toMatch(/\.composer-wrap \{[^}]*max-width: var\(--chat-col\)/);
-    expect(css).toMatch(/\.chat-bottom \{ padding: 8px 32px 14px;/);
+    expect(css).toMatch(/\.chat-bottom \{ padding: 8px calc\(32px \+ var\(--gutter, 0px\)\) 14px 32px;/);
+  });
+  // 0.8.7: the conversation's scrollbar (right side only) moved the answers 5 px left of the question box.
+  it("the box reserves the conversation's scrollbar width, so both stay centred on one axis", () => {
+    expect(css).toMatch(/\.chat-scroll \{[^}]*scrollbar-gutter: stable/);
+    expect(css).toMatch(/\.chat-bottom \{ padding: 6px calc\(10px \+ var\(--gutter, 0px\)\)/);
+    const page = readFileSync(new URL("./ChatPage.tsx", import.meta.url), "utf8");
+    expect(page).toMatch(/setGutter\(el\.offsetWidth - el\.clientWidth\)/);
+    expect(page).toMatch(/className="chat-bottom" style=\{\{ "--gutter"/);
   });
 });

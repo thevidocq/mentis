@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-03
+
+### Fixed
+- **Answers aligned with the question box**: the conversation's scrollbar moved answers and questions 5 px to the left of the box; the box now reserves the same width (measured), so they line up at any window size.
+
 ## [0.8.6] - 2026-12-03
 
 ### Changed

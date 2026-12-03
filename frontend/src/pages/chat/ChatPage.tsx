@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { errorText } from "../../api/client";
 import type { ChatFull, ChatMessage, ChatSummary, IntegrationOption, ScopeOption } from "../../api/types";
@@ -53,6 +53,18 @@ export function ChatPage() {
     try { localStorage.setItem("mentis.chat.sidebar", v ? "folded" : "open"); } catch { /* private mode: not remembered */ }
   }
   const [sharing, setSharing] = useState(false);
+  // The conversation's scrollbar takes width only on its side: the box below reserves the same width,
+  // measured (offsetWidth - clientWidth), so questions, answers and the box stay one column (0.8.7).
+  const [gutter, setGutter] = useState(0);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setGutter(el.offsetWidth - el.clientWidth);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => { setSources(null); setSharing(false); }, [chatId]); // another chat: close the sources panel and the share dialog
   useEffect(() => setDrawer(false), [location.key]); // close the menu after navigating (also to the chat already shown)
 
@@ -301,7 +313,7 @@ export function ChatPage() {
             <Icon name="chevronDown" size={20} />
           </button>
         </div>
-        <div className="chat-bottom">
+        <div className="chat-bottom" style={{ "--gutter": `${gutter}px` } as CSSProperties}>
           <Composer scopes={scopes} scope={scope} locked={locked} disabled={!!pending || !!writing || loadingChat || !!unavailable} disabledReason={unavailable}
             onScope={setDraftScope} onSend={send}
             useGeneral={chat ? chat.use_general !== false : draftGeneral} onUseGeneral={setUseGeneral}
