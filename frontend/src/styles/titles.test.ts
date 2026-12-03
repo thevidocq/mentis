@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Every titled box looks the same (0.8.2–0.8.3): card titles, window titles, table headers and the
-// document overview panels sit on the theme's raised tone, at the same height.
+// document overview panels sit on the theme's raised tone, at the same height (44 px since 0.8.5).
 const src = new URL("..", import.meta.url).pathname;
 const read = (p: string) => readFileSync(join(src, p), "utf8");
 function files(dir: string): string[] {
@@ -16,11 +16,11 @@ function files(dir: string): string[] {
 describe("titles", () => {
   const base = read("styles/base.css");
   it("table headers have the raised tone and the height of card titles", () => {
-    expect(base).toMatch(/^th \{[^}]*background: var\(--raised\)[^}]*height: 50px/m);
-    expect(base).toMatch(/^\.card-head \{[^}]*min-height: 50px/m);
+    expect(base).toMatch(/^th \{[^}]*background: var\(--raised\)[^}]*height: 44px/m);
+    expect(base).toMatch(/^\.card-head \{[^}]*min-height: 44px/m);
   });
   it("document overview panels too", () => {
-    expect(read("pages/documents/documents.css")).toMatch(/^\.ov-ph \{[^}]*min-height: 50px[^}]*background: var\(--raised\)/m);
+    expect(read("pages/documents/documents.css")).toMatch(/^\.ov-ph \{[^}]*min-height: 44px[^}]*background: var\(--raised\)/m);
   });
   it("every card with content has a title", () => {
     // Stat tiles (cards with their own padding) have no title by design.
