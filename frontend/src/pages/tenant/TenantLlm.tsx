@@ -174,7 +174,7 @@ export function TenantLlm() {
       <div className="page-body narrow">
         <p className="muted" style={{ margin: 0 }}>Which AI model writes the answers about this customer. Users see the model's name under each answer.</p>
         {current?.is_general && <div className="notice">The General Knowledge Base is shared by all customers. With a customer, answers use that customer's LLM; questions on the General Knowledge Base alone use the platform default.</div>}
-        {current && !current.is_general && <div className="card"><div className="card-body"><TenantLlmForm key={current.id} tenantId={current.id} /></div></div>}
+        {current && !current.is_general && <div className="card"><div className="card-head"><h2>{current.name}</h2></div><div className="card-body"><TenantLlmForm key={current.id} tenantId={current.id} /></div></div>}
         {current && <TenantUsage tenantId={current.id} />}
       </div>
     </>

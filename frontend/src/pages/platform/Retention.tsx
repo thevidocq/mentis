@@ -80,6 +80,7 @@ export function RetentionSettings() {
       <div className="page-body narrow">
         <p className="muted" style={{ margin: 0 }}>How long Mentis keeps chats, log events and old document versions. Older data is deleted once a day by the worker. Documents in use are never affected: they stay until an admin deletes them.</p>
         <div className="card">
+          <div className="card-head"><h2>Keep for</h2></div>
           <div className="card-body stack">
             <DaysField title="Chats" help="A chat is deleted when it has had no new message for this long." value={cfg.chats_days} onChange={(v) => setCfg({ ...cfg, chats_days: v })} />
             <DaysField title="Log events" help="Audit and system events, including LLM usage figures." value={cfg.logs_days} onChange={(v) => setCfg({ ...cfg, logs_days: v })} />

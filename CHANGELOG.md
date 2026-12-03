@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-03
+
+### Changed
+- **Table headers match card titles**: every table header (Users, Tenants, AI providers, Logs, Service status, LLM usage) and the panels of the documents overview now sit on the theme's raised tone, 50 px high like a card title.
+- **Every card has a title**: the customer's **LLM** page now titles its card with the customer's name; **Retention** titles its periods "Keep for".
+
+### Fixed
+- **Users and pending invitations did not line up**: the two tables chose their column widths apart. They now share them.
+- README screenshots retaken on 0.8.3.
+
 ## [0.8.2] - 2026-12-03
 
 ### Changed
