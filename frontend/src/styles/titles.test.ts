@@ -57,15 +57,22 @@ describe("titles", () => {
     expect(chat).toMatch(/^\.msg-user \.bubble \{[^}]*background: var\(--raised\)/m);
     expect(chat).not.toMatch(/\[data-theme="light"\] \.msg-user \.bubble \{ background/);
   });
-  it("the documents list keeps its width whatever it shows (0.9.1)", () => {
+  it("the documents page is one surface: one bar, one background, the list as a table (0.9.5)", () => {
     const docs = read("pages/documents/documents.css");
-    expect(docs).toMatch(/^\.doc-list \{ flex: 0 0 330px; width: 330px; min-width: 0;/m);
+    expect(docs).toMatch(/^\.docs-page \{[^}]*background: var\(--bg\)/m);
+    expect(docs).toMatch(/^\.docs-bar \{/m);
+    // the list's columns are fixed by the table, not by its content (0.9.1's fixed width, kept)
+    expect(docs).toMatch(/^\.doc-item \{ display: grid; grid-template-columns: var\(--doc-cols\)/m);
+    // the document's header and tabs have no tone of their own
+    expect(docs).not.toMatch(/^\.doc-head \{[^}]*background/m);
+    expect(docs).not.toMatch(/^\.doc-tabs \{[^}]*background/m);
   });
   it("top and bottom bars share their height and line colour across columns (0.9.4)", () => {
     const base = read("styles/base.css"), docs = read("pages/documents/documents.css"), write = read("pages/documents/write/write.css");
     expect(base).toMatch(/--head-h: 72px; --foot-h: 64px;/);
     expect(base).toMatch(/^\.sidebar-footer \{[^}]*height: var\(--foot-h\)[^}]*border-top: 1px solid var\(--border\)/m);
-    expect(docs).toMatch(/^\.doc-drop-hint \{[^}]*height: var\(--foot-h\)[^}]*border-top: 1px solid var\(--border\)/m);
+    // 0.9.5: the documents page has one bar (--head-h) and no hint bar under a list column
+    expect(docs).toMatch(/^\.docs-bar \{ min-height: var\(--head-h\)/m);
     expect(write).toMatch(/^\.write-pane \.doc-head \{ height: var\(--head-h\);/m);
   });
   it("a document's chips wrap before its title is cut short (0.9.1)", () => {

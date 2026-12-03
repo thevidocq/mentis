@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-03
+
+The Documents page as one page: layout only, every feature and text as before.
+
+### Changed
+- **Documents is one page** under one bar, on one background (before: a list column on its own tone and the document on the right with its own header).
+  - No document open: the bar holds the title with the count, **All** and **Add document**; below it the Overview numbers, the list as a **table** (name, category, state, version, size, updated; search and filters on one row; groups, checkboxes and bulk actions as before) and the Overview panels. Files are dropped on the table.
+  - A document, or the editor, opens at **full width**: the bar shows **‹ Documents / category / name** and **‹ n of N ›** (previous and next in the table's order). The table stays mounted, so search, filters and selections are kept when going back.
+  - The *Overview* entry of the list is gone: the page itself is the overview. On a phone the page shows the table only, as before.
+- Help (Documents) and DESIGN.md describe the new layout; release notes in `docs/releases/v0.9.5.md`.
+
 ## [0.9.4] - 2026-12-03
 
 ### Fixed
