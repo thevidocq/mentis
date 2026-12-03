@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-03
+
+Security pass before a penetration test (`docs/security/review-v0.9.3.md`).
+
+### Security
+- **react-router 7.18.7** (from 6): fixes open redirects and constructor injection with no patched 6.x release. Build and test tools updated (vite 8, vitest 5, plugin-react 6, jsdom 31): `npm audit` reports 0 vulnerabilities.
+- **No Content-Security-Policy violation** in the document editor: it no longer injects a `<style>` element (its rules are in the app's stylesheet); the policy stays strict.
+- **Links in written documents limited to http, https and mailto** (and relative links): `javascript:`, `data:`, `vbscript:`, `file:` and obfuscated forms keep their text only, in drafts and versions.
+- Drafts bounded to 200 per customer.
+- Python dependency floors raised to the current versions (pip-audit clean): the next build reinstalls every package.
+
+### Fixed
+- Closing the editor, uploading or adding a link no longer undoes a move made meanwhile (a draft opened at once stayed open).
+
+### Tests
+- The end-to-end preview serves the production security headers (read from `security-headers.conf`) and fails on any CSP report.
+
 ## [0.9.2] - 2026-12-03
 
 Fixes found testing 0.9.1 on the lab.

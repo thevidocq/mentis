@@ -56,7 +56,7 @@ What cannot be read: pages that need a sign-in, and pages that show their text o
 
 1. Choose a **form** to start from: **Blank**, **Procedure** (purpose and numbered steps), **FAQ** (questions and answers), **Checklist**, **Contacts** (a table of names, roles, phones) or **Reference table**. The form only gives a first outline: you can change everything.
 2. Give it a **title** (it is the document's name, unique for the customer) and, if you like, a **category** (pick one already used or type a new one).
-3. Write the **content**. The toolbar formats it: headings (H2, H3), bold, italic, bulleted and numbered lists (Tab indents an item), quote, code block, link (http, https or mailto), table (with buttons to add or remove rows and columns while you are in it), undo and redo. What you see is what Mentis reads.
+3. Write the **content**. The toolbar formats it: headings (H2, H3), bold, italic, bulleted and numbered lists (Tab indents an item), quote, code block, link (http, https or mailto: other kinds of link keep only their text, for safety), table (with buttons to add or remove rows and columns while you are in it), undo and redo. What you see is what Mentis reads.
 4. If you select something else (another document, Overview, a menu, another customer) with changes not saved, Mentis asks **Leave without saving?** first: **Keep writing** goes back to the editor. **Save draft** keeps it for later: it is listed under *Drafts* and is **never used in answers**. **Discard draft** deletes it.
 5. **Publish v1** creates the document. It is read and indexed like an upload of a Markdown file, and approved first if your customer requires approval.
 

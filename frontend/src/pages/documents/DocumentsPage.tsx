@@ -10,6 +10,7 @@ import { DocDetail } from "./DocDetail";
 import { DownloadMenu } from "./DownloadMenu";
 import { DocList, type BulkAction } from "./DocList";
 import { DocOverview } from "./DocOverview";
+import { createMoves } from "./moves";
 import { isBusy } from "./status";
 import { FormPicker } from "./write/FormPicker";
 import type { WriteTarget } from "./write/WritePane";
@@ -97,7 +98,13 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
   // Selected document: in the address (?doc=); none = the overview.
   const wanted = params.get("doc");
   const doc = docs?.find((d) => d.id === wanted) ?? null;
-  const select = (id: string | null) => setParams(id ? { doc: id } : {}, { replace: !id });
+  // A move after awaiting (an upload, a link, publishing) never undoes where the person went meanwhile (0.9.3).
+  const movesRef = useRef<ReturnType<typeof createMoves> | null>(null);
+  const goTo = useRef((id: string | null) => setParams(id ? { doc: id } : {}, { replace: !id }));
+  goTo.current = (id: string | null) => setParams(id ? { doc: id } : {}, { replace: !id });
+  movesRef.current ??= createMoves((id) => goTo.current(id));
+  const select = (id: string | null) => movesRef.current!.move(id);
+  const selectLater = () => movesRef.current!.later();
   // Moving within the page while a document is being written asks first if changes are unsaved (0.9.1).
   const go = (id: string | null) => guardLeave(() => select(id));
 
@@ -110,21 +117,23 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
       : write === "draft" && writeDraft ? { kind: "draft", id: writeDraft }
         : write === "edit" && wanted ? { kind: "edit", docId: wanted } : null
   ), [write, writeForm, writeDraft, wanted]);
-  const startWriting = (t: WriteTarget) => guardLeave(() => setParams(
-    t.kind === "new" ? { write: "new", form: t.form } : t.kind === "draft" ? { write: "draft", draft: t.id } : { write: "edit", doc: t.docId }));
+  const startWriting = (t: WriteTarget) => guardLeave(() => { movesRef.current!.mark(); setParams(
+    t.kind === "new" ? { write: "new", form: t.form } : t.kind === "draft" ? { write: "draft", draft: t.id } : { write: "edit", doc: t.docId }); });
+  // Closing the editor moves at once (to the document, or the list); a new document opens once the
+  // list knows it, unless the person went elsewhere meanwhile.
   async function doneWriting(published: { docId?: string; versionId?: string } | null) {
-    const back = target?.kind === "edit" ? target.docId : null;
+    select(published?.docId ?? (target?.kind === "edit" ? target.docId : null));
+    const then = selectLater();
     await load();
-    if (published?.docId) return select(published.docId);
-    if (published?.versionId) {
+    if (published?.versionId && !published.docId) {
       const list = await api<DocSummary[]>(base).catch(() => null);
       const d = list?.find((x) => x.latest.id === published.versionId);
-      return select(d ? d.id : null);
+      if (d) then(d.id);
     }
-    select(back);
   }
 
   async function upload(files: File[], documentId?: string) {
+    const then = selectLater();
     setUploads(files.map((f) => ({ name: f.name })));
     let last: string | null = null;
     for (let i = 0; i < files.length; i++) {
@@ -144,7 +153,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
     if (!documentId && files.length === 1 && last) {
       const list = await api<DocSummary[]>(base).catch(() => null);
       const d = list?.find((x) => x.latest.id === last);
-      if (d) select(d.id);
+      if (d) then(d.id);
     }
   }
 
@@ -232,10 +241,11 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
       {adding && (
         <AddLinkDialog base={base} onClose={() => setAdding(false)} onAdded={async (versionId) => {
           setAdding(false);
+          const then = selectLater();
           await load();
           const list = await api<DocSummary[]>(base).catch(() => null);
           const d = list?.find((x) => x.latest.id === versionId);
-          if (d) select(d.id);
+          if (d) then(d.id);
         }} />
       )}
     </div>
