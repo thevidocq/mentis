@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-03
+
+### Changed
+- **Documents' bar has the sidebar's tone** (`--surface`): with the menu's brand it reads as one band across the top.
+- **The Overview panels are gone** (Needs attention, Content in use, Recent activity, under the table since 0.9.5): the page shows the four counts and the table. A failure's reason shows in the document (Preview) and *Needs attention* stays as the table's first group. The overview endpoint is unchanged.
+- Help (Documents), DESIGN.md; release notes in `docs/releases/v0.9.6.md`.
+
 ## [0.9.5] - 2026-12-03
 
 The Documents page as one page: layout only, every feature and text as before.

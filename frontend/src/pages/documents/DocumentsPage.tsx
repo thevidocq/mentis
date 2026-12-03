@@ -247,7 +247,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
             </div>
           </div>
         ) : (
-          <DocOverview base={base} scope={title === "Documents" ? scopeName : title} refreshKey={refreshKey} onOpen={(id) => select(id)}>
+          <DocOverview base={base} scope={title === "Documents" ? scopeName : title} refreshKey={refreshKey}>
             {(docs || !loadError) && (
               <section className="doc-list" aria-label="Documents">
                 <DocList docs={docs ?? []} loading={!docs}
