@@ -41,7 +41,7 @@
 .shared-main { flex: 1; }
 /* The conversation sits on a slightly deeper tone than the page, so questions and answers stand out. */
 .chat-scroll-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.chat-scroll { flex: 1; overflow-y: auto; min-height: 0; background: var(--chat-bg); }
+.chat-scroll { flex: 1; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; background: var(--chat-bg); } /* the scrollbar's room is kept even on short chats (0.8.6) */
 /* "Go to the bottom": a soft glass circle over a fade, shown only when scrolled up. */
 .to-bottom-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; pointer-events: none; opacity: 0; transition: opacity .2s; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--chat-bg) 90%, transparent)); }
 .to-bottom { position: absolute; left: 50%; bottom: 14px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--text-muted); background: color-mix(in srgb, var(--surface-2) 55%, transparent); backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); box-shadow: 0 6px 20px -8px rgba(0,0,0,.55), 0 0 0 4px color-mix(in srgb, var(--surface-2) 18%, transparent); opacity: 0; pointer-events: none; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s, color .15s; }
@@ -128,7 +128,7 @@
 .dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 
-.chat-bottom { padding: 8px 32px 14px; background: var(--chat-bg); } /* one color with the conversation above */
+.chat-bottom { padding: 8px calc(32px + var(--gutter, 0px)) 14px 32px; background: var(--chat-bg); } /* one color with the conversation above; --gutter: the conversation's scrollbar width, measured in ChatPage (0.8.6) */
 .chat-disclaimer { max-width: var(--chat-col); margin: 6px auto 0; text-align: center; }
 .composer-wrap { position: relative; max-width: var(--chat-col); margin: 0 auto; }
 .composer { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -161,7 +161,7 @@
   .chat-head.shared-head { display: flex; padding: 0 12px; gap: 8px; height: 56px; }
   .shared-head .pill:last-child { display: none; }
   .chat-thread { padding: 14px 10px 8px; gap: 14px; } /* as wide as the question box (.chat-bottom: 10 px) */
-  .chat-bottom { padding: 6px 10px max(10px, env(safe-area-inset-bottom)); }
+  .chat-bottom { padding: 6px calc(10px + var(--gutter, 0px)) max(10px, env(safe-area-inset-bottom)) 10px; }
   .composer textarea { font-size: 16px; }
   .composer-hint, .chat-disclaimer { display: none; }
   .msg-user .bubble { max-width: 88%; }
