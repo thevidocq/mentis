@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+### Added
+- **Write documents in Mentis**: Documents › **Add document › Write a new document**. Pick a starting form (Blank, Procedure, FAQ, Checklist, Contacts, Reference table), give a title and a category, and write the content in an editor with a toolbar (headings, bold, italic, lists, quotes, code, links, tables), no Markdown to type. **Publish** makes a version like an upload of a Markdown file: same processing, approval, Versions, restore, preview, Test a question and downloads. **Save draft** keeps it for later, never used in answers.
+- **Edit with full history**: a written document opens in the editor with **Edit**; each publish is a new version (with an optional *What changed* note), earlier versions stay in Versions and can be restored. A change of title renames the document. Content identical to the version in use is refused.
+- **Categories for every document** (uploaded, from a link or written): set next to the name or in ⋯, suggested from those in use, and a filter in the list.
+- **Add document** menu: Upload files, Add from link and Write a new document under one button.
+- Migration 0023 (`documents.category`, `documents.authored`, `document_drafts`). Logs `document.written`, `document.edited`, `document.draft_saved`, `document.draft_deleted`, `document.category_changed`, never with the content.
+
+### Changed
+- Documents written in Mentis are listed and titled without ".md", with a pencil icon; the overview says "Written by".
+- The editor (TipTap) is loaded only when writing, so the rest of the app does not grow.
+
 ## [0.8.7] - 2026-12-03
 
 ### Changed

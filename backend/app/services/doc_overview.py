@@ -30,6 +30,7 @@ def _ver(v: DocumentVersion, name: str) -> dict:
 def build(db: Session, tenant: Tenant) -> dict:
     all_docs = db.scalars(select(Document).where(Document.tenant_id == tenant.id)).all()
     docs = {d.id: d.name for d in all_docs}
+    written = {d.id for d in all_docs if d.authored}  # written in Mentis: "Written by" (0.9.0)
     link_errors = {d.id: d.source_error for d in all_docs if d.source_url and d.source_status == "error"}
     versions = db.scalars(select(DocumentVersion).where(DocumentVersion.tenant_id == tenant.id)
                           .order_by(DocumentVersion.uploaded_at.desc())).all()
@@ -72,6 +73,7 @@ def build(db: Session, tenant: Tenant) -> dict:
     for v in versions[:RECENT]:
         item = _ver(v, docs.get(v.document_id, ""))
         item["uploaded_by"] = users.get(v.uploaded_by)
+        item["written"] = v.document_id in written
         item["reviewed_by"] = users.get(v.reviewed_by)
         recent.append(item)
 

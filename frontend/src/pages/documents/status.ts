@@ -30,3 +30,6 @@ export function unitText(fileType: string, n: number): string {
 
 /** A version an admin stopped (kept as "failed" with the reason), not one that broke. */
 export const stopped = (v: { status: string; error?: string | null }) => v.status === "failed" && !!v.error?.startsWith("Stopped by");
+
+/** How a document is named on screen: a document written in Mentis by its title, without ".md" (0.9.0). */
+export const docTitle = (d: { name: string; authored?: boolean }) => (d.authored && /\.md$/i.test(d.name) ? d.name.slice(0, -3) : d.name);

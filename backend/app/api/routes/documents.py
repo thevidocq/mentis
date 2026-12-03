@@ -22,7 +22,7 @@ from fastapi import (
 )
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
@@ -34,6 +34,7 @@ from app.core.db import get_db
 from app.core.ratelimit import user_rate_limit
 from app.models import (
     Document,
+    DocumentDraft,
     DocumentVersion,
     Role,
     Tenant,
@@ -51,6 +52,7 @@ from app.services import (
     retrieval,
     storage,
     versions,
+    written_docs,
 )
 from app.services.embeddings import EmbeddingError
 from app.services.logs import log_event
@@ -107,6 +109,8 @@ class DocumentOut(BaseModel):
     latest: VersionOut
     versions: int
     link: LinkOut | None = None
+    category: str | None = None
+    authored: bool = False           # written in Mentis: changes with Edit (0.9.0)
 
 
 class DocumentDetail(BaseModel):
@@ -114,6 +118,48 @@ class DocumentDetail(BaseModel):
     name: str
     versions: list[VersionOut]
     link: LinkOut | None = None
+    category: str | None = None
+    authored: bool = False
+    draft_id: uuid.UUID | None = None  # a written document's next version being written
+
+
+class WrittenIn(BaseModel):
+    title: str = Field(min_length=1, max_length=400)
+    category: str | None = Field(default=None, max_length=200)
+    content: str = Field(max_length=written_docs.CONTENT_MAX + 10_000)
+    note: str | None = Field(default=None, max_length=500)
+    draft_id: uuid.UUID | None = None  # the draft this publishes, removed once published
+
+
+class DraftIn(BaseModel):
+    title: str = Field(default="", max_length=400)
+    category: str | None = Field(default=None, max_length=200)
+    content: str = Field(default="", max_length=written_docs.CONTENT_MAX + 10_000)
+    form: str = Field(default="blank", max_length=20)
+    document_id: uuid.UUID | None = None
+
+
+class DraftOut(BaseModel):
+    id: uuid.UUID
+    document_id: uuid.UUID | None
+    title: str
+    category: str | None
+    form: str
+    updated_at: datetime
+    content: str | None = None       # only when one draft is read
+
+
+class WrittenContent(BaseModel):
+    """What Edit opens: the draft if there is one, else the version Edit starts from."""
+    title: str
+    category: str | None
+    content: str
+    version: int | None
+    draft_id: uuid.UUID | None
+
+
+class CategoryIn(BaseModel):
+    category: str | None = Field(default=None, max_length=200)
 
 
 class LinkIn(BaseModel):
@@ -232,7 +278,8 @@ def list_documents(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: Us
             continue
         active = next((v for v in vs if v.is_active), None)
         out.append(DocumentOut(id=d.id, name=d.name, created_at=d.created_at, active=_vout(active) if active else None,
-                               latest=_vout(vs[0]), versions=len(vs), link=_link(d)))
+                               latest=_vout(vs[0]), versions=len(vs), link=_link(d),
+                               category=d.category, authored=d.authored))
     return out
 
 
@@ -278,6 +325,8 @@ async def upload(
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 f"A document had this name and was renamed to {renamed.name}. To update it, upload this file "
                                 f"as a new version of {renamed.name} (⋯ › Upload a new version); to keep both, rename the file first.")
+    if doc is not None and doc.authored:  # its versions come from the editor
+        raise HTTPException(422, f"{doc.name} is written in Mentis: open it and use Edit to change it, or upload the file with another name.")
     if doc is not None and doc.source_url:  # by id or by the same name: its versions come from its link
         raise HTTPException(422, "This document is read from a link: use Check now to read the page again.")
     # Same content already uploaded for this customer (any name, any version, any file type)?
@@ -398,12 +447,194 @@ def export_all(tenant_id: uuid.UUID, request: Request, format: str = Query(patte
                              background=BackgroundTask(f.close))
 
 
+# --- Written in Mentis (0.9.0) ----------------------------------------------------
+
+def _written_error(e: written_docs.WrittenError) -> HTTPException:
+    return HTTPException(e.status, str(e))
+
+
+def _draft(db: Session, tenant: Tenant, draft_id: uuid.UUID) -> DocumentDraft:
+    d = db.scalar(select(DocumentDraft).where(DocumentDraft.id == draft_id, DocumentDraft.tenant_id == tenant.id))
+    if d is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Draft not found.")
+    return d
+
+
+def _draft_out(d: DocumentDraft, content: bool = False) -> DraftOut:
+    return DraftOut(id=d.id, document_id=d.document_id, title=d.title, category=d.category, form=d.form,
+                    updated_at=d.updated_at, content=d.content if content else None)
+
+
+@router.get("/categories", response_model=list[str])
+def list_categories(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(admins)) -> list[str]:
+    return written_docs.categories(db, _tenant(db, user, tenant_id).id)
+
+
+@router.post("/written", response_model=VersionOut, status_code=status.HTTP_201_CREATED)
+def write_document(tenant_id: uuid.UUID, body: WrittenIn, request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(admins)) -> VersionOut:
+    """Publish a new document written in Mentis: its first version, processed like an uploaded .md."""
+    tenant = _tenant(db, user, tenant_id)
+    draft = _draft(db, tenant, body.draft_id) if body.draft_id else None
+    if draft is not None and draft.document_id is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This draft belongs to an existing document.")
+    try:
+        doc, version = written_docs.publish(db, tenant, user.id, title=body.title, category=body.category,
+                                            content=body.content, note=body.note)
+    except written_docs.WrittenError as e:
+        db.rollback()
+        raise _written_error(e) from None
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "A document with this title was just added: choose another title.") from None
+    except versions.VersionConflict as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
+    except versions.StorageDown as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from None
+    if draft is not None:
+        db.delete(draft)
+        db.commit()
+    log_event(db, "document.written", actor=user, tenant_id=tenant.id, target=doc.name, ip=client_ip(request),
+              detail={"version": version.version, "size": version.size_bytes, "category": doc.category})
+    db.refresh(version)
+    return _vout(version)
+
+
+@router.get("/drafts", response_model=list[DraftOut])
+def list_drafts(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(admins)) -> list[DraftOut]:
+    return [_draft_out(d) for d in written_docs.drafts(db, _tenant(db, user, tenant_id).id)]
+
+
+@router.post("/drafts", response_model=DraftOut, status_code=status.HTTP_201_CREATED)
+def create_draft(tenant_id: uuid.UUID, body: DraftIn, request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(admins)) -> DraftOut:
+    """A new draft, or the draft of a written document's next version (its only one: updated if there)."""
+    tenant = _tenant(db, user, tenant_id)
+    doc = _document(db, tenant, body.document_id) if body.document_id else None
+    try:
+        d = written_docs.save_draft(db, tenant, user.id, draft=None, document=doc, title=body.title,
+                                    category=body.category, content=body.content, form=body.form)
+    except written_docs.WrittenError as e:
+        db.rollback()
+        raise _written_error(e) from None
+    except IntegrityError:  # the same document's draft created at the same moment
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This document's draft was just saved by someone else: open it again.") from None
+    log_event(db, "document.draft_saved", actor=user, tenant_id=tenant.id, target=d.title, ip=client_ip(request),
+              detail={"document": doc.name if doc else None})
+    return _draft_out(d, content=True)
+
+
+@router.get("/drafts/{draft_id}", response_model=DraftOut)
+def get_draft(tenant_id: uuid.UUID, draft_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(admins)) -> DraftOut:
+    return _draft_out(_draft(db, _tenant(db, user, tenant_id), draft_id), content=True)
+
+
+@router.put("/drafts/{draft_id}", response_model=DraftOut)
+def update_draft(tenant_id: uuid.UUID, draft_id: uuid.UUID, body: DraftIn, request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(admins)) -> DraftOut:
+    tenant = _tenant(db, user, tenant_id)
+    d = _draft(db, tenant, draft_id)
+    doc = _document(db, tenant, d.document_id) if d.document_id else None
+    try:
+        d = written_docs.save_draft(db, tenant, user.id, draft=d, document=doc, title=body.title,
+                                    category=body.category, content=body.content, form=body.form)
+    except written_docs.WrittenError as e:
+        db.rollback()
+        raise _written_error(e) from None
+    log_event(db, "document.draft_saved", actor=user, tenant_id=tenant.id, target=d.title, ip=client_ip(request),
+              detail={"document": doc.name if doc else None})
+    return _draft_out(d, content=True)
+
+
+@router.delete("/drafts/{draft_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_draft(tenant_id: uuid.UUID, draft_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(admins)) -> None:
+    tenant = _tenant(db, user, tenant_id)
+    d = _draft(db, tenant, draft_id)
+    title = d.title
+    db.delete(d)
+    db.commit()
+    log_event(db, "document.draft_deleted", actor=user, tenant_id=tenant.id, target=title, ip=client_ip(request))
+
+
+@router.get("/{document_id}/written", response_model=WrittenContent)
+def written_content(tenant_id: uuid.UUID, document_id: uuid.UUID, db: Session = Depends(get_db),
+                    user: User = Depends(admins)) -> WrittenContent:
+    """What Edit opens for a written document: its draft, else the version in use."""
+    tenant = _tenant(db, user, tenant_id)
+    doc = _document(db, tenant, document_id)
+    if not doc.authored:
+        raise HTTPException(422, "Only a document written in Mentis can be edited.")
+    draft = db.scalar(select(DocumentDraft).where(DocumentDraft.document_id == doc.id))
+    v = written_docs.source_version(db, doc)
+    if draft is not None:
+        return WrittenContent(title=draft.title, category=draft.category, content=draft.content,
+                              version=v.version if v else None, draft_id=draft.id)
+    title = written_docs.title_of(doc)
+    if v is None:
+        return WrittenContent(title=title, category=doc.category, content="", version=None, draft_id=None)
+    text = _stored(v.storage_key).decode("utf-8", "replace")
+    # The version's file starts with the title it had then (its file name), not necessarily today's.
+    stored_title = v.original_filename[:-3] if v.original_filename.lower().endswith(".md") else v.original_filename
+    return WrittenContent(title=title, category=doc.category, content=written_docs.from_markdown(stored_title, text),
+                          version=v.version, draft_id=None)
+
+
+@router.post("/{document_id}/written", response_model=VersionOut, status_code=status.HTTP_201_CREATED)
+def edit_document(tenant_id: uuid.UUID, document_id: uuid.UUID, body: WrittenIn, request: Request,
+                  db: Session = Depends(get_db), user: User = Depends(admins)) -> VersionOut:
+    """Publish the next version of a written document (Edit). Earlier versions stay in Versions."""
+    tenant = _tenant(db, user, tenant_id)
+    doc = _document(db, tenant, document_id)
+    old_name = doc.name
+    try:
+        doc, version = written_docs.publish(db, tenant, user.id, title=body.title, category=body.category,
+                                            content=body.content, note=body.note, document=doc)
+    except written_docs.WrittenError as e:
+        db.rollback()
+        raise _written_error(e) from None
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Another document already has this title.") from None
+    except versions.VersionConflict as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
+    except versions.StorageDown as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from None
+    db.execute(delete(DocumentDraft).where(DocumentDraft.document_id == doc.id))
+    db.commit()
+    log_event(db, "document.edited", actor=user, tenant_id=tenant.id, target=doc.name, ip=client_ip(request),
+              detail={"version": version.version, "size": version.size_bytes,
+                      **({"renamed_from": old_name} if old_name != doc.name else {})})
+    db.refresh(version)
+    return _vout(version)
+
+
+@router.patch("/{document_id}/category", response_model=DocumentDetail)
+def set_category(tenant_id: uuid.UUID, document_id: uuid.UUID, body: CategoryIn, request: Request,
+                 db: Session = Depends(get_db), user: User = Depends(admins)) -> DocumentDetail:
+    """The category of any document (uploaded, from a link or written)."""
+    tenant = _tenant(db, user, tenant_id)
+    doc = _document(db, tenant, document_id)
+    try:
+        category = written_docs.clean_category(body.category)
+    except written_docs.WrittenError as e:
+        raise _written_error(e) from None
+    old, doc.category = doc.category, category
+    db.commit()
+    log_event(db, "document.category_changed", actor=user, tenant_id=tenant.id, target=doc.name, ip=client_ip(request),
+              detail={"category": [old, category]})
+    return get_document(tenant_id, document_id, db, user)
+
+
 @router.get("/{document_id}", response_model=DocumentDetail)
 def get_document(tenant_id: uuid.UUID, document_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(admins)) -> DocumentDetail:
     tenant = _tenant(db, user, tenant_id)
     doc = _document(db, tenant, document_id)
     vs = db.scalars(select(DocumentVersion).where(DocumentVersion.document_id == doc.id).order_by(DocumentVersion.version.desc())).all()
-    return DocumentDetail(id=doc.id, name=doc.name, versions=[_vout(v) for v in vs], link=_link(doc))
+    draft = db.scalar(select(DocumentDraft.id).where(DocumentDraft.document_id == doc.id)) if doc.authored else None
+    return DocumentDetail(id=doc.id, name=doc.name, versions=[_vout(v) for v in vs], link=_link(doc),
+                          category=doc.category, authored=doc.authored, draft_id=draft)
 
 
 @router.patch("/{document_id}", response_model=DocumentDetail)

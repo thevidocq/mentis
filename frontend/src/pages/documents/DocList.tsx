@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import type { DocSummary } from "../../api/types";
+import type { DocDraft, DocSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { Modal } from "../../components/Modal";
-import { isBusy, unitText } from "./status";
+import { docTitle, isBusy, unitText } from "./status";
 
 type Filter = "all" | "in_use" | "review";
 
@@ -34,11 +34,16 @@ export type BulkAction = "approve" | "reject" | "retry" | "delete";
 /** The list keeps its shape while it loads and while statuses change (no jump under the pointer):
  * search and filters are there from the start, and every row of "Needs attention" keeps room for
  * its checkbox, so a row that becomes selectable (processed, failed) or stops being so stays put. */
-export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading = false }: {
+export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading = false, drafts = [], onDraft }: {
   docs: DocSummary[]; selected: string | null; onSelect: (id: string) => void; onOverview: () => void;
   onBulk?: (action: BulkAction, versionIds: string[]) => Promise<void>; loading?: boolean;
+  drafts?: DocDraft[]; onDraft?: (id: string) => void;   // new documents being written (0.9.0)
 }) {
   const [q, setQ] = useState("");
+  const [category, setCategory] = useState<string>("");  // "" all, "-" none, else that category
+  const categories = useMemo(() => [...new Set(docs.map((d) => d.category).filter((c): c is string => !!c))]
+    .sort((a, b) => a.localeCompare(b)), [docs]);
+  const inCategory = (c: string | null | undefined) => !category || (category === "-" ? !c : c === category);
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Set<string>>(new Set()); // version ids
   const [busy, setBusy] = useState(false);
@@ -47,7 +52,7 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
 
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const shown = docs.filter((d) => !needle || d.name.toLowerCase().includes(needle))
+    const shown = docs.filter((d) => (!needle || d.name.toLowerCase().includes(needle)) && inCategory(d.category))
       .sort((a, b) => a.name.localeCompare(b.name));
     const need = shown.filter((d) => attention(d));
     const inUse = shown.filter((d) => !attention(d) && d.active);
@@ -57,7 +62,9 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
     if (filter !== "review" && inUse.length) out.push({ label: "In use", items: inUse });
     if (filter === "all" && other.length) out.push({ label: "Not in use", items: other });
     return out;
-  }, [docs, q, filter]);
+  }, [docs, q, filter, category]); // inCategory reads category
+  const needle = q.trim().toLowerCase();
+  const shownDrafts = filter === "all" ? drafts.filter((d) => (!needle || d.title.toLowerCase().includes(needle)) && inCategory(d.category)) : [];
 
   // Only versions still waiting (or failed) and shown stay selected after a reload or a search.
   // Two separate selections: waiting versions (approve, reject) and failed ones (retry, delete).
@@ -94,13 +101,40 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
           <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{label}</button>
         ))}
       </div>
+      {categories.length > 0 && (
+        <label className="doc-category-filter">
+          <Icon name="tag" size={14} />
+          <select className="input" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+            <option value="">All categories</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            <option value="-">No category</option>
+          </select>
+        </label>
+      )}
       <div className="doc-items">
         {(loading || docs.length > 0) && (
           <button className={`doc-item doc-overview-link${selected ? "" : " on"}`} aria-current={!selected} onClick={onOverview}>
             <Icon name="bars" /><span className="doc-item-text"><span className="doc-item-name">Overview</span></span>
           </button>
         )}
-        {groups.length === 0 && <p className="muted small doc-empty">{loading ? "Loading documents…" : docs.length ? "No document matches."
+        {shownDrafts.length > 0 && (
+          <section aria-label="Drafts">
+            <div className="doc-group">Drafts</div>
+            {shownDrafts.map((d) => (
+              <div key={d.id} className="doc-row">
+                <button className={`doc-item${d.id === selected ? " on" : ""}`} aria-current={d.id === selected} onClick={() => onDraft?.(d.id)}>
+                  <Icon name="pencil" />
+                  <span className="doc-item-text">
+                    <span className="doc-item-name">{d.title || "Untitled"}</span>
+                    <span className="doc-item-meta">{[d.category, `saved ${new Date(d.updated_at).toLocaleDateString()}`].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <span className="doc-badge warn">Draft</span>
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
+        {groups.length === 0 && !shownDrafts.length && <p className="muted small doc-empty">{loading ? "Loading documents…" : docs.length ? "No document matches."
           : "No documents yet. Upload procedures, escalation matrices and runbooks."}</p>}
         {groups.map((g) => (
           <section key={g.label} aria-label={g.label}>
@@ -147,10 +181,10 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
                       onChange={() => toggle(d.latest.id)} />
                   )}
                   <button className={`doc-item${d.id === selected ? " on" : ""}`} aria-current={d.id === selected} onClick={() => onSelect(d.id)}>
-                    <Icon name={d.link ? "link" : "file"} />
+                    <Icon name={d.link ? "link" : d.authored ? "pencil" : "file"} />
                     <span className="doc-item-text">
-                      <span className="doc-item-name">{d.name}</span>
-                      <span className="doc-item-meta">{meta(d)}</span>
+                      <span className="doc-item-name">{docTitle(d)}</span>
+                      <span className="doc-item-meta">{d.category ? `${d.category} · ${meta(d)}` : meta(d)}</span>
                     </span>
                     {a && <span className={`doc-badge ${a.tone}`}>{a.label}</span>}
                   </button>

@@ -7,9 +7,10 @@ import { DocPages } from "./DocPages";
 import { TestQuestion } from "./DocTest";
 import { type Action, DocVersions, versionPaths } from "./DocVersions";
 import { DownloadMenu } from "./DownloadMenu";
+import { CategoryModal } from "./CategoryModal";
 import { LinkPanel } from "./LinkPanel";
 import { RenameModal } from "./RenameModal";
-import { dateText, sizeText, unitText, versionState } from "./status";
+import { dateText, docTitle, sizeText, unitText, versionState } from "./status";
 
 type Tab = "preview" | "text" | "versions" | "test";
 
@@ -25,11 +26,12 @@ interface Props {
   onDeleted: () => void;
   onBack: () => void;          // phones: back to the list
   onNewVersion: (file: File, documentId: string) => void;
+  onEdit: () => void;          // a document written in Mentis: open the editor (0.9.0)
 }
 
 /** The selected document, one column: header (name, state, actions), a facts line, the link it is read
  * from (if any), then Preview, Text read, Versions and Test a question. */
-export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack, onNewVersion }: Props) {
+export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack, onNewVersion, onEdit }: Props) {
   const [versions, setVersions] = useState<DocVersion[]>([]);
   const [shownId, setShownId] = useState<string | null>(null); // version on screen; default: in use, else latest
   const [pages, setPages] = useState<DocPage[]>([]);
@@ -37,13 +39,16 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
   const [tab, setTab] = useState<Tab>("preview");
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [categorizing, setCategorizing] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    api<{ versions: DocVersion[] }>(`${base}/${doc.id}`).then((d) => setVersions(d.versions)).catch((e) => setError(errorText(e)));
+    api<{ versions: DocVersion[]; draft_id?: string | null }>(`${base}/${doc.id}`)
+      .then((d) => { setVersions(d.versions); setDraftId(d.draft_id ?? null); }).catch((e) => setError(errorText(e)));
   }, [base, doc.id, refreshKey]);
 
   const shown = versions.find((v) => v.id === shownId) ?? doc.active ?? doc.latest;
@@ -87,24 +92,29 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
   const st = versionState(shown);
   const latest = doc.latest;
   const linked = !!doc.link;
+  const authored = !!doc.authored;
   const warnings = shown.stats?.warnings ?? [];
   const facts = [
     `${shown.file_type.toUpperCase()} · ${sizeText(shown.size_bytes)}`,
     shown.stats?.pages != null ? unitText(shown.file_type, shown.stats.pages) : null,
     ready ? (shown.stats?.ocr_pages ? `text + OCR (${shown.stats.ocr_pages})` : "native text") : null,
-    `${linked ? "read" : "uploaded"} ${dateText(shown.uploaded_at)}`,
+    `${linked ? "read" : authored ? "written" : "uploaded"} ${dateText(shown.uploaded_at)}`,
     shown.note ? `“${shown.note}”` : null,
   ].filter(Boolean) as string[];
 
   return (
-    <section className="doc-detail" aria-label={doc.name}>
+    <section className="doc-detail" aria-label={docTitle(doc)}>
       <header className="doc-head">
         <button className="icon-btn doc-back" style={{ border: 0 }} aria-label="Back to documents" onClick={onBack}><Icon name="chevronLeft" /></button>
         <div className="doc-head-text">
           <div className="doc-head-title">
-            <h2 className="doc-title">{doc.name}</h2>
+            <h2 className="doc-title">{docTitle(doc)}</h2>
             <span className={`doc-status ${st.pill}`}><i />{st.label} · v{shown.version}</span>
             {linked && <span className="doc-chip"><Icon name="link" size={12} />from link</span>}
+            {authored && <span className="doc-chip"><Icon name="pencil" size={12} />written in Mentis</span>}
+            <button type="button" className={`doc-chip doc-category${doc.category ? "" : " none"}`} title="Change the category" onClick={() => setCategorizing(true)}>
+              <Icon name="tag" size={12} />{doc.category ?? "Add a category"}
+            </button>
           </div>
           <div className="doc-facts">{facts.map((f) => <span key={f}>{f}</span>)}</div>
         </div>
@@ -119,14 +129,22 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
               <span className="spinner" aria-hidden="true" />Stop v{latest.version}
             </button>
           )}
+          {authored && (
+            <button className="btn" onClick={onEdit} title={draftId ? "A draft of the next version is saved: continue it" : "Write the next version; the one in use stays until you publish"}>
+              <Icon name="pencil" />{draftId ? "Continue draft" : "Edit"}
+            </button>
+          )}
           <DownloadMenu title={`Download v${shown.version}`} onError={setError} paths={versionPaths(base, shown)}
             unavailable="Available once the version has been read" />
           <div className="menu-wrap">
             <button className="icon-btn" aria-label="More actions" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu((m) => !m); }}><Icon name="more" /></button>
             {menu && (
               <div className="menu" role="menu">
-                {!linked && <button role="menuitem" onClick={() => file.current?.click()}><Icon name="upload" />Upload a new version</button>}
-                <button role="menuitem" onClick={() => setRenaming(true)}><Icon name="pencil" />Rename</button>
+                {!linked && !authored && <button role="menuitem" onClick={() => file.current?.click()}><Icon name="upload" />Upload a new version</button>}
+                {authored
+                  ? <button role="menuitem" onClick={onEdit}><Icon name="pencil" />Edit (title and content)</button>
+                  : <button role="menuitem" onClick={() => setRenaming(true)}><Icon name="pencil" />Rename</button>}
+                <button role="menuitem" onClick={() => setCategorizing(true)}><Icon name="tag" />Category</button>
                 <button role="menuitem" onClick={() => setTab("versions")}><Icon name="restore" />Versions and restore</button>
                 <button role="menuitem" className="danger" onClick={() => setDeleting(true)}><Icon name="trash" />Delete document</button>
               </div>
@@ -164,9 +182,11 @@ export function DocDetail({ base, doc, refreshKey, onChanged, onDeleted, onBack,
         {tab === "test" && <TestQuestion base={base} version={shown} onOpen={(i) => { setCurrent(i); setTab("preview"); }} />}
       </div>
 
+      {categorizing && <CategoryModal base={base} docId={doc.id} current={doc.category} onClose={() => setCategorizing(false)}
+        onDone={() => { setCategorizing(false); onChanged(); }} />}
       {renaming && <RenameModal base={base} doc={doc} onClose={() => setRenaming(false)} onDone={() => { setRenaming(false); onChanged(); }} />}
       {deleting && (
-        <Modal danger title={`Delete ${doc.name}?`} onClose={() => setDeleting(false)}
+        <Modal danger title={`Delete ${docTitle(doc)}?`} onClose={() => setDeleting(false)}
           footer={<><button className="btn" onClick={() => setDeleting(false)}>Cancel</button>
             <button className="btn btn-danger" disabled={removing} onClick={async () => {
               setRemoving(true);

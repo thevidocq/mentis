@@ -579,6 +579,24 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     add("PATCH", "/tenants/{tenant_id}/documents/{document_id}/link", tenant_route(
         w, "PATCH", D + "/{doc}/link", lambda k, o: {"json": {"check": "1d"}}, allowed_status=422))
     add("POST", "/tenants/{tenant_id}/documents/{document_id}/link/check", tenant_route(w, "POST", D + "/{doc}/link/check", allowed_status=422))
+    # Written in Mentis (0.9.0). World documents are uploads: Edit refuses them (422). Drafts by an id
+    # nobody has: 404 for everyone allowed; a draft under another tenant is in test_release_0_9_0.
+    add("GET", "/tenants/{tenant_id}/documents/categories", tenant_route(w, "GET", D + "/categories", obj=False))
+    add("POST", "/tenants/{tenant_id}/documents/written", tenant_route(
+        w, "POST", D + "/written", lambda k, o: {"json": {"title": "Probe", "content": ""}}, obj=False, allowed_status=422))
+    add("GET", "/tenants/{tenant_id}/documents/drafts", tenant_route(w, "GET", D + "/drafts", obj=False))
+    add("POST", "/tenants/{tenant_id}/documents/drafts", tenant_route(
+        w, "POST", D + "/drafts", lambda k, o: {"json": {"title": "Probe", "content": "x", "document_id": w.doc[o]}}, allowed_status=422))
+    nodraft = str(uuid.uuid4())
+    for method in ("GET", "PUT", "DELETE"):
+        add(method, "/tenants/{tenant_id}/documents/drafts/{draft_id}", tenant_route(
+            w, method, D + "/drafts/" + nodraft, (lambda k, o: {"json": {"title": "x"}}) if method == "PUT" else None,
+            obj=False, allowed_status=404))
+    add("GET", "/tenants/{tenant_id}/documents/{document_id}/written", tenant_route(w, "GET", D + "/{doc}/written", allowed_status=422))
+    add("POST", "/tenants/{tenant_id}/documents/{document_id}/written", tenant_route(
+        w, "POST", D + "/{doc}/written", lambda k, o: {"json": {"title": "Probe", "content": "x"}}, allowed_status=422))
+    add("PATCH", "/tenants/{tenant_id}/documents/{document_id}/category", tenant_route(
+        w, "PATCH", D + "/{doc}/category", lambda k, o: {"json": {"category": "Probe"}}))
     V = D + "/versions/{ver}"
     add("GET", "/tenants/{tenant_id}/documents/versions/{version_id}", tenant_route(w, "GET", V))
     add("GET", "/tenants/{tenant_id}/documents/versions/{version_id}/pages", tenant_route(w, "GET", V + "/pages"))

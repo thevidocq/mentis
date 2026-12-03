@@ -50,6 +50,18 @@ const PATHS: Record<string, JSX.Element> = {
   bars: <><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M21 20H3" /></>,
   archive: <><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9" /><path d="M10 13h4" /></>,
   menu: <><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>,
+  // The document editor's toolbar and forms (0.9.0)
+  heading: <><path d="M6 4v16" /><path d="M18 4v16" /><path d="M6 12h12" /></>,
+  bold: <><path d="M7 4h6a4 4 0 0 1 0 8H7z" /><path d="M7 12h7a4 4 0 0 1 0 8H7z" /></>,
+  italic: <><path d="M19 4h-9" /><path d="M14 20H5" /><path d="M15 4L9 20" /></>,
+  listNumbers: <><path d="M10 6h11" /><path d="M10 12h11" /><path d="M10 18h11" /><path d="M4 4h1v5" /><path d="M4 9h2" /><path d="M6 20H4c0-1.5 2-2.5 2-4a1 1 0 0 0-2-.5" /></>,
+  table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M3 15h18" /><path d="M12 10v10" /></>,
+  code: <><path d="M8 7l-5 5 5 5" /><path d="M16 7l5 5-5 5" /></>,
+  quote: <><path d="M4 6h16" /><path d="M8 12h12" /><path d="M8 18h12" /><path d="M4 11v8" /></>,
+  checklist: <><path d="M3 6l2 2 3-3" /><path d="M3 15l2 2 3-3" /><path d="M11 7h10" /><path d="M11 16h10" /></>,
+  undo: <><path d="M9 14L4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></>,
+  redo: <><path d="M15 14l5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></>,
+  tag: <><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><path d="M8 8h.01" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.8" /><path d="M12 17h.01" /></>,
 };
 

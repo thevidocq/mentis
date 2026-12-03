@@ -2,7 +2,7 @@
 
 Mentis is a multi-tenant AI assistant for SOC analysts. It answers questions from each customer's own documentation (procedures, escalation matrices, runbooks) and cites its sources on every answer. With `#` it also reads the customer's ticketing, EDR and identity tools (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID), read only, and links each ticket, host, alert or user it used.
 
-> Status: `0.8.7`. See [CHANGELOG](CHANGELOG.md) and [release notes](docs/releases/).
+> Status: `0.9.0`. See [CHANGELOG](CHANGELOG.md) and [release notes](docs/releases/).
 
 ![Answer with sources](docs/screenshots/chat-answer.png)
 
@@ -11,7 +11,7 @@ Mentis is a multi-tenant AI assistant for SOC analysts. It answers questions fro
 - **Chat**: pick the customer with `@` (or ask about all customers). Answers come only from the documents in use. Every statement cites its source (customer, document, version, page), and the chat says "Not found" instead of guessing. Suggested follow-ups, history, feedback. When an answer needs two documents (a host in the inventory, the rule for its kind in the FAQ), a model reads the first passages and searches again for what is missing. Every answer is checked against its sources (values in code, statements by a second model). Answers are written in the background with their real progress shown, so long answers are never cut by a proxy.
 - **Integrations (`#`)**: in a chat on one customer, live tickets, devices, alerts and users from its ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One or Entra ID, cited like documents with a link to open each record in the product. Read only, enforced by the core; credentials encrypted and bound to their address.
 - **One knowledge base per customer**, plus a **General** one shared by all. Tenant isolation is enforced server-side.
-- **Documents**: PDF, Word, Excel, PowerPoint, Markdown, text, JSON, CSV/TSV, YAML (e.g. Sigma rules) and pictures (PNG, JPEG), with OCR for scans, screenshots and images. Versions, approval before publishing, a preview of each page and of the text Mentis read, documentation added from a link (web pages, GitHub files) and kept up to date on a schedule, and downloads as original, Markdown or JSON (one document, or all of a customer as a ZIP).
+- **Documents**: PDF, Word, Excel, PowerPoint, Markdown, text, JSON, CSV/TSV, YAML (e.g. Sigma rules) and pictures (PNG, JPEG), with OCR for scans, screenshots and images. Versions, approval before publishing, a preview of each page and of the text Mentis read, documentation added from a link (web pages, GitHub files) and kept up to date on a schedule, documents written directly in Mentis with an editor (procedures, FAQs, checklists, contacts, tables; drafts, Edit, every version kept), a category for every document, and downloads as original, Markdown or JSON (one document, or all of a customer as a ZIP).
 - **AI providers**: Anthropic, OpenAI, vLLM (e.g. gpt-oss), Ollama, with the model picked from the list each provider offers. One LLM per customer with automatic fallback; optional separate models to check the answers and to plan the searches. Embeddings run locally (bge-m3), vectors are in Qdrant.
 - **Security**: mandatory 2FA, three roles with per-customer access (Super Admin for the platform; Tenant Admins and Users on the customers ticked for them), encrypted secrets, metadata-only logs.
 - **Operations**: service status, Logs with CSV export and syslog forwarding to a SIEM, retention, LLM usage and cost per customer, backup/restore scripts, configuration export/import.
@@ -32,6 +32,8 @@ The screenshots use fictional demo data.
 | ![Light theme](docs/screenshots/chat-light-theme.png) Follow-ups in the Light theme | ![Help](docs/screenshots/help.png) In-app help for each profile |
 | ![Tenants](docs/screenshots/tenants.png) Tenants | ![Users](docs/screenshots/users.png) Users and invitations |
 | ![General documentation](docs/screenshots/general-documentation.png) General Knowledge Base, managed by SOC admins | ![OCR preview](docs/screenshots/document-preview-ocr.png) Preview: original next to what Mentis read |
+| ![Write a document](docs/screenshots/document-write-editor.png) Write a document in Mentis: title, category, content | ![Starting forms](docs/screenshots/document-write-forms.png) Start from a form: procedure, FAQ, checklist, contacts, table |
+| ![Written document versions](docs/screenshots/document-written-versions.png) Edit makes a new version, every version kept | ![Add document](docs/screenshots/documents-add-menu.png) One Add document menu: upload, link, write |
 | ![Slide preview](docs/screenshots/document-preview-slide.png) Slides: tables and text in images | ![AI providers](docs/screenshots/ai-providers.png) AI providers |
 | ![Add provider](docs/screenshots/ai-provider-add.png) Add a provider from a preset | ![Tenant LLM](docs/screenshots/tenant-llm.png) LLM, fallback, checker and planner for each customer |
 | ![LLM usage](docs/screenshots/llm-usage.png) LLM usage and cost per customer | ![Service status](docs/screenshots/service-status.png) Service status |

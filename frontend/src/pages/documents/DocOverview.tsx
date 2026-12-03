@@ -5,7 +5,7 @@ import { dateText } from "./status";
 
 interface Ver {
   document_id: string; document: string; version: number; status: string; approval: string; is_active: boolean;
-  error: string | null; uploaded_at: string; processed_at?: string | null; uploaded_by?: string | null; reviewed_by?: string | null;
+  error: string | null; uploaded_at: string; processed_at?: string | null; uploaded_by?: string | null; reviewed_by?: string | null; written?: boolean;
 }
 interface Overview {
   documents: number; in_use: number; needs_attention: number; pages: number; ocr_pages: number; passages: number;
@@ -113,7 +113,8 @@ export function DocOverview({ base, scope, refreshKey, onOpen }: { base: string;
               {o.recent.length === 0 && <div className="ov-row muted">No uploads yet.</div>}
               {o.recent.map((v) => {
                 const s = stateText(v);
-                const who = v.reviewed_by && v.approval === "approved" ? `Approved by ${v.reviewed_by}` : v.uploaded_by ? `Uploaded by ${v.uploaded_by}` : "Uploaded";
+                const verb = v.written ? "Written" : "Uploaded";
+                const who = v.reviewed_by && v.approval === "approved" ? `Approved by ${v.reviewed_by}` : v.uploaded_by ? `${verb} by ${v.uploaded_by}` : verb;
                 return (
                   <button key={`${v.document_id}-${v.version}`} className="ov-row ov-link" onClick={() => onOpen(v.document_id)}>
                     <span className="ov-nm">{v.document} <span className="muted">v{v.version}</span><span className={`ov-sub ${s.tone}`}>{who} · {s.text.toLowerCase()}</span></span>
