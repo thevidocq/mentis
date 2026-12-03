@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 - **The question box is lower again**: 20 px taller than before 0.8.5 (44 px at rest) instead of 50 px; it still grows while you write.
+- **Lower titles**: card titles, window titles and table headers are 40 px high (44 px in 0.8.5).
+- **Scrollbars with a track**: the bar now runs on a light rounded background in the theme's colours, so it is easier to see.
 - README screenshots retaken on 0.8.6.
 
 ## [0.8.5] - 2026-12-03
