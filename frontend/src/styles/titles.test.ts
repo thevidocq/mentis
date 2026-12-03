@@ -19,8 +19,10 @@ describe("titles", () => {
     expect(base).toMatch(/^th \{[^}]*background: var\(--raised\)[^}]*height: 40px/m);
     expect(base).toMatch(/^\.card-head \{[^}]*min-height: 40px/m);
   });
-  it("document overview panels too", () => {
-    expect(read("pages/documents/documents.css")).toMatch(/^\.ov-ph \{[^}]*min-height: 40px[^}]*background: var\(--raised\)/m);
+  it("the documents overview has no panels since 0.9.6, and its bar has the sidebar's tone", () => {
+    const docs = read("pages/documents/documents.css");
+    expect(docs).not.toMatch(/^\.ov-ph \{/m);
+    expect(docs).toMatch(/^\.docs-bar \{[^}]*background: var\(--surface\)/m);
   });
   it("every card with content has a title", () => {
     // Stat tiles (cards with their own padding) have no title by design.

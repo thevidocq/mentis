@@ -1,7 +1,7 @@
 /* Documents, one page (0.9.5): one bar on top, one background; below it the overview with the list as a table,
    or the open document (or the editor) at full width. The list stays mounted while a document is open. */
 .docs-page { display: flex; flex-direction: column; height: 100vh; min-height: 0; width: 100%; background: var(--bg); }
-.docs-bar { min-height: var(--head-h); flex: 0 0 auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 32px; border-bottom: 1px solid var(--border); }
+.docs-bar { min-height: var(--head-h); flex: 0 0 auto; box-sizing: border-box; background: var(--surface); /* the sidebar's tone: one band with its brand (0.9.6) */ display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 32px; border-bottom: 1px solid var(--border); }
 .docs-bar h1 { font-size: 18px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .docs-bar h1 .muted { font-weight: 400; margin-left: 4px; }
 .docs-bar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -189,26 +189,8 @@
 .ov-n { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; }
 .ov-l { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .ov-s { font-size: 12px; color: var(--muted); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
-.ov-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.ov-panel { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
-.ov-ph { display: flex; justify-content: space-between; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 18px; background: var(--raised); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
-.ov-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 18px; border: 0; border-bottom: 1px solid var(--border-soft); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; }
-.ov-row:last-child { border-bottom: 0; }
-.ov-link { cursor: pointer; }
-.ov-link:hover { background: var(--raised); }
-.ov-nm { flex: 1; min-width: 0; }
-.ov-sub { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-sub.fail { color: var(--danger); } .ov-sub.warn { color: var(--warn); }
-.ov-act { font-size: 12.5px; color: var(--accent-text); }
-.ov-bar { display: flex; height: 6px; margin: 16px 18px 10px; border-radius: 3px; overflow: hidden; background: var(--raised); }
-.ov-bar i { display: block; height: 100%; }
-.ov-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 18px 14px; font-size: 12px; color: var(--muted); }
-.ov-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.ov-legend b { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-.ov-kv { display: grid; grid-template-columns: 120px 1fr; gap: 10px; margin: 0; padding: 14px 18px; border-top: 1px solid var(--border-soft); font-size: 13px; }
-.ov-kv dt { color: var(--muted); } .ov-kv dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 1200px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ov-cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 900px) { .ov-body { padding: 12px 0 24px; gap: 16px; } .ov-top, .ov-cols, .ov-body > .ov-panel { display: none; } } /* phones: the list only, as before */
+@media (max-width: 1200px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .ov-body { padding: 12px 0 24px; gap: 16px; } .ov-top { display: none; } } /* phones: the list only, as before */
 .menu button:disabled { opacity: 0.55; cursor: default; }
 .menu button:disabled:hover { background: transparent; }
 
