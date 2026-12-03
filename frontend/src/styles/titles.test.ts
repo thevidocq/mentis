@@ -61,6 +61,13 @@ describe("titles", () => {
     const docs = read("pages/documents/documents.css");
     expect(docs).toMatch(/^\.doc-list \{ flex: 0 0 330px; width: 330px; min-width: 0;/m);
   });
+  it("top and bottom bars share their height and line colour across columns (0.9.4)", () => {
+    const base = read("styles/base.css"), docs = read("pages/documents/documents.css"), write = read("pages/documents/write/write.css");
+    expect(base).toMatch(/--head-h: 72px; --foot-h: 64px;/);
+    expect(base).toMatch(/^\.sidebar-footer \{[^}]*height: var\(--foot-h\)[^}]*border-top: 1px solid var\(--border\)/m);
+    expect(docs).toMatch(/^\.doc-drop-hint \{[^}]*height: var\(--foot-h\)[^}]*border-top: 1px solid var\(--border\)/m);
+    expect(write).toMatch(/^\.write-pane \.doc-head \{ height: var\(--head-h\);/m);
+  });
   it("a document's chips wrap before its title is cut short (0.9.1)", () => {
     const docs = read("pages/documents/documents.css");
     expect(docs).toMatch(/^\.doc-head-title \{[^}]*flex-wrap: wrap/m);

@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-03
+
+### Fixed
+- **Lines meet across columns**: the menu's footer and the documents list's footer are one height (`--foot-h`, 64 px) with the same line colour, and the editor's header is as high as the list's header beside it (`--head-h`, its facts on one line). Checked by the end-to-end tests (positions and colours).
+- The hint under the documents list is shorter (the accepted file types are in Add document › Upload files).
+
 ## [0.9.3] - 2026-12-03
 
 Security pass before a penetration test (`docs/security/review-v0.9.3.md`).
