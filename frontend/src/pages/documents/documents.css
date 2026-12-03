@@ -65,7 +65,7 @@
 .doc-actions { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .doc-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .doc-head .doc-back { display: none; }
-.doc-title { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: min(100%, 280px); max-width: 100%; }
+.doc-title { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; } /* the line wraps the chips first; a short title keeps its chips next to it (0.9.2) */
 .doc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .doc-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.8; }
 .doc-status.ok i { background: var(--ok); }

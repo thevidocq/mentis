@@ -36,3 +36,13 @@ describe("leave guard (0.9.1)", () => {
     expect(click("in")).toBeNull();     // no guard: nothing is stopped
   });
 });
+
+// 0.9.1 lab test: the customer selector changed the customer through a guarded call but moved the
+// page right after, unguarded, so the editor closed without asking. The whole move is guarded.
+describe("customer selector", () => {
+  it("guards the whole move, customer and page", async () => {
+    const { readFileSync } = await import("node:fs");
+    const app = readFileSync(`${process.cwd()}/src/App.tsx`, "utf8");  // jsdom file: no file:// import.meta.url
+    expect(app).toMatch(/onSelect=\{\(id\) => guardLeave\(\(\) => \{ select\(id\); navigate\(/);
+  });
+});

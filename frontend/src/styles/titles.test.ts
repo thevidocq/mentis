@@ -64,6 +64,7 @@ describe("titles", () => {
   it("a document's chips wrap before its title is cut short (0.9.1)", () => {
     const docs = read("pages/documents/documents.css");
     expect(docs).toMatch(/^\.doc-head-title \{[^}]*flex-wrap: wrap/m);
-    expect(docs).toMatch(/^\.doc-title \{[^}]*min-width: min\(100%, 280px\)/m);
+    // 0.9.2: no minimum width, or a short title pushed its chips far away; wrapping is enough.
+    expect(docs).toMatch(/^\.doc-title \{[^}]*min-width: 0; max-width: 100%;/m);
   });
 });

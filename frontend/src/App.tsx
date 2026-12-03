@@ -5,6 +5,7 @@ import { homePath, useAuth } from "./auth/AuthContext";
 import { useCurrentTenant } from "./auth/currentTenant";
 import { AdminShell, PLATFORM_NAV, TENANT_NAV } from "./layouts/AdminShell";
 import { CustomerSelect } from "./components/CustomerSelect";
+import { guardLeave } from "./components/leaveGuard";
 import { Account } from "./pages/Account";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
@@ -65,7 +66,8 @@ function TenantArea() {
   const switcher = tenants.length > 1 ? (
     <CustomerSelect tenants={tenants} current={current} recent={recent}
       // Stay in the same section (Users stays Users); only a document or page of the other customer is left.
-      onSelect={(id) => { select(id); navigate(location.pathname.split("/").slice(0, 3).join("/") || "/tenant/documents"); }} />
+      // The whole move (customer and page) waits while unsaved work asks first (components/leaveGuard, 0.9.1).
+      onSelect={(id) => guardLeave(() => { select(id); navigate(location.pathname.split("/").slice(0, 3).join("/") || "/tenant/documents"); })} />
   ) : undefined;
   return (
     <AdminShell eyebrow={tenants.length > 1 ? `Tenant · ${tenants.length}` : "Tenant"} title={current?.name ?? "My customer"} titleControl={switcher} nav={TENANT_NAV}>

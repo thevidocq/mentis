@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-03
+
+Fixes found testing 0.9.1 on the lab.
+
+### Fixed
+- **Choosing another customer while writing asks first**: the selector changed the customer through the guard but then moved the page outside it, so the editor closed without asking. The whole move (customer and page) now goes through the leave guard.
+- A short document title keeps its state (Draft, Active…) next to it: 0.9.1 gave the title a minimum width that pushed the chips away; wrapping alone keeps long titles whole.
+
 ## [0.9.1] - 2026-12-03
 
 Fixes found testing 0.9.0 on the lab.
