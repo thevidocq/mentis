@@ -9,6 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [0.8.7] - 2026-12-03
 
 ### Changed
+- **Questions on their own tone again**: the question bubble is back on the raised tone it had up to 0.7.14, so it stands apart from the answer.
+- **Smaller document controls**: the "Check for changes" menu, Check now and the header buttons (download, ⋯, Approve, Reject) are 32 px with 13 px text. The menu was meant to be 32 px already, but the general 40 px input rule won over it.
 - **Sidebar button outside the border**: the round button that folds the chat list is 26 px, 5 px outside the sidebar, in the style of the "go to the latest message" button; the arrow sits at the exact centre. The chat list's scrollbar goes back to the border, so chat titles are about 14 px wider.
 
 ### Fixed

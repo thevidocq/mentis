@@ -45,4 +45,16 @@ describe("titles", () => {
     expect(base).toMatch(/::-webkit-scrollbar-track \{[^}]*background: var\(--raised\)/);
     expect(base).toMatch(/::-webkit-scrollbar-thumb \{[^}]*background: var\(--muted\)/);
   });
+  it("the document's controls share one compact size, 32 px (0.8.7)", () => {
+    const docs = read("pages/documents/documents.css");
+    // select.input: a plain "select" rule loses to base.css's 40 px ".input, select.input".
+    expect(docs).toMatch(/^\.doc-link-field select\.input \{ height: 32px;/m);
+    expect(docs).toMatch(/^\.doc-link \.btn, \.doc-actions \.btn \{ height: 32px;/m);
+    expect(docs).toMatch(/^\.doc-actions \.icon-btn \{ width: 32px; height: 32px; \}/m);
+  });
+  it("a question has its own raised tone, apart from the answer (0.8.7)", () => {
+    const chat = read("pages/chat/chat.css");
+    expect(chat).toMatch(/^\.msg-user \.bubble \{[^}]*background: var\(--raised\)/m);
+    expect(chat).not.toMatch(/\[data-theme="light"\] \.msg-user \.bubble \{ background/);
+  });
 });
