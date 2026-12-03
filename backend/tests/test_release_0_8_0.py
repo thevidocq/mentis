@@ -234,3 +234,38 @@ def test_the_step_is_shown_in_the_chat():
 def _analyst_of(sa, t):
     an = _analyst(sa)
     return an
+
+
+def test_a_short_document_found_by_the_planner_comes_whole(monkeypatch):
+    """0.9.7: a recap found slide 2 of a 3-slide deck; slides 1 and 3 (the Service Manager) followed it
+    from the search (retrieval.complete_short) but the planner kept one passage per document."""
+    first = _p(INVENTORY)
+    slide2 = _p("# Fonti log\n\n- SIEM tenant AUD-PROD", "audit_onboarding.pptx")
+    slide1 = SimpleNamespace(text="# Audit – Onboarding", document_name="audit_onboarding.pptx", heading=None,
+                             chunk_id=uuid.uuid4(), version_id=slide2.version_id, completes=slide2.chunk_id)
+    slide3 = SimpleNamespace(text="# Contatti\n\n- Service Manager: Elena Russo", document_name="audit_onboarding.pptx",
+                             heading=None, chunk_id=uuid.uuid4(), version_id=slide2.version_id, completes=slide2.chunk_id)
+    other = _p("another document", "note.md")
+    monkeypatch.setattr(llm, "call_with_failover", _Planner([["fonti log"], []]))
+    plan = search_plan.gather("recap", "", [first], {"id": "p"}, lambda q, v: [slide2, slide1, slide3, other])
+    assert plan.added == [slide2, slide1, slide3, other]
+    assert slide3.found_in_round == 1
+
+
+def test_the_rest_of_a_short_document_does_not_use_the_planner_budget(monkeypatch):
+    first = _p(INVENTORY)
+    n = iter(range(1000))
+
+    def search(q, v):
+        out = []
+        for _ in range(3):
+            p = _p(f"new {next(n)}")
+            out += [p, SimpleNamespace(text="rest", document_name=p.document_name, heading=None, chunk_id=uuid.uuid4(),
+                                       version_id=p.version_id, completes=p.chunk_id)]
+        return out
+
+    monkeypatch.setattr(llm, "call_with_failover", _Planner([["a", "b"], ["c", "d"], ["e", "f"]]))
+    plan = search_plan.gather("q", "", [first], {"id": "p"}, search)
+    found = [p for p in plan.added if not getattr(p, "completes", None)]
+    assert len(found) == search_plan.MAX_ADDED  # 8 found passages, each with the rest of its document
+    assert len(plan.added) == 2 * search_plan.MAX_ADDED

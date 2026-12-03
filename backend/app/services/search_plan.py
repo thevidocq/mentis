@@ -147,6 +147,7 @@ def gather(question: str, context: str, passages: list, cfg: dict | None, search
     t0 = time.monotonic()
     seen = {p.chunk_id for p in passages}
     searched: list[Search] = []
+    counted = 0  # passages added that count towards MAX_ADDED (not the rest of a short document)
     by_ref = {e.ref: e for e in catalog or []}
     try:
         for _ in range(MAX_ROUNDS):
@@ -165,24 +166,39 @@ def gather(question: str, context: str, passages: list, cfg: dict | None, search
                 break
             searched += queries
             plan.queries += len(queries)
-            new = []
+            new, extra = [], []
             for q in queries:
                 target = by_ref.get(q.within) if q.within else None
                 if target is not None:
                     plan.documents.append(target.name)
                 # One passage per document (result diversification): the best one, ranked by the search.
+                # A short document comes whole (retrieval.complete_short): the rest of it follows the passage
+                # taken, as in the first search (0.9.7; before, only the found slide of a 3-slide deck came).
                 docs_taken: set = set()
-                for p in search(q.query, {target.version_id} if target else None):
+                found = search(q.query, {target.version_id} if target else None)
+                taken: set = set()
+                for p in found:
                     if p.chunk_id in seen or p.version_id in docs_taken or len(docs_taken) >= PER_QUERY:
                         continue
                     seen.add(p.chunk_id)
                     docs_taken.add(p.version_id)
+                    taken.add(p.chunk_id)
                     p.found_in_round = plan.rounds
                     new.append(p)
+                for p in found:
+                    if getattr(p, "completes", None) in taken and p.chunk_id not in seen:
+                        seen.add(p.chunk_id)
+                        p.found_in_round = plan.rounds
+                        extra.append(p)
             if not new:
                 break  # nothing new: another round would read the same passages
-            plan.added += new[:MAX_ADDED - len(plan.added)]
-            if len(plan.added) >= MAX_ADDED:
+            kept = new[:MAX_ADDED - counted]
+            counted += len(kept)
+            # The rest of a short document follows its passage and does not count towards MAX_ADDED
+            # (each at most retrieval.SHORT_DOC_CHARS).
+            for p in kept:
+                plan.added += [p, *[x for x in extra if x.completes == p.chunk_id]]
+            if counted >= MAX_ADDED:
                 break
     except llm.LLMError as e:
         plan.error = str(e)[:300]

@@ -46,6 +46,7 @@ class Passage:
     keywords: bool = False  # found by its words (BM25), not only by meaning
     rerank: float | None = None  # the reranker's score (0-1), when it read this passage
     found_in_round: int | None = None  # added by the search planner, in that round (services/search_plan)
+    completes: uuid.UUID | None = None  # the passage (chunk id) whose short document this one completes (complete_short)
 
 
 def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[Passage]:
@@ -309,7 +310,7 @@ def complete_short(db: Session, passages: list[Passage]) -> list[Passage]:
             out.append(Passage(score=p.score, tenant_id=p.tenant_id, tenant_name=p.tenant_name, is_general=p.is_general,
                                document_id=p.document_id, document_name=p.document_name, version_id=p.version_id,
                                version=p.version, page_index=c.page_index, page_label=label or f"Page {c.page_index}",
-                               heading=c.heading, text=c.text, chunk_id=c.id))
+                               heading=c.heading, text=c.text, chunk_id=c.id, completes=p.chunk_id))
     return out
 
 
