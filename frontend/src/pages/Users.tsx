@@ -91,7 +91,9 @@ export function Users() {
         {error && <div className="error">{error}</div>}
         {notice && <div className="notice">{notice}</div>}
         <div className="table-wrap">
-          <table>
+          {/* The users and the invitations tables share their columns, so they line up. */}
+          <table className="aligned">
+            <colgroup><col style={{ width: "24%" }} /><col style={{ width: "14%" }} /><col /><col style={{ width: "18%" }} /><col style={{ width: 230 }} /></colgroup>
             <thead><tr><th>Name</th><th>Role</th><th>Scope</th><th>Status</th><th style={{ textAlign: "right" }}>Actions</th></tr></thead>
             <tbody>
               {users.map((u) => (
@@ -129,7 +131,8 @@ export function Users() {
 
         {invites.length > 0 && (
           <div className="table-wrap">
-            <table>
+            <table className="aligned">
+              <colgroup><col style={{ width: "24%" }} /><col style={{ width: "14%" }} /><col /><col style={{ width: "18%" }} /><col style={{ width: 230 }} /></colgroup>
               <thead><tr><th>Pending invitation</th><th>Role</th><th>Scope</th><th>Expires</th><th style={{ textAlign: "right" }}>Actions</th></tr></thead>
               <tbody>
                 {invites.map((i) => (
