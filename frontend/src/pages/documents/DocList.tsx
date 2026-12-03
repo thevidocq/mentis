@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { DocDraft, DocSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { Modal } from "../../components/Modal";
-import { docTitle, isBusy, unitText } from "./status";
+import { docTitle, isBusy, sizeText, unitText, versionState } from "./status";
 
 type Filter = "all" | "in_use" | "review";
 
@@ -24,6 +24,30 @@ function meta(d: DocSummary): string {
   return d.latest.id !== d.active.id ? `v${v.version} in use · v${d.latest.version} new` : `v${v.version}${pages}`;
 }
 
+/** The table's cells (0.9.5): version, size and state apart, as the list's meta line puts them together on phones. */
+function versionText(d: DocSummary): string {
+  const v = d.active ?? d.latest;
+  return d.active && d.latest.id !== d.active.id ? `v${v.version} in use · v${d.latest.version} new` : `v${v.version}`;
+}
+function sizeCell(d: DocSummary): string {
+  const v = d.active ?? d.latest;
+  return v.stats?.pages ? unitText(v.file_type, v.stats.pages) : sizeText(v.size_bytes);
+}
+function stateCell(d: DocSummary): { label: string; tone: string } {
+  const a = attention(d);
+  if (a) return a;
+  if (d.active) return { label: "In use", tone: "ok" };
+  return { label: versionState(d.latest).label, tone: "" };
+}
+const dayText = (iso: string) => new Date(iso).toLocaleDateString();
+
+/** Documents in the order the list shows them with no search or filter: Needs attention, In use, Not in use, each by name
+ * (a document page's previous and next, 0.9.5). */
+export function listOrder(docs: DocSummary[]): DocSummary[] {
+  const sorted = [...docs].sort((a, b) => a.name.localeCompare(b.name));
+  return [...sorted.filter((d) => attention(d)), ...sorted.filter((d) => !attention(d) && d.active), ...sorted.filter((d) => !attention(d) && !d.active)];
+}
+
 /** A version that can be approved or rejected from the list: read, and waiting for approval. */
 export const waiting = (d: DocSummary) => d.latest.approval === "pending" && d.latest.status === "ready";
 
@@ -34,10 +58,11 @@ export type BulkAction = "approve" | "reject" | "retry" | "delete";
 /** The list keeps its shape while it loads and while statuses change (no jump under the pointer):
  * search and filters are there from the start, and every row of "Needs attention" keeps room for
  * its checkbox, so a row that becomes selectable (processed, failed) or stops being so stays put. */
-export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading = false, drafts = [], onDraft }: {
-  docs: DocSummary[]; selected: string | null; onSelect: (id: string) => void; onOverview: () => void;
+export function DocList({ docs, selected, onSelect, onBulk, loading = false, drafts = [], onDraft, toolbarEnd }: {
+  docs: DocSummary[]; selected: string | null; onSelect: (id: string) => void;
   onBulk?: (action: BulkAction, versionIds: string[]) => Promise<void>; loading?: boolean;
   drafts?: DocDraft[]; onDraft?: (id: string) => void;   // new documents being written (0.9.0)
+  toolbarEnd?: ReactNode;                          // at the end of the search and filters row (0.9.5)
 }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<string>("");  // "" all, "-" none, else that category
@@ -92,6 +117,7 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
 
   return (
     <>
+      <div className="doc-toolbar">
       <label className="doc-search">
         <Icon name="search" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search documents" aria-label="Search documents" />
@@ -111,24 +137,29 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
           </select>
         </label>
       )}
-      <div className="doc-items">
-        {(loading || docs.length > 0) && (
-          <button className={`doc-item doc-overview-link${selected ? "" : " on"}`} aria-current={!selected} onClick={onOverview}>
-            <Icon name="bars" /><span className="doc-item-text"><span className="doc-item-name">Overview</span></span>
-          </button>
-        )}
+      {toolbarEnd}
+      </div>
+      <div className="doc-items" role="table" aria-label="Documents">
+        <div className="doc-thead" role="row">
+          <span role="columnheader">Name</span><span role="columnheader">Category</span><span role="columnheader">State</span>
+          <span role="columnheader">Version</span><span role="columnheader">Size</span><span role="columnheader">Updated</span>
+        </div>
         {shownDrafts.length > 0 && (
           <section aria-label="Drafts">
             <div className="doc-group">Drafts</div>
             {shownDrafts.map((d) => (
               <div key={d.id} className="doc-row">
                 <button className={`doc-item${d.id === selected ? " on" : ""}`} aria-current={d.id === selected} onClick={() => onDraft?.(d.id)}>
-                  <Icon name="pencil" />
+                  <span className="doc-item-main"><Icon name="pencil" />
                   <span className="doc-item-text">
                     <span className="doc-item-name">{d.title || "Untitled"}</span>
                     <span className="doc-item-meta">{[d.category, `saved ${new Date(d.updated_at).toLocaleDateString()}`].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  <span className="doc-badge warn">Draft</span>
+                  </span></span>
+                  <span className="doc-cell">{d.category ?? "—"}</span>
+                  <span className="doc-cell"><span className="doc-badge warn">Draft</span></span>
+                  <span className="doc-cell">—</span><span className="doc-cell">—</span>
+                  <span className="doc-cell">{dayText(d.updated_at)}</span>
+                  <span className="doc-badge warn doc-badge-phone">Draft</span>
                 </button>
               </div>
             ))}
@@ -181,12 +212,17 @@ export function DocList({ docs, selected, onSelect, onOverview, onBulk, loading 
                       onChange={() => toggle(d.latest.id)} />
                   )}
                   <button className={`doc-item${d.id === selected ? " on" : ""}`} aria-current={d.id === selected} onClick={() => onSelect(d.id)}>
-                    <Icon name={d.link ? "link" : d.authored ? "pencil" : "file"} />
+                    <span className="doc-item-main"><Icon name={d.link ? "link" : d.authored ? "pencil" : "file"} />
                     <span className="doc-item-text">
                       <span className="doc-item-name">{docTitle(d)}</span>
                       <span className="doc-item-meta">{d.category ? `${d.category} · ${meta(d)}` : meta(d)}</span>
-                    </span>
-                    {a && <span className={`doc-badge ${a.tone}`}>{a.label}</span>}
+                    </span></span>
+                    <span className="doc-cell">{d.category ?? "—"}</span>
+                    <span className="doc-cell"><span className={`doc-badge ${stateCell(d).tone}`}>{stateCell(d).label}</span></span>
+                    <span className="doc-cell">{versionText(d)}</span>
+                    <span className="doc-cell">{sizeCell(d)}</span>
+                    <span className="doc-cell">{dayText(d.latest.uploaded_at)}</span>
+                    {a && <span className={`doc-badge ${a.tone} doc-badge-phone`}>{a.label}</span>}
                   </button>
                 </div>
               );

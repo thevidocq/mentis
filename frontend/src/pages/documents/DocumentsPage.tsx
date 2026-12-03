@@ -8,10 +8,10 @@ import { AddDocumentMenu } from "./AddDocumentMenu";
 import { AddLinkDialog } from "./AddLinkDialog";
 import { DocDetail } from "./DocDetail";
 import { DownloadMenu } from "./DownloadMenu";
-import { DocList, type BulkAction } from "./DocList";
+import { DocList, listOrder, type BulkAction } from "./DocList";
 import { DocOverview } from "./DocOverview";
 import { createMoves } from "./moves";
-import { isBusy } from "./status";
+import { docTitle, isBusy } from "./status";
 import { FormPicker } from "./write/FormPicker";
 import type { WriteTarget } from "./write/WritePane";
 
@@ -29,7 +29,7 @@ interface Props {
   general?: boolean;    // the General Knowledge Base
 }
 
-/** Document browser: the list on the left, the selected document on the right. */
+/** Documents, one page (0.9.5): one bar on top; below it the overview and the list, or the open document or the editor at full width. */
 export function DocumentsPage({ tenantId, title, scopeName = "this customer", general = false }: Props) {
   const base = `/tenants/${tenantId}/documents`;
   const [docs, setDocs] = useState<DocSummary[] | null>(null);
@@ -163,54 +163,104 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
     if (e.dataTransfer.files.length) void upload(Array.from(e.dataTransfer.files));
   }
 
+  // One page (0.9.5): the documents (overview, list) or, full width, the open document or the editor, under one bar.
+  const order = useMemo(() => listOrder(docs ?? []), [docs]);
+  const at = doc ? order.findIndex((d) => d.id === doc.id) : -1;
+  const prev = at > 0 ? order[at - 1] : null;
+  const next = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
+  const away = !!(target || doc);   // the list stays mounted (search, filters, selections kept) and hidden
+  const writingTitle = target?.kind === "edit" ? docTitle(doc ?? { name: "Document" }) : target ? "Write a new document" : "";
+
   return (
-    // Phones show the list or the document: a ?doc= that is not (or no longer) in the list keeps the list visible.
-    <div className={`docs-browser${target || (wanted && (!docs || doc)) ? " has-selection" : ""}`}>
-      <aside className="doc-list" aria-label="Documents"
-        data-drag={dragging} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
-        <header className="doc-list-head">
-          <h1>{title} {docs && <span className="muted">{docs.length}</span>}</h1>
-          {!!docs?.length && (
-            <DownloadMenu label="All" compact title="Download every document in use (ZIP)" onError={(m) => setExportError(m)}
-              paths={{ original: `${base}/export?format=original`, md: `${base}/export?format=md`, json: `${base}/export?format=json` }} />
+    <div className={`docs-page${away ? " has-selection" : ""}`}>
+      <header className="docs-bar">
+        {away ? (
+          <>
+            <nav className="docs-crumbs" aria-label="Breadcrumb">
+              <button type="button" className="docs-crumb-home" onClick={() => go(null)}><Icon name="chevronLeft" size={16} />{title}</button>
+              {target ? <><span className="docs-crumb-sep">/</span><span className="docs-crumb-here">{writingTitle}</span></>
+                : doc && <>
+                  {doc.category && <><span className="docs-crumb-sep">/</span><span className="muted">{doc.category}</span></>}
+                  <span className="docs-crumb-sep">/</span><span className="docs-crumb-here">{docTitle(doc)}</span>
+                </>}
+            </nav>
+            {doc && !target && at >= 0 && (
+              <div className="docs-step">
+                <button type="button" className="icon-btn" aria-label="Previous document" disabled={!prev} onClick={() => prev && go(prev.id)}><Icon name="chevronLeft" size={16} /></button>
+                <span className="muted small">{at + 1} of {order.length}</span>
+                <button type="button" className="icon-btn" aria-label="Next document" disabled={!next} onClick={() => next && go(next.id)}><Icon name="chevronRight" size={16} /></button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <h1>{title} {docs && <span className="muted">{docs.length}</span>}</h1>
+            <div className="docs-bar-actions">
+              {!!docs?.length && (
+                <DownloadMenu label="All" compact title="Download every document in use (ZIP)" onError={(m) => setExportError(m)}
+                  paths={{ original: `${base}/export?format=original`, md: `${base}/export?format=md`, json: `${base}/export?format=json` }} />
+              )}
+              <AddDocumentMenu onUpload={() => guardLeave(() => input.current?.click())} onLink={() => guardLeave(() => setAdding(true))}
+                onWrite={() => guardLeave(() => setPicking(true))} />
+            </div>
+          </>
+        )}
+        <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => {
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          e.target.value = "";
+          if (files.length) void upload(files);
+        }} />
+      </header>
+
+      {(uploads.length > 0 || loadError || exportError || bulkNote) && (
+        <div className="docs-notices">
+          {uploads.length > 0 && (
+            <div className="doc-uploads">
+              {uploads.map((u, i) => (
+                <div key={i} className="doc-upload">
+                  <span style={{ color: u.error ? "var(--danger)" : u.done ? "var(--ok)" : "var(--muted)", display: "flex" }}><Icon name={u.error ? "alert" : u.done ? "check" : "clock"} size={14} /></span>
+                  <span className="doc-upload-name">{u.name}</span>
+                  <span className={u.error ? "error" : "muted"}>{u.error ?? (u.done ? "processing" : "uploading…")}</span>
+                </div>
+              ))}
+            </div>
           )}
-          <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => {
-            const files = e.target.files ? Array.from(e.target.files) : [];
-            e.target.value = "";
-            if (files.length) void upload(files);
-          }} />
-        </header>
-        <div className="doc-add">
-          <AddDocumentMenu onUpload={() => guardLeave(() => input.current?.click())} onLink={() => guardLeave(() => setAdding(true))}
-            onWrite={() => guardLeave(() => setPicking(true))} />
+          {loadError && <div className="error doc-error" role="alert">{loadError}</div>}
+          {exportError && <div className="error doc-error" role="alert">{exportError}</div>}
+          {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
         </div>
+      )}
+
+      <div className="docs-home" hidden={away} aria-label="Documents"
+        data-drag={dragging} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
         {general && (
           <div className="doc-note" role="note" title="These documents are used in the answers of every customer. Never put customer names, contacts, systems or other customer context here. Every new version needs approval.">
             <Icon name="book" size={14} /><span><strong>General knowledge only</strong>: playbooks and best practices for every customer, never customer context. New versions need approval.</span>
           </div>
         )}
-        {uploads.length > 0 && (
-          <div className="doc-uploads">
-            {uploads.map((u, i) => (
-              <div key={i} className="doc-upload">
-                <span style={{ color: u.error ? "var(--danger)" : u.done ? "var(--ok)" : "var(--muted)", display: "flex" }}><Icon name={u.error ? "alert" : u.done ? "check" : "clock"} size={14} /></span>
-                <span className="doc-upload-name">{u.name}</span>
-                <span className={u.error ? "error" : "muted"}>{u.error ?? (u.done ? "processing" : "uploading…")}</span>
-              </div>
-            ))}
+        {docs && docs.length === 0 && !drafts.some((d) => !d.document_id) ? (
+          <div className="doc-pad doc-notready">
+            <Icon name="upload" size={26} />
+            <p><strong>Add the first document</strong><br /><span className="muted">Upload PDF, Word, Excel, PowerPoint, Markdown, JSON, CSV, YAML or pictures, add a web page, or write the document here: procedures, escalation matrices, runbooks, detection rules. Macro-enabled or password-protected files are refused.</span></p>
+            <div className="row" style={{ gap: 8, justifyContent: "center" }}>
+              <AddDocumentMenu onUpload={() => input.current?.click()} onLink={() => setAdding(true)} onWrite={() => setPicking(true)} />
+            </div>
           </div>
+        ) : (
+          <DocOverview base={base} scope={title === "Documents" ? scopeName : title} refreshKey={refreshKey} onOpen={(id) => select(id)}>
+            {(docs || !loadError) && (
+              <section className="doc-list" aria-label="Documents">
+                <DocList docs={docs ?? []} loading={!docs}
+                  selected={target ? (target.kind === "draft" ? target.id : target.kind === "edit" ? target.docId : null) : doc?.id ?? null}
+                  onSelect={(id) => go(id)} onBulk={bulk}
+                  drafts={drafts.filter((d) => !d.document_id)} onDraft={(id) => startWriting({ kind: "draft", id })}
+                  toolbarEnd={<span className="doc-drop-hint muted small">Drop files here · the same name adds a new version</span>} />
+              </section>
+            )}
+          </DocOverview>
         )}
-        {loadError && <div className="error doc-error" role="alert">{loadError}</div>}
-        {exportError && <div className="error doc-error" role="alert">{exportError}</div>}
-        {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
-        {(docs || !loadError) && (
-          <DocList docs={docs ?? []} loading={!docs}
-            selected={target ? (target.kind === "draft" ? target.id : target.kind === "edit" ? target.docId : null) : doc?.id ?? null}
-            onSelect={(id) => go(id)} onOverview={() => go(null)} onBulk={bulk}
-            drafts={drafts.filter((d) => !d.document_id)} onDraft={(id) => startWriting({ kind: "draft", id })} />
-        )}
-        <div className="doc-drop-hint muted small">Drop files here · the same name adds a new version</div>
-      </aside>
+      </div>
+
       {target ? (
         <Suspense fallback={<section className="doc-detail"><div className="doc-pad muted">Loading the editor…</div></section>}>
           <WritePane key={JSON.stringify(target)} base={base} scope={title === "Documents" ? scopeName : title} target={target} onDone={(p) => void doneWriting(p)}
@@ -220,21 +270,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
         <DocDetail key={doc.id} base={base} doc={doc} refreshKey={refreshKey} onChanged={() => void load()}
           onDeleted={() => { select(null); void load(); }} onBack={() => select(null)}
           onNewVersion={(f, id) => void upload([f], id)} onEdit={() => startWriting({ kind: "edit", docId: doc.id })} />
-      ) : docs && docs.length > 0 ? (
-        <DocOverview base={base} scope={title === "Documents" ? scopeName : title} refreshKey={refreshKey} onOpen={(id) => select(id)} />
-      ) : (
-        <section className="doc-detail doc-placeholder">
-          {docs && docs.length === 0 && (
-            <div className="doc-pad doc-notready">
-              <Icon name="upload" size={26} />
-              <p><strong>Add the first document</strong><br /><span className="muted">Upload PDF, Word, Excel, PowerPoint, Markdown, JSON, CSV, YAML or pictures, add a web page, or write the document here: procedures, escalation matrices, runbooks, detection rules. Macro-enabled or password-protected files are refused.</span></p>
-              <div className="row" style={{ gap: 8, justifyContent: "center" }}>
-                <AddDocumentMenu onUpload={() => input.current?.click()} onLink={() => setAdding(true)} onWrite={() => setPicking(true)} />
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+      ) : null}
       {picking && (
         <FormPicker onClose={() => setPicking(false)} onPick={(form) => { setPicking(false); startWriting({ kind: "new", form }); }} />
       )}

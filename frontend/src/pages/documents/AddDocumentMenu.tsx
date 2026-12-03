@@ -26,7 +26,7 @@ export function AddDocumentMenu({ onUpload, onLink, onWrite }: { onUpload: () =>
       </button>
       {open && (
         <div className="menu menu-left" role="menu" onClick={(e) => e.stopPropagation()}>
-          {item("upload", "Upload files", "PDF, Word, Excel, Markdown… or drop them on the list", onUpload)}
+          {item("upload", "Upload files", "PDF, Word, Excel, Markdown… or drop them on the page", onUpload)}
           {item("link", "Add from link", "A web page, checked for changes", onLink)}
           {item("pencil", "Write a new document", "Title, category and content, in Mentis", onWrite)}
         </div>

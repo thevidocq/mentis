@@ -4,17 +4,19 @@ Upload your customer's procedures, escalation matrices, runbooks and playbooks. 
 
 ## The page
 
-**Documents** works like a document manager:
+**Documents** is one page under one bar: the bar has the page title with the number of documents, **All** (download) and **Add document** (upload, link, or write one in Mentis).
 
-- **On the left, the list.** **Add document** at the top (upload, link, or write one in Mentis). Search by name, and filter **All**, **In use** or **To review**; when documents have a category, a second filter shows one category (or those without one). Documents that need you (**Failed**, **To approve**, **Processing**) are grouped at the top under *Needs attention*; then *In use*, then *Not in use*. Documents being written and not published yet are at the top under *Drafts*. A document written in Mentis has a pencil icon and is listed by its title; its category is shown before the version. The list keeps its place while documents are processed: rows under *Needs attention* keep room for their checkbox, so nothing moves under the pointer when a status changes.
-- **On the right, the Overview** when you open the page (or select **Overview** at the top of the list): documents in use, pages read (and how many with OCR), passages searchable, questions asked in chats on this customer in the last 30 days and how many found nothing; what needs attention, with a direct **Retry** or **Review**; content in use by file type, last indexed, oldest in use, pages to check; recent uploads and approvals. Select any line to open that document.
-- **On the right, the selected document**, once you select one. Its name and state with a line of facts (type, size, pages, how it was read, date), the actions, the **Read from a link** panel for documents added from a link, and four tabs: **Preview**, **Text read**, **Versions**, **Test a question**.
+- **Overview**, at the top: documents in use, pages read (and how many with OCR), passages searchable, questions asked in chats on this customer in the last 30 days and how many found nothing.
+- **The documents**, as a table: name, category, state, version, size and date of the last upload. Search by name, and filter **All**, **In use** or **To review**; when documents have a category, a second filter shows one category (or those without one). Documents being written and not published yet are at the top under *Drafts*; then documents that need you (**Failed**, **To approve**, **Processing**) under *Needs attention*; then *In use*, then *Not in use*. A document written in Mentis has a pencil icon and is listed by its title. The table keeps its place while documents are processed: rows under *Needs attention* keep room for their checkbox, so nothing moves under the pointer when a status changes.
+- **Below the table**: what needs attention, with a direct **Retry** or **Review**; content in use by file type, last indexed, oldest in use, pages to check; recent uploads and approvals. Select any line to open that document.
 
-On a phone the list fills the screen; tap a document to open it, **‹** to go back.
+**A document opens on the whole page.** The bar shows where you are (**‹ Documents / category / name**: select **Documents** to go back to the table, which keeps your search and filters) and **‹ 2 of 24 ›** to open the previous or next document in the table's order. Below: its name and state with a line of facts (type, size, pages, how it was read, date), the actions, the **Read from a link** panel for documents added from a link, and four tabs: **Preview**, **Text read**, **Versions**, **Test a question**. Writing or editing a document also takes the whole page.
+
+On a phone the page shows the table only (no overview); tap a document to open it, **‹ Documents** to go back.
 
 ## Upload
 
-Select **Add document › Upload files** above the list, or drop files on the list. You can upload several files at once; a single new document opens when it is uploaded.
+Select **Add document › Upload files**, or drop files on the table. You can upload several files at once; a single new document opens when it is uploaded.
 
 Accepted: **PDF, DOCX, PPTX, XLSX, Markdown (.md, .markdown), plain text (.txt, read like Markdown), JSON, CSV, TSV, YAML (.yaml, .yml) and pictures (PNG, .jpg, .jpeg)**, up to 50 MB each. Empty files are refused.
 
@@ -57,7 +59,7 @@ What cannot be read: pages that need a sign-in, and pages that show their text o
 1. Choose a **form** to start from: **Blank**, **Procedure** (purpose and numbered steps), **FAQ** (questions and answers), **Checklist**, **Contacts** (a table of names, roles, phones) or **Reference table**. The form only gives a first outline: you can change everything.
 2. Give it a **title** (it is the document's name, unique for the customer) and, if you like, a **category** (pick one already used or type a new one).
 3. Write the **content**. The toolbar formats it: headings (H2, H3), bold, italic, bulleted and numbered lists (Tab indents an item), quote, code block, link (http, https or mailto: other kinds of link keep only their text, for safety), table (with buttons to add or remove rows and columns while you are in it), undo and redo. What you see is what Mentis reads.
-4. If you select something else (another document, Overview, a menu, another customer) with changes not saved, Mentis asks **Leave without saving?** first: **Keep writing** goes back to the editor. **Save draft** keeps it for later: it is listed under *Drafts* and is **never used in answers**. **Discard draft** deletes it.
+4. If you select something else (another document, **Documents** in the bar, a menu, another customer) with changes not saved, Mentis asks **Leave without saving?** first: **Keep writing** goes back to the editor. **Save draft** keeps it for later: it is listed under *Drafts* and is **never used in answers**. **Discard draft** deletes it.
 5. **Publish v1** creates the document. It is read and indexed like an upload of a Markdown file, and approved first if your customer requires approval.
 
 To change it later, open it and select **Edit** (or **⋯ › Edit**). The editor opens with the version in use; the version in use stays until you **Publish** the next one (v2, v3…), with an optional **What changed** note shown in Versions. A change to the title renames the document. Every earlier version stays in **Versions**, where you can view, download or restore it: restoring makes it the version in use again, and the history is never lost. If you **Save draft** while editing, the document shows **Continue draft** instead of **Edit** until you publish or discard it. Publishing content identical to the version in use is refused (*Nothing has changed*).
@@ -83,7 +85,7 @@ Warnings about how the file was read (for example *only the first 5,000 rows wer
 
 ## Download all
 
-**All** (download icon) at the top of the list downloads a ZIP with every document **in use** of the customer, in the format you pick: originals, Markdown or JSON. A `manifest.json` in the ZIP lists the files, their versions and how many documents were left out (waiting for approval, not read yet, or failed). Each ZIP is limited to 300 MB of content in every format (set by the administrator), and one ZIP is prepared at a time: if another one is being prepared, try again in a minute. Every download is in the audit log.
+**All** (download icon) in the bar downloads a ZIP with every document **in use** of the customer, in the format you pick: originals, Markdown or JSON. A `manifest.json` in the ZIP lists the files, their versions and how many documents were left out (waiting for approval, not read yet, or failed). Each ZIP is limited to 300 MB of content in every format (set by the administrator), and one ZIP is prepared at a time: if another one is being prepared, try again in a minute. Every download is in the audit log.
 
 ## Versions
 

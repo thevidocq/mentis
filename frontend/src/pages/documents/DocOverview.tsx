@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { api, errorText } from "../../api/client";
 import { Icon } from "../../components/Icon";
 import { dateText } from "./status";
@@ -38,8 +38,8 @@ function ago(iso: string): string {
   return months < 18 ? `${months} months` : `${Math.round(days / 365)} years`;
 }
 
-/** First view of Documents: what answers can use today, what needs attention, recent changes. */
-export function DocOverview({ base, scope, refreshKey, onOpen }: { base: string; scope: string; refreshKey: number; onOpen: (id: string) => void }) {
+/** First view of Documents: what answers can use today, the documents (`children`, the list, 0.9.5), what needs attention, recent changes. */
+export function DocOverview({ base, scope, refreshKey, onOpen, children }: { base: string; scope: string; refreshKey: number; onOpen: (id: string) => void; children?: ReactNode }) {
   const [o, setO] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -58,12 +58,11 @@ export function DocOverview({ base, scope, refreshKey, onOpen }: { base: string;
   const asked = q ? q.answered + q.not_found + q.errors : 0;
 
   return (
-    <section className="doc-detail doc-overview" aria-label="Overview">
-      <header className="doc-head"><h2 className="doc-title">Overview</h2><span className="muted small">{scope} · what answers can use today</span></header>
-      <div className="doc-main">
-        <div className="ov-body">
+    <div className="ov-body">
           {error && <div className="error" role="alert">{error}</div>}
-          {o && <>
+          {o && (
+            <section className="ov-top" aria-label="Overview">
+            <div className="ov-scope muted small">{scope} · what answers can use today</div>
             <div className="ov-kpis">
               <div className="ov-kpi"><div className="ov-n">{n(o.in_use)}</div><div className="ov-l">documents in use</div>
                 <div className="ov-s">{n(o.documents)} total{o.needs_attention ? ` · ${o.needs_attention} need attention` : ""}</div></div>
@@ -79,7 +78,12 @@ export function DocOverview({ base, scope, refreshKey, onOpen }: { base: string;
                   <div className="ov-s">low OCR, without text or truncated</div></div>
               )}
             </div>
+            </section>
+          )}
 
+          {children}
+
+          {o && <>
             <div className="ov-cols">
               <div className="ov-panel">
                 <div className="ov-ph">Needs attention<span>{o.attention.length}</span></div>
@@ -124,8 +128,6 @@ export function DocOverview({ base, scope, refreshKey, onOpen }: { base: string;
               })}
             </div>
           </>}
-        </div>
-      </div>
-    </section>
+    </div>
   );
 }
