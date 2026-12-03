@@ -88,7 +88,10 @@
 .doc-link-field > span { font-size: 11.5px; color: var(--muted); }
 .doc-link-field strong { font-weight: 500; }
 .doc-link-field strong.fail { color: var(--danger); }
-.doc-link-field select { height: 32px; padding: 0 8px; font-size: 12.5px; }
+.doc-link-field select.input { height: 32px; padding: 0 8px; font-size: 13px; } /* select.input: base.css's 40 px input rule has the same weight and came later (0.8.7) */
+/* One compact size for the document's controls: link panel select and button, header actions, all 32 px (0.8.7). */
+.doc-link .btn, .doc-actions .btn { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
+.doc-actions .icon-btn { width: 32px; height: 32px; }
 .doc-link-error { flex: 1 1 100%; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--danger); }
 .doc-link-error svg { margin-top: 2px; flex: 0 0 auto; }
 .doc-banner { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; margin: 0 24px 10px 28px; font-size: 12.5px; }
@@ -132,6 +135,7 @@
   .doc-actions { flex: 1 1 100%; justify-content: flex-end; flex-wrap: wrap; }
   .doc-facts { font-size: 12px; }
   .doc-link, .doc-banner { margin-left: 12px; margin-right: 12px; }
+  .doc-link-field select.input { font-size: 16px; } /* no zoom on focus in iOS Safari */
   .doc-head .btn { padding: 0 10px; }
   .doc-tabs { padding: 0 14px; gap: 18px; overflow-x: auto; }
   .doc-main { overflow: visible; }

@@ -32,11 +32,16 @@ describe("chat details", () => {
   it("the question box is 20 px taller than before 0.8.5", () => {
     expect(css).toMatch(/\.composer textarea \{[^}]*min-height: 44px/);
   });
-  it("the fold button is 18 px with a 10 px chevron: (18 - 2 border - 10) / 2 = 3 px on every side", () => {
-    expect(css).toMatch(/^\.sidebar-fold \{[^}]*width: 18px; height: 18px;[^}]*box-sizing: border-box/m);
-    expect(css).toMatch(/border: 1px solid var\(--border\)/);
+  it("the fold button is 26 px with a 14 px chevron: (26 - 2 border - 14) / 2 = 5 px on every side (0.8.7)", () => {
+    expect(css).toMatch(/^\.sidebar-fold \{[^}]*width: 26px; height: 26px;[^}]*box-sizing: border-box/m);
+    expect(css).toMatch(/^\.sidebar-fold \{[^}]*padding: 0;[^}]*line-height: 0/m);
     expect(css).toMatch(/display: grid; place-items: center/);
-    expect(page).toMatch(/chevronRight" : "chevronLeft"\} size=\{10\}/);
+    expect(css).toMatch(/\.sidebar-fold svg \{ display: block; \}/);
+    expect(page).toMatch(/chevronRight" : "chevronLeft"\} size=\{14\}/);
+  });
+  it("the fold button sits 5 px outside the sidebar, so the list's scrollbar stays on the edge (0.8.7)", () => {
+    expect(css).toMatch(/^\.sidebar-fold \{[^}]*left: calc\(var\(--sidebar-w\) \+ 5px\)/m);
+    expect(css).toMatch(/\.chat-history \{ margin-right: 0; \}/);
   });
   it("the answering model is in italics", () => {
     expect(css).toMatch(/^\.answer-model \{[^}]*font-style: italic/m);
@@ -60,6 +65,14 @@ describe("column", () => {
     expect(css).toMatch(/\.chat-shell \{ --chat-col: 860px; \}/);
     expect(css).toMatch(/\.chat-thread \{ max-width: calc\(var\(--chat-col\) \+ 64px\);[^}]*padding: 24px 32px 12px/);
     expect(css).toMatch(/\.composer-wrap \{[^}]*max-width: var\(--chat-col\)/);
-    expect(css).toMatch(/\.chat-bottom \{ padding: 8px 32px 14px;/);
+    expect(css).toMatch(/\.chat-bottom \{ padding: 8px calc\(32px \+ var\(--gutter, 0px\)\) 14px 32px;/);
+  });
+  // 0.8.7: the conversation's scrollbar (right side only) moved the answers 5 px left of the question box.
+  it("the box reserves the conversation's scrollbar width, so both stay centred on one axis", () => {
+    expect(css).toMatch(/\.chat-scroll \{[^}]*scrollbar-gutter: stable/);
+    expect(css).toMatch(/\.chat-bottom \{ padding: 6px calc\(10px \+ var\(--gutter, 0px\)\)/);
+    const page = readFileSync(new URL("./ChatPage.tsx", import.meta.url), "utf8");
+    expect(page).toMatch(/setGutter\(el\.offsetWidth - el\.clientWidth\)/);
+    expect(page).toMatch(/className="chat-bottom" style=\{\{ "--gutter"/);
   });
 });
