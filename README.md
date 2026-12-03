@@ -2,7 +2,7 @@
 
 Mentis is a multi-tenant AI assistant for SOC analysts. It answers questions from each customer's own documentation (procedures, escalation matrices, runbooks) and cites its sources on every answer. With `#` it also reads the customer's ticketing, EDR and identity tools (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID), read only, and links each ticket, host, alert or user it used.
 
-> Status: `0.8.0`. See [CHANGELOG](CHANGELOG.md) and [release notes](docs/releases/).
+> Status: `0.8.2`. See [CHANGELOG](CHANGELOG.md) and [release notes](docs/releases/).
 
 ![Answer with sources](docs/screenshots/chat-answer.png)
 

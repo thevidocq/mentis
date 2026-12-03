@@ -15,3 +15,16 @@ describe("modal layout", () => {
     expect(rule(".modal-body")).toMatch(/min-height: 0/);
   });
 });
+
+// Card and window titles stand apart from their content (0.8.2): the theme's raised tone, and the
+// hover of their buttons one step further so it still shows.
+describe("card and window titles", () => {
+  const css = readFileSync(new URL("../styles/base.css", import.meta.url), "utf8");
+  it("use the raised tone", () => {
+    expect(css).toMatch(/^\.card-head \{[^}]*background: var\(--raised\)/m);
+    expect(css).toMatch(/^\.modal-head \{[^}]*background: var\(--raised\)/m);
+  });
+  it("keep a visible hover on their buttons", () => {
+    expect(css).toMatch(/\.card-head \.btn:hover[^{]*\{[^}]*color-mix\(in srgb, var\(--raised\), var\(--text\) 10%\)/);
+  });
+});
