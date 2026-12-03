@@ -29,8 +29,8 @@ describe("answer scope", () => {
 describe("chat details", () => {
   const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("./ChatPage.tsx", import.meta.url), "utf8");
-  it("the question box is 50 px taller", () => {
-    expect(css).toMatch(/\.composer textarea \{[^}]*min-height: 74px/);
+  it("the question box is 20 px taller than before 0.8.5", () => {
+    expect(css).toMatch(/\.composer textarea \{[^}]*min-height: 44px/);
   });
   it("the fold button is 18 px with a 10 px chevron: (18 - 2 border - 10) / 2 = 3 px on every side", () => {
     expect(css).toMatch(/^\.sidebar-fold \{[^}]*width: 18px; height: 18px;[^}]*box-sizing: border-box/m);

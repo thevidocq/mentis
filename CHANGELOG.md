@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-03
+
+### Changed
+- **The question box is lower again**: 20 px taller than before 0.8.5 (44 px at rest) instead of 50 px; it still grows while you write.
+- README screenshots retaken on 0.8.6.
+
 ## [0.8.5] - 2026-12-03
 
 ### Changed
