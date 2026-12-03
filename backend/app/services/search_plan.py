@@ -185,10 +185,14 @@ def gather(question: str, context: str, passages: list, cfg: dict | None, search
                     taken.add(p.chunk_id)
                     p.found_in_round = plan.rounds
                     new.append(p)
+                # Every other passage of that short document in the results: the ones added to complete it and
+                # the ones the search found by themselves (0.9.8; 0.9.7 kept only the added ones).
+                whole = {p.version_id: p.chunk_id for p in new if p.chunk_id in taken and getattr(p, "whole", False)}
                 for p in found:
-                    if getattr(p, "completes", None) in taken and p.chunk_id not in seen:
+                    if p.version_id in whole and p.chunk_id not in seen:
                         seen.add(p.chunk_id)
                         p.found_in_round = plan.rounds
+                        p.completes = whole[p.version_id]
                         extra.append(p)
             if not new:
                 break  # nothing new: another round would read the same passages

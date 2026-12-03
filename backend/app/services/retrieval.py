@@ -47,6 +47,7 @@ class Passage:
     rerank: float | None = None  # the reranker's score (0-1), when it read this passage
     found_in_round: int | None = None  # added by the search planner, in that round (services/search_plan)
     completes: uuid.UUID | None = None  # the passage (chunk id) whose short document this one completes (complete_short)
+    whole: bool = False  # its document is short and comes whole (complete_short): every passage of it is kept
 
 
 def _passages(db: Session, hits, *, active_only: bool, version_id=None) -> list[Passage]:
@@ -291,6 +292,7 @@ def complete_short(db: Session, passages: list[Passage]) -> list[Passage]:
     document order. Otherwise the model sees "Turni SOC" without the contacts table of the same page
     and writes "the documentation does not give the CISO's number"."""
     seen = {p.chunk_id for p in passages}
+    by_id = {p.chunk_id: p for p in passages}
     out: list[Passage] = []
     done: set[uuid.UUID] = set()
     for p in passages:
@@ -302,15 +304,18 @@ def complete_short(db: Session, passages: list[Passage]) -> list[Passage]:
                             .order_by(Chunk.ordinal)).all()
         if len(chunks) > SHORT_DOC_CHUNKS or sum(c.chars for c in chunks) > SHORT_DOC_CHARS:
             continue
+        p.whole = True
         for c in chunks:
             if c.id in seen:
+                if c.id in by_id:
+                    by_id[c.id].whole = True  # found by the search too: still part of the whole document (0.9.8)
                 continue
             seen.add(c.id)
             label = db.scalar(select(VersionPage.label).where(VersionPage.version_id == p.version_id, VersionPage.index == c.page_index))
             out.append(Passage(score=p.score, tenant_id=p.tenant_id, tenant_name=p.tenant_name, is_general=p.is_general,
                                document_id=p.document_id, document_name=p.document_name, version_id=p.version_id,
                                version=p.version, page_index=c.page_index, page_label=label or f"Page {c.page_index}",
-                               heading=c.heading, text=c.text, chunk_id=c.id, completes=p.chunk_id))
+                               heading=c.heading, text=c.text, chunk_id=c.id, completes=p.chunk_id, whole=True))
     return out
 
 

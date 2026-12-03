@@ -83,7 +83,7 @@ One chat = one customer scope, locked at the first message; integrations (`#`) a
 - Passages go to the LLM as numbered, untrusted data blocks labelled with their customer; citation numbers not among them are dropped.
 - Each answer sits in a light frame (hairline fading from the top-left corner, faint teal trail, very light shadow); its customer is a small text line above it, not a badge; the chat header shows the customer as quiet text after the title.
 - Sources under the answer are one small button ("Sources · 1 document · 8 sections"). A click opens the **Sources panel on the right** of the chat (full screen on a phone): one block per document (version) with its cited sections in number order. The customer badge appears only when the answer mixes customers or uses General. A click on [n] opens the panel on that section.
-- The last turns of the chat are sent as context; short follow-ups also reuse the previous question and the start of the previous answer for retrieval. A short document (at most 4 passages and 4,000 characters) found by one passage is sent whole, also when the search planner finds it (since 0.9.7; the rest of it does not count towards the planner's 8 added passages).
+- The last turns of the chat are sent as context; short follow-ups also reuse the previous question and the start of the previous answer for retrieval. A short document (at most 4 passages and 4,000 characters) found by one passage is sent whole, also when the search planner finds it (since 0.9.7; since 0.9.8 also its passages the planner's search found by themselves; the rest of it does not count towards the planner's 8 added passages).
 
 **Suggested follow-ups**
 

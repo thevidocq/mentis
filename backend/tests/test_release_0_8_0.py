@@ -241,6 +241,7 @@ def test_a_short_document_found_by_the_planner_comes_whole(monkeypatch):
     from the search (retrieval.complete_short) but the planner kept one passage per document."""
     first = _p(INVENTORY)
     slide2 = _p("# Fonti log\n\n- SIEM tenant AUD-PROD", "audit_onboarding.pptx")
+    slide2.whole = True  # retrieval.complete_short marks a short document's passages
     slide1 = SimpleNamespace(text="# Audit – Onboarding", document_name="audit_onboarding.pptx", heading=None,
                              chunk_id=uuid.uuid4(), version_id=slide2.version_id, completes=slide2.chunk_id)
     slide3 = SimpleNamespace(text="# Contatti\n\n- Service Manager: Elena Russo", document_name="audit_onboarding.pptx",
@@ -260,6 +261,7 @@ def test_the_rest_of_a_short_document_does_not_use_the_planner_budget(monkeypatc
         out = []
         for _ in range(3):
             p = _p(f"new {next(n)}")
+            p.whole = True
             out += [p, SimpleNamespace(text="rest", document_name=p.document_name, heading=None, chunk_id=uuid.uuid4(),
                                        version_id=p.version_id, completes=p.chunk_id)]
         return out
@@ -269,3 +271,26 @@ def test_the_rest_of_a_short_document_does_not_use_the_planner_budget(monkeypatc
     found = [p for p in plan.added if not getattr(p, "completes", None)]
     assert len(found) == search_plan.MAX_ADDED  # 8 found passages, each with the rest of its document
     assert len(plan.added) == 2 * search_plan.MAX_ADDED
+
+
+def test_the_rest_of_a_short_document_found_by_the_search_itself_is_kept(monkeypatch):
+    """0.9.8: the search found "Turni SOC" and, ranked lower, "Referenti del cliente" of the same 3-section
+    document; complete_short had nothing to add (both already there), so 0.9.7 still dropped the second."""
+    first = _p(INVENTORY)
+    turni = _p("## Turni SOC\n\nMattino 08-14", "t3_contatti_turni.docx")
+    other = _p("another document", "note.md")
+    referenti = SimpleNamespace(text="## Referenti\n\n| Service Manager | Giulia Marino |", document_name="t3_contatti_turni.docx",
+                                heading=None, chunk_id=uuid.uuid4(), version_id=turni.version_id, whole=True)
+    turni.whole = True
+    monkeypatch.setattr(llm, "call_with_failover", _Planner([["turni SOC"], []]))
+    plan = search_plan.gather("recap", "", [first], {"id": "p"}, lambda q, v: [turni, other, referenti])
+    assert plan.added == [turni, referenti, other]
+
+
+def test_a_long_document_still_gives_one_passage_per_search(monkeypatch):
+    first = _p(INVENTORY)
+    a = _p("part a", "manuale.pdf")
+    b = SimpleNamespace(text="part b", document_name="manuale.pdf", heading=None, chunk_id=uuid.uuid4(), version_id=a.version_id)
+    monkeypatch.setattr(llm, "call_with_failover", _Planner([["manuale"], []]))
+    plan = search_plan.gather("q", "", [first], {"id": "p"}, lambda q, v: [a, b])
+    assert plan.added == [a]

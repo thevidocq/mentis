@@ -210,3 +210,14 @@ def test_documentation_statements_and_customer_names_in_prompts():
     assert '"Customer #2"' in judge.SYSTEM and '"Nordica Trasporti"' in judge.SYSTEM
     assert "not a fact of the procedure" in judge.SYSTEM
     assert "Do not count the documents" in prompts.system_prompt(followups=True, title=False)
+
+
+def test_every_passage_of_a_short_document_is_marked_whole(super_admin):
+    """0.9.8: passages of a short document the search found by themselves are marked too, so the search
+    planner keeps them with the one it takes (services/search_plan)."""
+    t = _tenant(super_admin, "Nordica")
+    _upload(super_admin, t["id"], "contacts.md", CONTACTS.encode())
+    run_jobs(super_admin)
+    hits = retrieval.search_tenants(_db(), [uuid.UUID(t["id"])], "CISO Service Manager weekend shift", limit=3)
+    assert len(hits) > 1 and all(h.whole for h in hits)
+    assert sum(1 for h in hits if h.completes is None) >= 1  # the found ones; the rest name what they complete

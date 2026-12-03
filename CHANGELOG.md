@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-03
+
+### Fixed
+- **A short document found by the search planner comes whole, also when its search found several of its passages.** After 0.9.7 a recap still got only "Turni SOC" of `t3_contatti_turni.docx` (3 passages, 775 characters): the search found the other sections by themselves, so `retrieval.complete_short` had nothing to add, and the planner's one passage per document dropped them. `complete_short` now marks every passage of a short document (`Passage.whole`), found or added, and the planner keeps them all with the one it takes (not counted towards its 8 added passages). Long documents still give one passage per search.
+- DESIGN.md; release notes in `docs/releases/v0.9.8.md`.
+
 ## [0.9.7] - 2026-12-03
 
 ### Fixed
