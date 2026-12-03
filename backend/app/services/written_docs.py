@@ -10,6 +10,7 @@ the content back without it.
 """
 
 import hashlib
+import html
 import re
 import unicodedata
 
@@ -25,6 +26,7 @@ TITLE_MAX = 150
 CATEGORY_MAX = 80
 CONTENT_MAX = 500_000          # characters of Markdown (far below the upload limit)
 FORMS = ("blank", "procedure", "faq", "checklist", "contacts", "table")
+MAX_DRAFTS = 200               # per customer: drafts are stored text, not an unbounded store (0.9.3)
 
 
 class WrittenError(ValueError):
@@ -60,10 +62,47 @@ def clean_category(raw: str | None) -> str | None:
     return category or None
 
 
+# Link destinations a written document may hold (an allowlist, as OWASP recommends): web pages and
+# e-mail. Anything else with a scheme (javascript:, data:, vbscript:, file:...) keeps its text and
+# loses the link, so a downloaded file opened elsewhere cannot run it (0.9.3). Relative links and
+# anchors have no scheme and stay.
+SAFE_SCHEMES = ("http", "https", "mailto")
+_SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.\-]*):")
+# Label: text with one level of nested brackets; destination: <...> or text with one level of
+# balanced parentheses (CommonMark), then an optional title.
+_LABEL = r"""(?:[^\[\]\\]|\\.|\[(?:[^\[\]\\]|\\.)*\])*"""
+_DEST = r"""<[^>\n]*>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))*"""
+_INLINE_LINK = re.compile(r"(!?)\[(" + _LABEL + r")\]\(\s*(" + _DEST + r""")((?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?)\s*\)""")
+_AUTOLINK = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.\-]{1,31}:[^\s<>]*)>")
+_REF_DEF = re.compile(r"^( {0,3}\[[^\]\n]+\]:[ \t]*)(<[^>\n]*>|\S+)(.*)$", re.M)
+
+
+def safe_url(url: str) -> bool:
+    """Whether a link destination is allowed, read the way a browser reads it: HTML entities decoded
+    (&#106;avascript:), whitespace and control characters inside it ignored (java\tscript:)."""
+    seen = html.unescape(url.strip("<> "))
+    seen = "".join(c for c in seen if not c.isspace() and unicodedata.category(c) not in ("Cc", "Cf"))
+    m = _SCHEME.match(seen)
+    return m is None or m.group(1).lower() in SAFE_SCHEMES
+
+
+def strip_unsafe_links(markdown: str) -> str:
+    """Inline links and images, autolinks and reference definitions whose destination is not allowed
+    keep their text only; everything else is unchanged."""
+    def inline(m: re.Match) -> str:
+        return m.group(0) if safe_url(m.group(3)) else m.group(2)
+    # Until nothing changes: a link uncovered by removing another (nested) is checked too.
+    out, before = markdown, None
+    while out != before:
+        before, out = out, _INLINE_LINK.sub(inline, out)
+    out = _AUTOLINK.sub(lambda m: m.group(0) if safe_url(m.group(1)) else m.group(1).split(":", 1)[0], out)
+    return _REF_DEF.sub(lambda m: m.group(0) if safe_url(m.group(2)) else m.group(1) + "#", out)
+
+
 def clean_content(raw: str) -> str:
     content = unicodedata.normalize("NFC", (raw or "").replace("\r\n", "\n").replace("\r", "\n"))
     content = "".join(c for c in content if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf"))
-    content = content.strip("\n")
+    content = strip_unsafe_links(content.strip("\n"))
     if len(content) > CONTENT_MAX:
         raise WrittenError(f"The document is longer than {CONTENT_MAX:,} characters.")
     return content
@@ -161,6 +200,8 @@ def save_draft(db: Session, tenant: Tenant, user_id, *, draft: DocumentDraft | N
     if draft is None and document is not None:
         draft = db.scalar(select(DocumentDraft).where(DocumentDraft.document_id == document.id))
     if draft is None:
+        if draft_count(db, tenant.id) >= MAX_DRAFTS:
+            raise WrittenError(f"This customer already has {MAX_DRAFTS} drafts: publish or discard some first.", 409)
         draft = DocumentDraft(tenant_id=tenant.id, document_id=document.id if document else None, created_by=user_id)
         db.add(draft)
     draft.title, draft.category, draft.content, draft.form = title, category, content, form

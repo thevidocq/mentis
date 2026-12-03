@@ -16,6 +16,9 @@ export function MarkdownEditor({ initial, onChange, label }: Props) {
     extensions: EXTENSIONS,
     content: initial,
     contentType: "markdown",
+    // No <style> element injected at run time: the CSP allows only the app's own stylesheets
+    // (style-src 'self'); the rules TipTap would inject are in write.css (0.9.3).
+    injectCSS: false,
     editorProps: { attributes: { class: "md-editor-body", "aria-label": label, "aria-multiline": "true", role: "textbox" } },
     onUpdate: ({ editor: e }) => onChange(e.getMarkdown()),
   });
