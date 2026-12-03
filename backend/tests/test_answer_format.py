@@ -278,3 +278,45 @@ def test_a_markdown_reply_with_field_lines_and_items_cited_once():
     # A wrong value in the uncited sentence is still caught against that passage.
     bad = reply.markdown.replace("Erodotou 42", "Erodotou 44")
     assert answer_check.level1(bad, [{"n": 1}], passages)
+
+
+# --- 0.8.7: the answer as prose and then as JSON (production, 3 Dec, Claude Haiku) ------------
+
+# The model wrote the answer as Markdown and then the same answer as a bare list of blocks, without
+# the {"blocks": ...} wrapper: the chat showed the JSON under the answer.
+PROSE_THEN_JSON = (
+    "Il jump host è **NTR-JMP01**, con IP 10.20.0.5. L'RDP diretto ai server è vietato e va usato questo host [1].\n\n"
+    "La documentazione non descrive la procedura di accesso a NTR-JMP01.\n\n"
+    '[{"type":"paragraph","sentences":[{"text":"Il jump host è **NTR-JMP01**, con IP 10.20.0.5, e l\'RDP diretto ai server '
+    'è vietato: va usato questo host.","cite":[1]}]},'
+    '{"type":"paragraph","sentences":[{"text":"Il gateway VPN è vpn.nordica-trasporti.example, porta 10443.","cite":[4]}]},'
+    '{"type":"paragraph","sentences":[{"text":"La documentazione non descrive la procedura di accesso a NTR-JMP01.","missing":true}]}]'
+)
+
+
+def test_prose_followed_by_bare_blocks_shows_the_blocks_only():
+    reply = fmt.parse(PROSE_THEN_JSON)
+    assert reply is not None and reply.blocks is not None
+    md = fmt.render(reply.blocks)
+    assert '"type"' not in md and "sentences" not in md
+    assert md.startswith("Il jump host è **NTR-JMP01**")
+    assert "[4]" in md
+    assert reply.blocks[-1].sentences[0].missing is True
+
+
+def test_bare_list_of_blocks_is_a_reply():
+    reply = fmt.parse('[{"type":"paragraph","sentences":[{"text":"Chiamare Mario Rossi.","cite":[2]}]}]')
+    assert reply is not None and fmt.render(reply.blocks) == "Chiamare Mario Rossi [2]."
+
+
+def test_reply_object_after_prose_is_read():
+    text = 'Ecco la risposta:\n{"blocks":[{"type":"paragraph","sentences":[{"text":"P1 entro 15 minuti.","cite":[2]}]}],"not_found":false,"followups":["E per P2?"]}'
+    reply = fmt.parse(text)
+    assert reply is not None and reply.followups == ["E per P2?"]
+    assert fmt.render(reply.blocks) == "P1 entro 15 minuti [2]."
+
+
+def test_plain_markdown_with_brackets_stays_markdown():
+    # Citations and a JSON example that is not a reply do not turn Markdown into blocks.
+    text = 'Usare il filtro [1]: `{"severity": "high"}` e la lista [2].'
+    assert fmt.parse(text) is None

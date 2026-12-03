@@ -79,11 +79,50 @@ def parse(text: str) -> Reply | None:
             data = json.loads(candidate, strict=False)
         except (ValueError, TypeError):
             continue
-        if isinstance(data, dict):
-            reply = _from_dict(data)
-            if reply is not None:
-                return reply
+        reply = _reply_of(data)
+        if reply is not None:
+            return reply
+    embedded = _embedded(cleaned)
+    if embedded is not None:
+        return embedded
     return _partial(cleaned)
+
+
+BLOCK_TYPES = {"paragraph", "heading", "item", "code", "table"}
+
+
+def _reply_of(data) -> Reply | None:
+    """A decoded JSON value as a reply: the object of the format, or a bare list of its blocks
+    (some models drop the {"blocks": ...} wrapper)."""
+    if isinstance(data, dict):
+        return _from_dict(data)
+    if isinstance(data, list) and data and all(isinstance(b, dict) and b.get("type") in BLOCK_TYPES for b in data):
+        return Reply(blocks=blocks_of(data))
+    return None
+
+
+def _embedded(text: str) -> Reply | None:
+    """The reply written inside other text: some models write the answer as prose and then the same
+    answer as JSON ("Il jump host è ... [{"type": "paragraph", ...}]"). Every '{' or '[' is tried as
+    the start of a complete JSON value (JSONDecoder.raw_decode, the standard way to pull a JSON value
+    out of mixed text); the longest value shaped like a reply wins and the text around it, the same
+    answer once more, is dropped (0.8.7)."""
+    dec, best, best_len, pos = json.JSONDecoder(strict=False), None, 0, 0
+    while True:
+        starts = [i for i in (text.find("{", pos), text.find("[", pos)) if i >= 0]
+        if not starts:
+            break
+        start = min(starts)
+        try:
+            data, end = dec.raw_decode(text, start)
+        except ValueError:
+            pos = start + 1
+            continue
+        reply = _reply_of(data)
+        if reply is not None and end - start > best_len:
+            best, best_len = reply, end - start
+        pos = end if reply is not None else start + 1
+    return best
 
 
 _META_LINE = re.compile(r"^\s*[_*`]*(followups|not_found|title)[_*`]*\s*[:=]\s*(.*?)\s*$", re.I)

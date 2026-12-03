@@ -8,7 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [0.8.7] - 2026-12-03
 
+### Changed
+- **Sidebar button outside the border**: the round button that folds the chat list is 26 px, 5 px outside the sidebar, in the style of the "go to the latest message" button; the arrow sits at the exact centre. The chat list's scrollbar goes back to the border, so chat titles are about 14 px wider.
+
 ### Fixed
+- **JSON under the answer**: some models (Claude Haiku in production) wrote the answer as text and then the same answer as a bare JSON list of blocks; the chat showed the JSON. The JSON reply is now found inside any text (`JSONDecoder.raw_decode` at every `{` or `[`, longest reply-shaped value) and only that is shown.
 - **Answers aligned with the question box**: the conversation's scrollbar moved answers and questions 5 px to the left of the box; the box now reserves the same width (measured), so they line up at any window size.
 
 ## [0.8.6] - 2026-12-03

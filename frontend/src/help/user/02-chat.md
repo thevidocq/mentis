@@ -113,7 +113,7 @@ Items of a list take the citation of their heading: under "If it is a true posit
 
 ## Hide the chat list
 
-On a computer, the round button with **‹** at mid-height of the chat list's right edge hides the list, so the chat takes the whole width. The same button with **›** on the left edge shows it again. Mentis remembers your choice on that device.
+On a computer, the round button with **‹** just right of the chat list, at mid-height, hides the list, so the chat takes the whole width. The same button with **›** on the left edge shows it again. Mentis remembers your choice on that device.
 
 ## On a phone
 

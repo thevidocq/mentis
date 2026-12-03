@@ -4,16 +4,19 @@
 .shell.chat-shell { --chat-bg: color-mix(in srgb, var(--bg) 72%, #000); height: 100%; flex-wrap: nowrap; position: relative; }
 [data-theme="light"] .chat-shell { --chat-bg: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
 .chat-sidebar { flex: 0 0 var(--sidebar-w); height: 100%; overflow: hidden; transition: flex-basis .2s ease, width .2s ease; }
-.chat-history { margin-right: 14px; } /* its scrollbar stays clear of the fold button on the border */
-/* The fold button: a dot at mid-height of the sidebar's border; on the left edge when it is folded. */
-.sidebar-fold { position: absolute; top: 50%; left: calc(var(--sidebar-w) - 9px); z-index: 6; width: 18px; height: 18px; padding: 0; box-sizing: border-box; line-height: 0;
-  transform: translateY(-50%); border-radius: 50%; border: 1px solid var(--border); background: var(--raised); color: var(--muted);
-  display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: left .2s ease, color .15s, background .15s; }
-.sidebar-fold:hover { color: var(--text); background: var(--border); }
+.chat-history { margin-right: 0; } /* scrollbar on the sidebar's edge: the fold button sits outside (0.8.7) */
+/* The fold button: a 26 px dot 5 px outside the sidebar, at mid-height, in the style of the "go to the latest
+   message" button; on the left edge when folded. 26 - 2 border - 14 chevron = 10: 5 px on every side, and the
+   chevron's path is centred in its 24x24 box (x 9..15, y 6..18), so the arrow sits at the exact centre (0.8.7). */
+.sidebar-fold { position: absolute; top: 50%; left: calc(var(--sidebar-w) + 5px); z-index: 6; width: 26px; height: 26px; padding: 0; box-sizing: border-box; line-height: 0;
+  transform: translateY(-50%); border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--muted);
+  display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .55); transition: left .2s ease, color .15s, background .15s; }
+.sidebar-fold:hover { color: var(--text); background: var(--raised); }
 .sidebar-fold svg { display: block; } /* no baseline gap: the chevron sits at the exact centre */
 .sidebar-fold:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
 .sidebar-folded .chat-sidebar { flex-basis: 0; width: 0; border-right: 0; }
-.sidebar-folded .sidebar-fold { left: 8px; }
+.sidebar-folded .sidebar-fold { left: 5px; }
 @media (prefers-reduced-motion: reduce) { .chat-sidebar, .sidebar-fold { transition: none; } }
 .chat-history { overflow-y: auto; min-height: 0; }
 .chat-item { position: relative; }
