@@ -87,7 +87,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
     <div className="msg-assistant answer-card">
       <div className="answer-meta">
         <span className="answer-dot" aria-hidden="true" />
-        <span>{m.tenants.join(" · ")}</span>
+        <span className="answer-scope">{m.tenants.join(" · ")}</span>
         {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
       </div>
       <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>

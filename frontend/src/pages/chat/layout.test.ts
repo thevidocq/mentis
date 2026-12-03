@@ -12,3 +12,13 @@ describe("chat layout", () => {
     expect(css).toMatch(/^\.chat-main \{[^}]*min-width: 0/m);
   });
 });
+
+// The customer named at the top of an answer was hard to see (12 px, muted): it now has the accent.
+describe("answer scope", () => {
+  const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
+  const view = readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8");
+  it("is shown in the accent, a little larger and bold", () => {
+    expect(view).toMatch(/className="answer-scope"/);
+    expect(css).toMatch(/^\.answer-scope \{[^}]*font-size: 13px[^}]*font-weight: 600[^}]*color: var\(--accent-text\)/m);
+  });
+});

@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-03
+
+### Changed
+- **The customer named at the top of each answer is easier to see**: 13 px, bold, in the theme's accent (it was 12 px and gray), with a slightly larger dot.
+- README screenshots retaken on 0.8.4.
+
 ## [0.8.3] - 2026-12-03
 
 ### Changed
