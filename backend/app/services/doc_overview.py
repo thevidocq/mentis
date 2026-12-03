@@ -17,7 +17,7 @@ from app.models import (
     VersionPage,
 )
 from app.models.base import utcnow
-from app.services import embeddings
+from app.services import embeddings, written_docs
 
 RECENT = 8
 
@@ -29,7 +29,8 @@ def _ver(v: DocumentVersion, name: str) -> dict:
 
 def build(db: Session, tenant: Tenant) -> dict:
     all_docs = db.scalars(select(Document).where(Document.tenant_id == tenant.id)).all()
-    docs = {d.id: d.name for d in all_docs}
+    # A document written in Mentis is named by its title, as in the list (0.9.1).
+    docs = {d.id: written_docs.title_of(d) if d.authored else d.name for d in all_docs}
     written = {d.id for d in all_docs if d.authored}  # written in Mentis: "Written by" (0.9.0)
     link_errors = {d.id: d.source_error for d in all_docs if d.source_url and d.source_status == "error"}
     versions = db.scalars(select(DocumentVersion).where(DocumentVersion.tenant_id == tenant.id)

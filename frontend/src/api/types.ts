@@ -138,6 +138,7 @@ export interface WrittenContent {
   category: string | null;
   content: string;
   version: number | null;
+  next_version: number;          // the number Publish gives: the highest version + 1 (0.9.1)
   draft_id: string | null;
 }
 

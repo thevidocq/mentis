@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-03
+
+Fixes found testing 0.9.0 on the lab.
+
+### Fixed
+- **Unsaved writing is never lost without asking**: while a document is being written, selecting another document, Overview, a draft, Add document, a menu link or another customer asks *Leave without saving?* first (one leave guard, `components/leaveGuard.ts`; reloading or closing the tab keeps the browser's own question).
+- **Publish shows the right number** after a restore: the highest version + 1 (from the server), not the version in use + 1.
+- A saved draft appears in the list at once, not only after closing the editor.
+- While a document is edited, the list highlights it instead of Overview.
+- A document's title is no longer cut short by its chips: they wrap to a second line.
+- The documents list keeps its width when a category filter hides long names.
+- The overview names written documents by their title, without ".md".
+- The editor's state shows *Unsaved changes* or *Draft*, and nothing before the first change.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added

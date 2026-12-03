@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, apiUpload, errorText } from "../../api/client";
 import type { DocDraft, DocSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
+import { guardLeave } from "../../components/leaveGuard";
 import { AddDocumentMenu } from "./AddDocumentMenu";
 import { AddLinkDialog } from "./AddLinkDialog";
 import { DocDetail } from "./DocDetail";
@@ -97,6 +98,8 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
   const wanted = params.get("doc");
   const doc = docs?.find((d) => d.id === wanted) ?? null;
   const select = (id: string | null) => setParams(id ? { doc: id } : {}, { replace: !id });
+  // Moving within the page while a document is being written asks first if changes are unsaved (0.9.1).
+  const go = (id: string | null) => guardLeave(() => select(id));
 
   // Writing in Mentis (0.9.0), in the address too: ?write=new&form=…, ?write=draft&draft=…, ?write=edit&doc=….
   const write = params.get("write");
@@ -107,8 +110,8 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
       : write === "draft" && writeDraft ? { kind: "draft", id: writeDraft }
         : write === "edit" && wanted ? { kind: "edit", docId: wanted } : null
   ), [write, writeForm, writeDraft, wanted]);
-  const startWriting = (t: WriteTarget) => setParams(
-    t.kind === "new" ? { write: "new", form: t.form } : t.kind === "draft" ? { write: "draft", draft: t.id } : { write: "edit", doc: t.docId });
+  const startWriting = (t: WriteTarget) => guardLeave(() => setParams(
+    t.kind === "new" ? { write: "new", form: t.form } : t.kind === "draft" ? { write: "draft", draft: t.id } : { write: "edit", doc: t.docId }));
   async function doneWriting(published: { docId?: string; versionId?: string } | null) {
     const back = target?.kind === "edit" ? target.docId : null;
     await load();
@@ -169,7 +172,8 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
           }} />
         </header>
         <div className="doc-add">
-          <AddDocumentMenu onUpload={() => input.current?.click()} onLink={() => setAdding(true)} onWrite={() => setPicking(true)} />
+          <AddDocumentMenu onUpload={() => guardLeave(() => input.current?.click())} onLink={() => guardLeave(() => setAdding(true))}
+            onWrite={() => guardLeave(() => setPicking(true))} />
         </div>
         {general && (
           <div className="doc-note" role="note" title="These documents are used in the answers of every customer. Never put customer names, contacts, systems or other customer context here. Every new version needs approval.">
@@ -191,15 +195,17 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
         {exportError && <div className="error doc-error" role="alert">{exportError}</div>}
         {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
         {(docs || !loadError) && (
-          <DocList docs={docs ?? []} loading={!docs} selected={target ? (target.kind === "draft" ? target.id : null) : doc?.id ?? null}
-            onSelect={(id) => select(id)} onOverview={() => select(null)} onBulk={bulk}
+          <DocList docs={docs ?? []} loading={!docs}
+            selected={target ? (target.kind === "draft" ? target.id : target.kind === "edit" ? target.docId : null) : doc?.id ?? null}
+            onSelect={(id) => go(id)} onOverview={() => go(null)} onBulk={bulk}
             drafts={drafts.filter((d) => !d.document_id)} onDraft={(id) => startWriting({ kind: "draft", id })} />
         )}
         <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, TXT, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
       </aside>
       {target ? (
         <Suspense fallback={<section className="doc-detail"><div className="doc-pad muted">Loading the editor…</div></section>}>
-          <WritePane key={JSON.stringify(target)} base={base} scope={title === "Documents" ? scopeName : title} target={target} onDone={(p) => void doneWriting(p)} />
+          <WritePane key={JSON.stringify(target)} base={base} scope={title === "Documents" ? scopeName : title} target={target} onDone={(p) => void doneWriting(p)}
+            onSaved={() => void load()} />
         </Suspense>
       ) : doc ? (
         <DocDetail key={doc.id} base={base} doc={doc} refreshKey={refreshKey} onChanged={() => void load()}
