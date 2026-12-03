@@ -209,7 +209,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
             onSelect={(id) => go(id)} onOverview={() => go(null)} onBulk={bulk}
             drafts={drafts.filter((d) => !d.document_id)} onDraft={(id) => startWriting({ kind: "draft", id })} />
         )}
-        <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, TXT, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
+        <div className="doc-drop-hint muted small">Drop files here · the same name adds a new version</div>
       </aside>
       {target ? (
         <Suspense fallback={<section className="doc-detail"><div className="doc-pad muted">Loading the editor…</div></section>}>

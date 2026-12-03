@@ -117,7 +117,7 @@ tr:last-child td { border-bottom: 0; }
 .main { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; }
 /* Desktop pages keep a readable width (like Equalizer), centered in the space next to the menu:
    never stretched across wide monitors. The header is part of the page, not a full-width bar. */
-:root { --page-max: 1200px; --page-max-wide: 1560px; --sidebar-w: 370px; --head-h: 72px; }
+:root { --page-max: 1200px; --page-max-wide: 1560px; --sidebar-w: 370px; --head-h: 72px; --foot-h: 64px; } /* --head-h / --foot-h: every top and bottom bar, so their lines meet across columns (0.9.4) */
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 32px 40px 8px; width: 100%; max-width: var(--page-max); margin: 0 auto; }
 .page-body { padding: 16px 40px 40px; display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: var(--page-max); margin: 0 auto; }
 .page-head.wide, .page-body.wide { max-width: var(--page-max-wide); } /* data-heavy tables (Logs) */
@@ -243,7 +243,8 @@ tr.clickable:hover td { background: var(--raised); }
 .tenant-switch { width: 100%; margin-top: 6px; }
 
 /* Sidebar footer: account card with Help and Log out (same pattern as Equalizer) */
-.sidebar-footer { margin-top: auto; border-top: 1px solid var(--border); padding: 10px 12px 8px; }
+.sidebar-footer { margin-top: auto; flex: 0 0 var(--foot-h); height: var(--foot-h); box-sizing: border-box; display: flex; align-items: center; border-top: 1px solid var(--border); padding: 0 12px; }
+.sidebar-footer > .account-card { flex: 1; min-width: 0; }
 .account-card { display: flex; align-items: center; gap: 4px; }
 .account-who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 4px; border-radius: 8px; color: var(--text); text-decoration: none; }
 .account-who:hover .account-name { text-decoration: underline; }
