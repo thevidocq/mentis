@@ -113,6 +113,8 @@
 .answer-foot { display: flex; align-items: center; gap: 2px; margin: -2px -6px 0; }
 .answer-foot .icon-btn { width: 30px; height: 30px; color: var(--muted); }
 .answer-foot .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+/* "Not helpful" chosen: red, not the accent (0.8.5). */
+.answer-foot .icon-btn.fb-down.on { color: var(--danger); background: color-mix(in srgb, var(--danger-strong) 16%, transparent); }
 .answer-foot .muted { margin-left: 8px; }
 
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }

@@ -42,3 +42,13 @@ describe("chat details", () => {
     expect(css).toMatch(/^\.answer-model \{[^}]*font-style: italic/m);
   });
 });
+
+// A thumbs down was shown in the accent green, like a thumbs up: it is red.
+describe("feedback", () => {
+  const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
+  const view = readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8");
+  it("shows a chosen thumbs down in red", () => {
+    expect(view).toMatch(/icon-btn fb-down/);
+    expect(css).toMatch(/\.icon-btn\.fb-down\.on \{[^}]*color: var\(--danger\)/);
+  });
+});

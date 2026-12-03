@@ -13,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The question box is 50 px taller**, more room to write.
 - **The fold button of the chat list is smaller** (18 px), with its chevron at the exact centre (3 px on every side).
 - **The answering model's name** at the bottom right of an answer is in italics.
+
+### Fixed
+- **A chosen thumbs down was green**, like a thumbs up: it is now red.
 - README screenshots retaken on 0.8.5.
 
 ## [0.8.4] - 2026-12-03
