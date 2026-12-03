@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The question box is 50 px taller**, more room to write.
 - **The fold button of the chat list is smaller** (18 px), with its chevron at the exact centre (3 px on every side).
 - **The answering model's name** at the bottom right of an answer is in italics.
+- **Answers are as wide as the question box** below them (both 860 px on a computer; also aligned on a phone): before, answers were 64 px narrower.
 - **Titles are lower**: card titles, window titles, table headers and the documents overview panels are 44 px high (were 50 px), with less padding; buttons in them still fit.
 
 ### Fixed

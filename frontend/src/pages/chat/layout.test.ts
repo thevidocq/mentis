@@ -52,3 +52,14 @@ describe("feedback", () => {
     expect(css).toMatch(/\.icon-btn\.fb-down\.on \{[^}]*color: var\(--danger\)/);
   });
 });
+
+// The answers were 64 px narrower than the question box (the thread's padding was inside its 860 px).
+describe("column", () => {
+  const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
+  it("answers and the question box share one width", () => {
+    expect(css).toMatch(/\.chat-shell \{ --chat-col: 860px; \}/);
+    expect(css).toMatch(/\.chat-thread \{ max-width: calc\(var\(--chat-col\) \+ 64px\);[^}]*padding: 24px 32px 12px/);
+    expect(css).toMatch(/\.composer-wrap \{[^}]*max-width: var\(--chat-col\)/);
+    expect(css).toMatch(/\.chat-bottom \{ padding: 8px 32px 14px;/);
+  });
+});
