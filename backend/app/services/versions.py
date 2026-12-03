@@ -19,6 +19,7 @@ from app.models import (
     Approval,
     Chunk,
     Document,
+    DocumentDraft,
     DocumentVersion,
     Tenant,
     VersionPage,
@@ -230,6 +231,7 @@ def delete_document(db: Session, document: Document) -> None:
     # Its passages leave saved answers too (Sources keep whole passages): in the same commit.
     chat_redaction.redact(db, tenant_id=tenant_id, document_ids=[document_id], document_names=[document.name])
     _delete_version_rows(db, version_ids)
+    db.execute(delete(DocumentDraft).where(DocumentDraft.document_id == document_id))
     db.delete(document)
     db.commit()
     _cleanup(lambda: vector_index.delete_document(tenant_id, document_id),
@@ -251,6 +253,7 @@ def delete_tenant_documents(db: Session, tenant_id) -> None:
     `cleanup_tenant` (files and vector collection)."""
     version_ids = db.scalars(select(DocumentVersion.id).where(DocumentVersion.tenant_id == tenant_id)).all()
     _delete_version_rows(db, list(version_ids))
+    db.execute(delete(DocumentDraft).where(DocumentDraft.tenant_id == tenant_id))
     db.execute(delete(Document).where(Document.tenant_id == tenant_id))
 
 

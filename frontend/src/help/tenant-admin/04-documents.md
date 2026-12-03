@@ -6,7 +6,7 @@ Upload your customer's procedures, escalation matrices, runbooks and playbooks. 
 
 **Documents** works like a document manager:
 
-- **On the left, the list.** Search by name, and filter **All**, **In use** or **To review**. Documents that need you (**Failed**, **To approve**, **Processing**) are grouped at the top under *Needs attention*; then *In use*, then *Not in use*. The list keeps its place while documents are processed: rows under *Needs attention* keep room for their checkbox, so nothing moves under the pointer when a status changes.
+- **On the left, the list.** **Add document** at the top (upload, link, or write one in Mentis). Search by name, and filter **All**, **In use** or **To review**; when documents have a category, a second filter shows one category (or those without one). Documents that need you (**Failed**, **To approve**, **Processing**) are grouped at the top under *Needs attention*; then *In use*, then *Not in use*. Documents being written and not published yet are at the top under *Drafts*. A document written in Mentis has a pencil icon and is listed by its title; its category is shown before the version. The list keeps its place while documents are processed: rows under *Needs attention* keep room for their checkbox, so nothing moves under the pointer when a status changes.
 - **On the right, the Overview** when you open the page (or select **Overview** at the top of the list): documents in use, pages read (and how many with OCR), passages searchable, questions asked in chats on this customer in the last 30 days and how many found nothing; what needs attention, with a direct **Retry** or **Review**; content in use by file type, last indexed, oldest in use, pages to check; recent uploads and approvals. Select any line to open that document.
 - **On the right, the selected document**, once you select one. Its name and state with a line of facts (type, size, pages, how it was read, date), the actions, the **Read from a link** panel for documents added from a link, and four tabs: **Preview**, **Text read**, **Versions**, **Test a question**.
 
@@ -14,7 +14,7 @@ On a phone the list fills the screen; tap a document to open it, **‹** to go b
 
 ## Upload
 
-Select **Upload files** above the list, or drop files on the list. You can upload several files at once; a single new document opens when it is uploaded.
+Select **Add document › Upload files** above the list, or drop files on the list. You can upload several files at once; a single new document opens when it is uploaded.
 
 Accepted: **PDF, DOCX, PPTX, XLSX, Markdown (.md, .markdown), plain text (.txt, read like Markdown), JSON, CSV, TSV, YAML (.yaml, .yml) and pictures (PNG, .jpg, .jpeg)**, up to 50 MB each. Empty files are refused.
 
@@ -34,7 +34,7 @@ A PDF that only restricts printing or copying is accepted and read normally. A P
 
 ## Add from link
 
-**Add from link** (above the list) adds documentation published on a site: a wiki or documentation page, a Markdown or text file, a PDF, JSON, YAML or CSV, or a file on GitHub (paste the normal GitHub link of the file: Mentis reads its raw version).
+**Add document › Add from link** adds documentation published on a site: a wiki or documentation page, a Markdown or text file, a PDF, JSON, YAML or CSV, or a file on GitHub (paste the normal GitHub link of the file: Mentis reads its raw version).
 
 1. Paste the **address** (https).
 2. Optionally give a **name** (otherwise the page title or the file name).
@@ -50,15 +50,34 @@ The document shows **from link** next to its name and, above the tabs, the **Rea
 
 What cannot be read: pages that need a sign-in, and pages that show their text only through JavaScript (single-page apps). Only public **https://** addresses are read, never private networks (documents are shared with all the customer's users). Pages larger than 20 MB, or the upload limit if lower, are refused; a very long page is read up to a size limit and says so at its end. A linked document gets its versions from the page only: **Upload a new version** is not offered. Deleting the document stops the checks.
 
+## Write a document in Mentis
+
+**Add document › Write a new document** writes a document here, without a file. It works like any other document: versions, approval, preview, Test a question, downloads, restore.
+
+1. Choose a **form** to start from: **Blank**, **Procedure** (purpose and numbered steps), **FAQ** (questions and answers), **Checklist**, **Contacts** (a table of names, roles, phones) or **Reference table**. The form only gives a first outline: you can change everything.
+2. Give it a **title** (it is the document's name, unique for the customer) and, if you like, a **category** (pick one already used or type a new one).
+3. Write the **content**. The toolbar formats it: headings (H2, H3), bold, italic, bulleted and numbered lists (Tab indents an item), quote, code block, link (http, https or mailto), table (with buttons to add or remove rows and columns while you are in it), undo and redo. What you see is what Mentis reads.
+4. **Save draft** keeps it for later: it is listed under *Drafts* and is **never used in answers**. **Discard draft** deletes it.
+5. **Publish v1** creates the document. It is read and indexed like an upload of a Markdown file, and approved first if your customer requires approval.
+
+To change it later, open it and select **Edit** (or **⋯ › Edit**). The editor opens with the version in use; the version in use stays until you **Publish** the next one (v2, v3…), with an optional **What changed** note shown in Versions. A change to the title renames the document. Every earlier version stays in **Versions**, where you can view, download or restore it: restoring makes it the version in use again, and the history is never lost. If you **Save draft** while editing, the document shows **Continue draft** instead of **Edit** until you publish or discard it. Publishing content identical to the version in use is refused (*Nothing has changed*).
+
+A document written in Mentis changes only with **Edit**: uploading a file with the same name is refused, and **Upload a new version** is not offered. Uploaded documents and documents from a link are not edited here: their content comes from their file or page.
+
+## Category
+
+Any document can have a category (uploaded, from a link or written): select the category next to its name (**Add a category** when it has none), or **⋯ › Category**. Pick one already used for this customer or type a new one; leave it empty for none. The list can then show one category at a time.
+
 ## Actions
 
-At the top of the document, under its name, one line sums up the version on screen: type and size, pages or sections, how it was read (native text or OCR), when it was uploaded or read from its link, and its note. Then:
+At the top of the document, under its name, one line sums up the version on screen: type and size, pages or sections, how it was read (native text or OCR), when it was uploaded, written or read from its link, and its note. Next to the name: **from link** or **written in Mentis**, and the category. Then:
 
+- **Edit** (documents written in Mentis): write the next version; **Continue draft** when one is saved.
 - **Approve vN** / **Reject**: when the latest version waits for approval.
 - **Retry vN**: when the latest version failed (fix the cause first, e.g. the embedding service).
 - **Stop vN**: while the latest version is queued or being processed, if you changed your mind. It stops within a few seconds and shows **Stopped**; what it had read is dropped and the version in use does not change. **Retry** processes it again, or delete it.
 - Download icon: a menu with the formats of the version on screen: **Original** (the file as uploaded), **Markdown** (the text Mentis read, page by page, with a header: customer, version, file, date, SHA-256) and **JSON** (the same text plus the passages as indexed, with page and section: to import the documentation into another system). Markdown and JSON are available once the version has been read.
-- **⋯**: **Upload a new version** (a file as the next version of **this** document, whatever its file name, same file type; not for documents read from a link), **Rename**, **Versions and restore**, **Delete document**.
+- **⋯**: **Upload a new version** (a file as the next version of **this** document, whatever its file name, same file type; not for documents read from a link or written in Mentis), **Rename** (for a written document: **Edit**, where the title is its name), **Category**, **Versions and restore**, **Delete document**.
 
 Warnings about how the file was read (for example *only the first 5,000 rows were read*) appear under the header. When you view an older version, a note next to the tabs takes you back to the version in use.
 
@@ -126,6 +145,6 @@ If the embedding service or Qdrant does not answer for a moment (restarting, bus
 From **⋯**:
 
 - **Rename**: later uploads with the new name become new versions of it.
-- **Delete document**: deletes the document with all its versions and stored files. Answers stop using it.
+- **Delete document**: deletes the document with all its versions, stored files and its draft, if any. Answers stop using it.
 
 > Tip: prefer native PDFs and Office files over scans. Scans are read with OCR and can contain errors; check them in Text read.

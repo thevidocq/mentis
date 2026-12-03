@@ -1,14 +1,20 @@
-import { DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import { DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, apiUpload, errorText } from "../../api/client";
-import type { DocSummary } from "../../api/types";
+import type { DocDraft, DocSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
+import { AddDocumentMenu } from "./AddDocumentMenu";
 import { AddLinkDialog } from "./AddLinkDialog";
 import { DocDetail } from "./DocDetail";
 import { DownloadMenu } from "./DownloadMenu";
 import { DocList, type BulkAction } from "./DocList";
 import { DocOverview } from "./DocOverview";
 import { isBusy } from "./status";
+import { FormPicker } from "./write/FormPicker";
+import type { WriteTarget } from "./write/WritePane";
+
+// The editor (TipTap) loads only when a document is written or edited.
+const WritePane = lazy(() => import("./write/WritePane").then((m) => ({ default: m.WritePane })));
 import "./documents.css";
 
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.md,.markdown,.txt,.json,.csv,.tsv,.yaml,.yml,.png,.jpg,.jpeg";
@@ -31,6 +37,8 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
   const [exportError, setExportError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [drafts, setDrafts] = useState<DocDraft[]>([]);
   const [params, setParams] = useSearchParams();
   const input = useRef<HTMLInputElement>(null);
 
@@ -39,9 +47,10 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
   const load = useCallback(async () => {
     const mine = ++seq.current;
     try {
-      const list = await api<DocSummary[]>(base);
+      const [list, ds] = await Promise.all([api<DocSummary[]>(base), api<DocDraft[]>(`${base}/drafts`).catch(() => null)]);
       if (mine !== seq.current) return;
       setDocs(list);
+      if (ds) setDrafts(ds);
       setRefreshKey((k) => k + 1);
       setLoadError(null);
     } catch (e) {
@@ -89,6 +98,29 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
   const doc = docs?.find((d) => d.id === wanted) ?? null;
   const select = (id: string | null) => setParams(id ? { doc: id } : {}, { replace: !id });
 
+  // Writing in Mentis (0.9.0), in the address too: ?write=new&form=…, ?write=draft&draft=…, ?write=edit&doc=….
+  const write = params.get("write");
+  const writeForm = params.get("form") ?? "blank";
+  const writeDraft = params.get("draft");
+  const target = useMemo<WriteTarget | null>(() => (
+    write === "new" ? { kind: "new", form: writeForm }
+      : write === "draft" && writeDraft ? { kind: "draft", id: writeDraft }
+        : write === "edit" && wanted ? { kind: "edit", docId: wanted } : null
+  ), [write, writeForm, writeDraft, wanted]);
+  const startWriting = (t: WriteTarget) => setParams(
+    t.kind === "new" ? { write: "new", form: t.form } : t.kind === "draft" ? { write: "draft", draft: t.id } : { write: "edit", doc: t.docId });
+  async function doneWriting(published: { docId?: string; versionId?: string } | null) {
+    const back = target?.kind === "edit" ? target.docId : null;
+    await load();
+    if (published?.docId) return select(published.docId);
+    if (published?.versionId) {
+      const list = await api<DocSummary[]>(base).catch(() => null);
+      const d = list?.find((x) => x.latest.id === published.versionId);
+      return select(d ? d.id : null);
+    }
+    select(back);
+  }
+
   async function upload(files: File[], documentId?: string) {
     setUploads(files.map((f) => ({ name: f.name })));
     let last: string | null = null;
@@ -121,7 +153,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
 
   return (
     // Phones show the list or the document: a ?doc= that is not (or no longer) in the list keeps the list visible.
-    <div className={`docs-browser${wanted && (!docs || doc) ? " has-selection" : ""}`}>
+    <div className={`docs-browser${target || (wanted && (!docs || doc)) ? " has-selection" : ""}`}>
       <aside className="doc-list" aria-label="Documents"
         data-drag={dragging} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
         <header className="doc-list-head">
@@ -137,8 +169,7 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
           }} />
         </header>
         <div className="doc-add">
-          <button className="btn btn-primary" onClick={() => input.current?.click()}><Icon name="upload" />Upload files</button>
-          <button className="btn" onClick={() => setAdding(true)}><Icon name="link" />Add from link</button>
+          <AddDocumentMenu onUpload={() => input.current?.click()} onLink={() => setAdding(true)} onWrite={() => setPicking(true)} />
         </div>
         {general && (
           <div className="doc-note" role="note" title="These documents are used in the answers of every customer. Never put customer names, contacts, systems or other customer context here. Every new version needs approval.">
@@ -160,15 +191,20 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
         {exportError && <div className="error doc-error" role="alert">{exportError}</div>}
         {bulkNote && <div className={bulkNote.ok ? "notice doc-error" : "error doc-error"} role="status">{bulkNote.text}</div>}
         {(docs || !loadError) && (
-          <DocList docs={docs ?? []} loading={!docs} selected={doc?.id ?? null} onSelect={(id) => select(id)}
-            onOverview={() => select(null)} onBulk={bulk} />
+          <DocList docs={docs ?? []} loading={!docs} selected={target ? (target.kind === "draft" ? target.id : null) : doc?.id ?? null}
+            onSelect={(id) => select(id)} onOverview={() => select(null)} onBulk={bulk}
+            drafts={drafts.filter((d) => !d.document_id)} onDraft={(id) => startWriting({ kind: "draft", id })} />
         )}
         <div className="doc-drop-hint muted small">Drop files here · PDF, Office, MD, TXT, JSON, CSV, YAML, PNG, JPG · the same name adds a new version</div>
       </aside>
-      {doc ? (
+      {target ? (
+        <Suspense fallback={<section className="doc-detail"><div className="doc-pad muted">Loading the editor…</div></section>}>
+          <WritePane key={JSON.stringify(target)} base={base} scope={title === "Documents" ? scopeName : title} target={target} onDone={(p) => void doneWriting(p)} />
+        </Suspense>
+      ) : doc ? (
         <DocDetail key={doc.id} base={base} doc={doc} refreshKey={refreshKey} onChanged={() => void load()}
           onDeleted={() => { select(null); void load(); }} onBack={() => select(null)}
-          onNewVersion={(f, id) => void upload([f], id)} />
+          onNewVersion={(f, id) => void upload([f], id)} onEdit={() => startWriting({ kind: "edit", docId: doc.id })} />
       ) : docs && docs.length > 0 ? (
         <DocOverview base={base} scope={title === "Documents" ? scopeName : title} refreshKey={refreshKey} onOpen={(id) => select(id)} />
       ) : (
@@ -176,14 +212,16 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
           {docs && docs.length === 0 && (
             <div className="doc-pad doc-notready">
               <Icon name="upload" size={26} />
-              <p><strong>Add the first document</strong><br /><span className="muted">PDF, Word, Excel, PowerPoint, Markdown, JSON, CSV, YAML or pictures: procedures, escalation matrices, runbooks, detection rules. Macro-enabled or password-protected files are refused.</span></p>
+              <p><strong>Add the first document</strong><br /><span className="muted">Upload PDF, Word, Excel, PowerPoint, Markdown, JSON, CSV, YAML or pictures, add a web page, or write the document here: procedures, escalation matrices, runbooks, detection rules. Macro-enabled or password-protected files are refused.</span></p>
               <div className="row" style={{ gap: 8, justifyContent: "center" }}>
-                <button className="btn btn-primary" onClick={() => input.current?.click()}><Icon name="upload" />Upload files</button>
-                <button className="btn" onClick={() => setAdding(true)}><Icon name="link" />Add from link</button>
+                <AddDocumentMenu onUpload={() => input.current?.click()} onLink={() => setAdding(true)} onWrite={() => setPicking(true)} />
               </div>
             </div>
           )}
         </section>
+      )}
+      {picking && (
+        <FormPicker onClose={() => setPicking(false)} onPick={(form) => { setPicking(false); startWriting({ kind: "new", form }); }} />
       )}
       {adding && (
         <AddLinkDialog base={base} onClose={() => setAdding(false)} onAdded={async (versionId) => {

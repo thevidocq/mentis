@@ -41,6 +41,11 @@ class Document(IdMixin, CreatedMixin, Base):
     source_error: Mapped[str | None] = mapped_column(String(300))
     source_etag: Mapped[str | None] = mapped_column(String(200))
     source_modified: Mapped[str | None] = mapped_column(String(100))
+    # Any document can have a category, chosen by the Tenant Admin (a filter in the list; 0.9.0).
+    category: Mapped[str | None] = mapped_column(String(80))
+    # Written in Mentis (services/written_docs): its versions are Markdown made by the editor, so it
+    # changes with Edit, never by upload or link (0.9.0).
+    authored: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
 
 
 class VersionStatus:
@@ -120,3 +125,21 @@ class Chunk(IdMixin, Base):
     heading: Mapped[str | None] = mapped_column(String(300))
     text: Mapped[str] = mapped_column(Text, nullable=False)
     chars: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DocumentDraft(IdMixin, CreatedMixin, Base):
+    """A document being written in Mentis and not published yet: a new one (document_id empty) or
+    the next version of a written document (one draft per document). Never used in answers."""
+
+    __tablename__ = "document_drafts"
+    __table_args__ = (UniqueConstraint("document_id", name="uq_document_drafts_document"),)
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("documents.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    category: Mapped[str | None] = mapped_column(String(80))
+    content: Mapped[str] = mapped_column(Text, default="", nullable=False)  # Markdown
+    form: Mapped[str] = mapped_column(String(20), default="blank", nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

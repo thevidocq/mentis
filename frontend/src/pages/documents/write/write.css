@@ -1,0 +1,47 @@
+/* Writing a document in Mentis (0.9.0): the pane, the starting forms and the editor. Theme tokens only. */
+.write-pane .doc-head { border-bottom: 1px solid var(--border); }
+.write-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 28px 28px; display: flex; flex-direction: column; gap: 14px; }
+.write-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.write-fields .input, .write-note .input { height: 36px; font-size: 14px; }
+.write-foot { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.write-note { flex: 1 1 320px; }
+.write-discard { margin-left: auto; color: var(--danger); }
+@media (max-width: 900px) { .write-fields { grid-template-columns: minmax(0, 1fr); } .write-body { padding: 14px 12px 20px; } }
+
+/* The editor: toolbar on the raised tone (like card titles), the page below. */
+.md-editor { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); display: flex; flex-direction: column; min-height: 360px; }
+.md-editor:focus-within { border-color: var(--accent-text); }
+.md-toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; min-height: 40px; box-sizing: border-box;
+  background: var(--raised); border-bottom: 1px solid var(--border); border-radius: 9px 9px 0 0; }
+.md-tool { height: 28px; min-width: 28px; padding: 0 6px; display: inline-grid; place-items: center; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; line-height: 0; }
+.md-tool svg { display: block; }
+.md-tool-text { font-weight: 700; font-size: 12px; line-height: 1; }
+.md-tool:hover:not(:disabled) { background: color-mix(in srgb, var(--raised), var(--text) 10%); color: var(--text); }
+.md-tool.on { background: color-mix(in srgb, var(--accent-text) 16%, transparent); color: var(--accent-text); }
+.md-tool:disabled { opacity: .4; cursor: default; }
+.md-tool:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -1px; }
+.md-tool-wide { line-height: 1; padding: 0 8px; }
+.md-tool.danger { color: var(--danger); }
+.md-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
+.md-table-tools { display: inline-flex; gap: 2px; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--border); }
+.md-link-input { display: inline-flex; gap: 6px; align-items: center; flex: 1 1 280px; margin-left: 6px; }
+.md-link-input .input { height: 28px; font-size: 13px; flex: 1; }
+.md-editor .tiptap, .md-editor-body { flex: 1; outline: none; padding: 16px 20px; line-height: 1.65; font-size: 14px; color: var(--text); min-height: 300px; }
+.md-editor-body > :first-child { margin-top: 0; }
+.md-editor-body h2 { font-size: 17px; margin: 22px 0 8px; }
+.md-editor-body h3 { font-size: 14.5px; margin: 16px 0 6px; }
+.md-editor-body p { margin: 0 0 10px; }
+.md-editor-body ul, .md-editor-body ol { margin: 0 0 10px; padding-left: 24px; }
+.md-editor-body li p { margin: 0 0 2px; }
+.md-editor-body blockquote { margin: 0 0 10px; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--muted); }
+.md-editor-body code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--raised); border-radius: 4px; padding: 1px 5px; }
+.md-editor-body pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 10px; }
+.md-editor-body pre code { background: none; padding: 0; }
+.md-editor-body a { color: var(--accent-text); }
+.md-editor-body table { border-collapse: collapse; margin: 0 0 12px; width: 100%; table-layout: fixed; }
+.md-editor-body th, .md-editor-body td { border: 1px solid var(--border); padding: 6px 10px; vertical-align: top; height: auto; text-align: left; }
+.md-editor-body th { background: var(--raised); font-weight: 600; font-size: 13px; color: var(--text); }
+.md-editor-body td p, .md-editor-body th p { margin: 0; }
+.md-editor-body .selectedCell { background: color-mix(in srgb, var(--accent-text) 12%, transparent); }
+.md-editor-body p.is-editor-empty:first-child::before { content: "Start writing…"; color: var(--muted); float: left; height: 0; pointer-events: none; }

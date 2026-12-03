@@ -96,6 +96,10 @@ Reading it: a passage the answer should have used but is missing from `list` was
 | `document.version_deleted` | audit, warning | One version deleted | `version` |
 | `document.deleted` | audit, warning | A document deleted | |
 | `document.renamed` | audit, info | A document renamed | `from` |
+| `document.written` | audit, info | A document written in Mentis was published (its first version) | `version`, `size`, `category` (never the content) |
+| `document.edited` | audit, info | The next version of a written document was published | `version`, `size`, `renamed_from` when the title changed (never the content) |
+| `document.draft_saved`, `document.draft_deleted` | audit, info | A draft saved or discarded (target: its title) | `document` when it is the next version of one (never the content) |
+| `document.category_changed` | audit, info | A document's category changed | `category` (before, after) |
 | `document.downloaded` | audit, info | The original file downloaded | `version` |
 | `document.exported` | audit, info | The text read exported | `format`, `version` |
 | `documents.exported` | audit, info | Several documents exported | `documents`, `format`, `not_included` |

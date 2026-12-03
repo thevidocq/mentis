@@ -8,6 +8,7 @@ from app.models.document import (
     Approval,
     Chunk,
     Document,
+    DocumentDraft,
     DocumentVersion,
     VersionPage,
     VersionStatus,
@@ -22,6 +23,6 @@ from app.models.tenant import Tenant
 from app.models.user import Role, User, user_tenants
 
 __all__ = [
-    "Approval", "AuditEvent", "AuthSession", "Base", "Chat", "ChatMessage", "Chunk", "Document", "DocumentVersion",
+    "Approval", "AuditEvent", "AuthSession", "Base", "Chat", "ChatMessage", "Chunk", "Document", "DocumentDraft", "DocumentVersion",
     "ChatShare", "Integration", "Invitation", "LlmProvider", "PasswordReset", "PlatformSetting", "Role", "Tenant", "User", "VersionPage", "VersionStatus", "user_tenants",
 ]

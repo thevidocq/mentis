@@ -117,6 +117,28 @@ export interface DocSummary {
   latest: DocVersion;
   versions: number;
   link?: DocLink | null;
+  category?: string | null;
+  authored?: boolean;            // written in Mentis: changes with Edit (0.9.0)
+}
+
+/** A document being written in Mentis, not published yet (0.9.0). */
+export interface DocDraft {
+  id: string;
+  document_id: string | null;    // null: a new document; else the next version of a written one
+  title: string;
+  category: string | null;
+  form: string;
+  updated_at: string;
+  content?: string | null;
+}
+
+/** What Edit opens: the draft if there is one, else the version Edit starts from. */
+export interface WrittenContent {
+  title: string;
+  category: string | null;
+  content: string;
+  version: number | null;
+  draft_id: string | null;
 }
 
 export interface DocPage {
