@@ -51,7 +51,7 @@ def test_written_document_is_a_versioned_markdown_document(super_admin):
     base = f"/api/tenants/{t['id']}/documents/{doc['id']}"
     # Edit opens the content as written, without the title heading added on publish.
     w = super_admin.get(f"{base}/written").json()
-    assert w == {"title": "Reset password", "category": "Accessi", "content": CONTENT, "version": 1, "draft_id": None}
+    assert w == {"title": "Reset password", "category": "Accessi", "content": CONTENT, "version": 1, "next_version": 2, "draft_id": None}
 
     # Publishing a change is a new version; the earlier one stays and can be restored.
     r = super_admin.post(f"{base}/written", json={"title": "Reset password", "category": "Accessi",

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api, errorText } from "../../../api/client";
 import type { DocDraft, WrittenContent } from "../../../api/types";
 import { Icon } from "../../../components/Icon";
+import { guardedHref, setLeaveGuard } from "../../../components/leaveGuard";
 import { Modal } from "../../../components/Modal";
 import { formOf } from "./forms";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -17,6 +19,7 @@ interface Loaded {
   form: string;
   docId: string | null;       // a written document: Publish makes its next version
   version: number | null;     // the version Edit started from
+  next: number;               // the number Publish gives (the highest version + 1, also after a restore)
   draftId: string | null;
 }
 
@@ -25,12 +28,13 @@ interface Props {
   scope: string;                                  // the customer, as shown
   target: WriteTarget;
   onDone: (published: { docId?: string; versionId?: string } | null) => void;  // null: closed without publishing
+  onSaved?: () => void;                           // a draft was saved: the list shows it at once
 }
 
 /** The document being written in Mentis: title, category and content, then Save draft or Publish.
  * Publishing makes a version like an upload (processing, approval, Versions, restore); a draft is
  * never used in answers (0.9.0). */
-export function WritePane({ base, scope, target, onDone }: Props) {
+export function WritePane({ base, scope, target, onDone, onSaved }: Props) {
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
@@ -41,24 +45,28 @@ export function WritePane({ base, scope, target, onDone }: Props) {
   const [busy, setBusy] = useState<"save" | "publish" | "discard" | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState<"cancel" | "discard" | null>(null);
+  // What to confirm: leaving with unsaved changes (and where to go then), or discarding the draft.
+  const [confirm, setConfirm] = useState<{ kind: "leave"; proceed: () => void } | { kind: "discard" } | null>(null);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+  const navigate = useNavigate();
 
   useEffect(() => {
     let stale = false;
     async function load(): Promise<Loaded> {
       if (target.kind === "new") {
-        return { title: "", category: "", content: formOf(target.form).content, form: target.form, docId: null, version: null, draftId: null };
+        return { title: "", category: "", content: formOf(target.form).content, form: target.form, docId: null, version: null, next: 1, draftId: null };
       }
       if (target.kind === "draft") {
         const d = await api<DocDraft>(`${base}/drafts/${target.id}`);
         if (d.document_id) {
           const w = await api<WrittenContent>(`${base}/${d.document_id}/written`);
-          return { title: d.title, category: d.category ?? "", content: d.content ?? "", form: d.form, docId: d.document_id, version: w.version, draftId: d.id };
+          return { title: d.title, category: d.category ?? "", content: d.content ?? "", form: d.form, docId: d.document_id, version: w.version, next: w.next_version, draftId: d.id };
         }
-        return { title: d.title, category: d.category ?? "", content: d.content ?? "", form: d.form, docId: null, version: null, draftId: d.id };
+        return { title: d.title, category: d.category ?? "", content: d.content ?? "", form: d.form, docId: null, version: null, next: 1, draftId: d.id };
       }
       const w = await api<WrittenContent>(`${base}/${target.docId}/written`);
-      return { title: w.title, category: w.category ?? "", content: w.content, form: "blank", docId: target.docId, version: w.version, draftId: w.draft_id };
+      return { title: w.title, category: w.category ?? "", content: w.content, form: "blank", docId: target.docId, version: w.version, next: w.next_version, draftId: w.draft_id };
     }
     load().then((l) => {
       if (stale) return;
@@ -69,7 +77,22 @@ export function WritePane({ base, scope, target, onDone }: Props) {
     return () => { stale = true; };
   }, [base, target]);
 
-  // Leaving the page with unsaved changes asks the browser's own question.
+  // Every way out of the editor asks first while changes are unsaved (components/leaveGuard):
+  // the documents list, Overview and drafts call guardLeave; in-app links are stopped here.
+  useEffect(() => {
+    const off = setLeaveGuard({ dirty: () => dirtyRef.current, ask: (proceed) => setConfirm({ kind: "leave", proceed }) });
+    const onClick = (e: MouseEvent) => {
+      const href = guardedHref(e);
+      if (!href) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setConfirm({ kind: "leave", proceed: () => navigate(href) });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => { off(); document.removeEventListener("click", onClick, true); };
+  }, [navigate]);
+
+  // Reloading or closing the tab with unsaved changes asks the browser's own question.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -81,7 +104,7 @@ export function WritePane({ base, scope, target, onDone }: Props) {
     return <section className="doc-detail"><div className="doc-pad">{error ? <div className="error" role="alert">{error}</div> : <span className="muted">Loading…</span>}</div></section>;
   }
   const editing = doc.docId !== null;
-  const nextVersion = editing ? `v${(doc.version ?? 0) + 1}` : "v1";
+  const nextVersion = `v${doc.next}`;
 
   async function saveDraft() {
     if (!doc) return;
@@ -93,6 +116,7 @@ export function WritePane({ base, scope, target, onDone }: Props) {
         : await api<DocDraft>(`${base}/drafts`, { method: "POST", body });
       setDoc({ ...doc, draftId: d.id });
       setDirty(false);
+      onSaved?.();
       setSaved(new Date(d.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {
       setError(errorText(e));
@@ -109,6 +133,7 @@ export function WritePane({ base, scope, target, onDone }: Props) {
     try {
       const v = await api<{ id: string }>(editing ? `${base}/${doc.docId}/written` : `${base}/written`, { method: "POST", body });
       setDirty(false);
+      dirtyRef.current = false;
       onDone({ docId: doc.docId ?? undefined, versionId: v.id });
     } catch (e) {
       setError(errorText(e));
@@ -122,11 +147,20 @@ export function WritePane({ base, scope, target, onDone }: Props) {
     try {
       await api(`${base}/drafts/${doc.draftId}`, { method: "DELETE" });
       setDirty(false);
+      dirtyRef.current = false;
       onDone(null);
     } catch (e) {
       setError(errorText(e));
       setBusy(null);
     }
+  }
+
+  // Agreed to leave: nothing is unsaved any more, so the guard lets the move through.
+  function leave(proceed: () => void) {
+    dirtyRef.current = false;
+    setDirty(false);
+    setConfirm(null);
+    proceed();
   }
 
   const empty = !title.trim() || !content.current.trim();
@@ -136,7 +170,7 @@ export function WritePane({ base, scope, target, onDone }: Props) {
         <div className="doc-head-text">
           <div className="doc-head-title">
             <h2 className="doc-title">{editing ? `Edit ${doc.title}` : "New document"}</h2>
-            <span className="doc-status warn"><i />{doc.draftId ? "Draft" : "Not saved"}</span>
+            {(doc.draftId || dirty) && <span className="doc-status warn"><i />{dirty ? "Unsaved changes" : "Draft"}</span>}
           </div>
           <div className="doc-facts">
             <span>{scope}</span>
@@ -145,7 +179,7 @@ export function WritePane({ base, scope, target, onDone }: Props) {
           </div>
         </div>
         <div className="doc-actions">
-          <button className="btn" disabled={busy !== null} onClick={() => (dirty ? setLeaving("cancel") : onDone(null))}>Close</button>
+          <button className="btn" disabled={busy !== null} onClick={() => (dirty ? setConfirm({ kind: "leave", proceed: () => onDone(null) }) : onDone(null))}>Close</button>
           <button className="btn" disabled={busy !== null || !dirty && !!doc.draftId} onClick={() => void saveDraft()}>
             {busy === "save" ? <span className="spinner" aria-hidden="true" /> : null}Save draft
           </button>
@@ -178,21 +212,21 @@ export function WritePane({ base, scope, target, onDone }: Props) {
             </label>
           )}
           {doc.draftId && (
-            <button className="btn btn-sm write-discard" disabled={busy !== null} onClick={() => setLeaving("discard")}>
+            <button className="btn btn-sm write-discard" disabled={busy !== null} onClick={() => setConfirm({ kind: "discard" })}>
               <Icon name="trash" />Discard draft
             </button>
           )}
         </div>
       </div>
-      {leaving && (
-        <Modal danger={leaving === "discard"} title={leaving === "discard" ? "Discard this draft?" : "Close without saving?"} onClose={() => setLeaving(null)}
+      {confirm && (
+        <Modal danger title={confirm.kind === "discard" ? "Discard this draft?" : "Leave without saving?"} onClose={() => setConfirm(null)}
           footer={<>
-            <button className="btn" onClick={() => setLeaving(null)}>Keep writing</button>
-            {leaving === "cancel"
-              ? <button className="btn btn-danger" onClick={() => onDone(null)}>Close without saving</button>
+            <button className="btn" onClick={() => setConfirm(null)}>Keep writing</button>
+            {confirm.kind === "leave"
+              ? <button className="btn btn-danger" onClick={() => leave(confirm.proceed)}>Leave without saving</button>
               : <button className="btn btn-danger" disabled={busy !== null} onClick={() => void discardDraft()}><Icon name="trash" />Discard draft</button>}
           </>}>
-          <p style={{ margin: 0 }}>{leaving === "discard"
+          <p style={{ margin: 0 }}>{confirm.kind === "discard"
             ? `The draft is deleted. ${editing ? "The version in use does not change." : "Nothing was published."} This cannot be undone.`
             : "The changes since the last save are lost. Save draft keeps them for later."}</p>
         </Modal>

@@ -155,6 +155,7 @@ class WrittenContent(BaseModel):
     category: str | None
     content: str
     version: int | None
+    next_version: int                # what Publish makes: the highest version + 1, also after a restore (0.9.1)
     draft_id: uuid.UUID | None
 
 
@@ -568,17 +569,18 @@ def written_content(tenant_id: uuid.UUID, document_id: uuid.UUID, db: Session = 
         raise HTTPException(422, "Only a document written in Mentis can be edited.")
     draft = db.scalar(select(DocumentDraft).where(DocumentDraft.document_id == doc.id))
     v = written_docs.source_version(db, doc)
+    nxt = versions.next_version_number(db, doc)
     if draft is not None:
         return WrittenContent(title=draft.title, category=draft.category, content=draft.content,
-                              version=v.version if v else None, draft_id=draft.id)
+                              version=v.version if v else None, next_version=nxt, draft_id=draft.id)
     title = written_docs.title_of(doc)
     if v is None:
-        return WrittenContent(title=title, category=doc.category, content="", version=None, draft_id=None)
+        return WrittenContent(title=title, category=doc.category, content="", version=None, next_version=nxt, draft_id=None)
     text = _stored(v.storage_key).decode("utf-8", "replace")
     # The version's file starts with the title it had then (its file name), not necessarily today's.
     stored_title = v.original_filename[:-3] if v.original_filename.lower().endswith(".md") else v.original_filename
     return WrittenContent(title=title, category=doc.category, content=written_docs.from_markdown(stored_title, text),
-                          version=v.version, draft_id=None)
+                          version=v.version, next_version=nxt, draft_id=None)
 
 
 @router.post("/{document_id}/written", response_model=VersionOut, status_code=status.HTTP_201_CREATED)

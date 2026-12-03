@@ -57,4 +57,13 @@ describe("titles", () => {
     expect(chat).toMatch(/^\.msg-user \.bubble \{[^}]*background: var\(--raised\)/m);
     expect(chat).not.toMatch(/\[data-theme="light"\] \.msg-user \.bubble \{ background/);
   });
+  it("the documents list keeps its width whatever it shows (0.9.1)", () => {
+    const docs = read("pages/documents/documents.css");
+    expect(docs).toMatch(/^\.doc-list \{ flex: 0 0 330px; width: 330px; min-width: 0;/m);
+  });
+  it("a document's chips wrap before its title is cut short (0.9.1)", () => {
+    const docs = read("pages/documents/documents.css");
+    expect(docs).toMatch(/^\.doc-head-title \{[^}]*flex-wrap: wrap/m);
+    expect(docs).toMatch(/^\.doc-title \{[^}]*min-width: min\(100%, 280px\)/m);
+  });
 });
