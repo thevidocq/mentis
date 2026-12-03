@@ -1,6 +1,5 @@
 // The customer a Tenant Admin is working on, when it administers several. Kept per browser and user.
 
-import { guardLeave } from "../components/leaveGuard";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { TenantRef } from "../api/types";
 import { useAuth } from "./AuthContext";
@@ -55,7 +54,7 @@ export function CurrentTenantProvider({ children }: { children: ReactNode }) {
     if (tenants.length && !tenants.some((t) => t.id === id)) setId(tenants[0].id);
   }, [tenants, id]);
 
-  const select = useCallback((next: string) => guardLeave(() => {  // unsaved work asks first (0.9.1)
+  const select = useCallback((next: string) => {
     if (!userId) return;
     setId(next);
     setRecent((r) => {
@@ -64,7 +63,7 @@ export function CurrentTenantProvider({ children }: { children: ReactNode }) {
       return list;
     });
     try { localStorage.setItem(keyOf(userId), next); } catch { /* storage unavailable */ }
-  }), [userId]);
+  }, [userId]);
 
   const current = tenants.find((t) => t.id === id) ?? tenants[0] ?? null;
   return <Ctx.Provider value={{ tenants, current, select, recent }}>{children}</Ctx.Provider>;
