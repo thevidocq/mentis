@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-03
+
+### Changed
+- **Customers above an answer are rounded labels** on the same light accent tint as the source numbers, one per customer with a dash between them; the dot is gone.
+- **The question box is 50 px taller**, more room to write.
+- **The fold button of the chat list is smaller** (18 px), with its chevron at the exact centre (3 px on every side).
+- **The answering model's name** at the bottom right of an answer is in italics.
+- README screenshots retaken on 0.8.5.
+
 ## [0.8.4] - 2026-12-03
 
 ### Changed

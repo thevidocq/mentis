@@ -17,8 +17,28 @@ describe("chat layout", () => {
 describe("answer scope", () => {
   const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
   const view = readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8");
-  it("is shown in the accent, a little larger and bold", () => {
+  it("is a rounded label on the tint of the source numbers, one per customer, with a dash between", () => {
     expect(view).toMatch(/className="answer-scope"/);
-    expect(css).toMatch(/^\.answer-scope \{[^}]*font-size: 13px[^}]*font-weight: 600[^}]*color: var\(--accent-text\)/m);
+    expect(view).toMatch(/answer-scope-sep[^>]*>–</);
+    expect(view).not.toMatch(/answer-dot/);
+    expect(css).toMatch(/^\.answer-scope \{[^}]*border-radius: 999px[^}]*color-mix\(in srgb, var\(--accent-text\) 14%, transparent\)/m);
+  });
+});
+
+// 0.8.5: more room to write, a smaller fold button with its chevron at the exact centre, the model in italics.
+describe("chat details", () => {
+  const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
+  const page = readFileSync(new URL("./ChatPage.tsx", import.meta.url), "utf8");
+  it("the question box is 50 px taller", () => {
+    expect(css).toMatch(/\.composer textarea \{[^}]*min-height: 74px/);
+  });
+  it("the fold button is 18 px with a 10 px chevron: (18 - 2 border - 10) / 2 = 3 px on every side", () => {
+    expect(css).toMatch(/^\.sidebar-fold \{[^}]*width: 18px; height: 18px;[^}]*box-sizing: border-box/m);
+    expect(css).toMatch(/border: 1px solid var\(--border\)/);
+    expect(css).toMatch(/display: grid; place-items: center/);
+    expect(page).toMatch(/chevronRight" : "chevronLeft"\} size=\{10\}/);
+  });
+  it("the answering model is in italics", () => {
+    expect(css).toMatch(/^\.answer-model \{[^}]*font-style: italic/m);
   });
 });

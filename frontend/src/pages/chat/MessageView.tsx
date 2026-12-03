@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ChatMessage, Citation, Progress } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { useCurrentTenant } from "../../auth/currentTenant";
@@ -86,8 +86,12 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
   return (
     <div className="msg-assistant answer-card">
       <div className="answer-meta">
-        <span className="answer-dot" aria-hidden="true" />
-        <span className="answer-scope">{m.tenants.join(" · ")}</span>
+        {m.tenants.map((t, i) => (
+          <Fragment key={t}>
+            {i > 0 && <span className="answer-scope-sep" aria-hidden="true">–</span>}
+            <span className="answer-scope">{t}</span>
+          </Fragment>
+        ))}
         {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
       </div>
       <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>

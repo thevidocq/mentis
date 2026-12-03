@@ -247,7 +247,7 @@ export function ChatPage() {
       <button type="button" className="sidebar-fold" onClick={() => fold(!folded)}
         aria-label={folded ? "Show the chat list" : "Hide the chat list"} title={folded ? "Show the chat list" : "Hide the chat list"}
         aria-expanded={!folded}>
-        <Icon name={folded ? "chevronRight" : "chevronLeft"} size={11} />
+        <Icon name={folded ? "chevronRight" : "chevronLeft"} size={10} />
       </button>
       <main className="main chat-main">
         <header className="chat-head">
