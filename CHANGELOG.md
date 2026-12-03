@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-03
+
+### Fixed
+- **A short document found by the search planner comes whole.** A recap in "All customers" named one Service Manager of Customer #2 (Giulia Marino) and missed the other (Elena Russo, slide 3 of `audit_onboarding.pptx`, 3 passages, 244 characters): the planner found slide 2, the search added slides 1 and 3 (short document, `retrieval.complete_short`), and the planner kept one passage per document, dropping them. The rest of a short document now follows the passage the planner keeps, as in the first search, and does not count towards its 8 added passages. Passages carry `completes` (the passage whose document they complete).
+- DESIGN.md, Help (AI providers › search planner); release notes in `docs/releases/v0.9.7.md`.
+
 ## [0.9.6] - 2026-12-03
 
 ### Changed
