@@ -1,5 +1,6 @@
 import type { Mark } from "../../components/Markdown";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import type { AnswerCheck, CheckIssue } from "../../api/types";
 import { Icon } from "../../components/Icon";
@@ -42,49 +43,62 @@ function detail(i: CheckIssue): string {
 export const markedIssues = (c?: AnswerCheck | null) => (c && !c.hidden ? c.issues.filter((i) => i.kind !== "no_citations" && i.text) : []);
 
 /** Texts to underline in the answer, in the order of markedIssues. */
-export const checkMarks = (c?: AnswerCheck | null): Mark[] => markedIssues(c).map((i) => ({ text: i.text, within: i.statement }));
+export const checkMarks = (c?: AnswerCheck | null): Mark[] => markedIssues(c).map((i) => ({ text: i.text, within: i.statement, spans: i.spans }));
 
 /** An underlined finding (0.9.18, the ⚠ after the statement before): pointing at it, or tapping or
- * focusing it, shows what the check found about this value or statement. */
+ * focusing it, shows what the check found about this value or statement. The box is drawn over the
+ * page (0.10.0), so a table's scrolling frame or the card's edge never cuts it. */
 export function CheckMark({ issue, cites, children, onPassage }: { issue: CheckIssue; cites: () => number[]; children: ReactNode; onPassage?: (n: number) => void }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const pinned = useRef(false);
   const box = useRef<HTMLElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
+  const leaving = useRef<number | undefined>(undefined);
+  const inside = (t: EventTarget | null) => !!t && (box.current?.contains(t as Node) || pop.current?.contains(t as Node));
+  const shut = () => { pinned.current = false; setOpen(false); };
   useEffect(() => {
     if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) { pinned.current = false; setOpen(false); }
+    const place = () => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r) return;
+      // Under the mark, moved left as needed to stay inside the window (phones too).
+      const width = Math.min(340, window.innerWidth * 0.8);
+      setPos({ top: r.bottom + 6, left: Math.max(12, Math.min(r.left - 6, window.innerWidth - width - 12)), width });
     };
+    place();
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !inside(e.target)) shut(); };
     document.addEventListener("pointerdown", close); // pointer: also taps on phones (iOS sends no mousedown there)
     document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+    window.addEventListener("scroll", place, true); // the chat and tables scroll: the box follows its mark
+    window.addEventListener("resize", place);
+    return () => {
+      document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close);
+      window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place);
+    };
   }, [open]);
+  const enter = () => { window.clearTimeout(leaving.current); setOpen(true); };
+  const leave = () => { if (!pinned.current) leaving.current = window.setTimeout(() => setOpen(false), 150); };
   const toggle = () => { pinned.current = !pinned.current || !open; setOpen(pinned.current); };
-  // Opens under the mark, moved left as needed to stay inside the window (phones too).
-  let shift: number | undefined;
-  if (open && box.current) {
-    const left = box.current.getBoundingClientRect().left;
-    const width = Math.min(340, window.innerWidth * 0.8);
-    shift = Math.max(12, Math.min(left - 6, window.innerWidth - width - 12)) - left;
-  }
   const n = open ? cites() : [];
   return (
     <mark className={`check-mark${issue.documented ? " soft" : ""}${open ? " on" : ""}`} ref={box} tabIndex={0} role="button" aria-expanded={open}
       aria-label={`${levelText(issue.level)}: ${title(issue)}`}
-      onMouseEnter={() => setOpen(true)} onMouseLeave={() => { if (!pinned.current) setOpen(false); }}
-      onClick={(e) => { if (!(e.target as HTMLElement).closest(".check-pop")) toggle(); }}
+      onMouseEnter={enter} onMouseLeave={leave}
+      onClick={toggle}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
-      onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) { pinned.current = false; setOpen(false); } }}>
+      onBlur={(e) => { if (!inside(e.relatedTarget)) shut(); }}>
       {children}
-      {open && (
-        <span className="check-pop" style={shift === undefined ? undefined : { left: shift }} role="dialog" aria-label={title(issue)}>
+      {open && pos && createPortal(
+        <span className="check-pop" ref={pop} role="dialog" aria-label={title(issue)}
+          style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width, right: "auto" }}
+          onMouseEnter={enter} onMouseLeave={leave}>
           <span className="check-pop-title">{levelText(issue.level)} · {title(issue)}</span>
           <span>{detail(issue)}</span>
           {n.length > 0 && onPassage && (
-            <button type="button" className="check-open" onClick={() => { pinned.current = false; setOpen(false); onPassage(n[0]); }}>Open passage {n[0]} ›</button>
+            <button type="button" className="check-open" onClick={() => { shut(); onPassage(n[0]); }}>Open passage {n[0]} ›</button>
           )}
-        </span>
-      )}
+        </span>, document.body)}
     </mark>
   );
 }

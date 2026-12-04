@@ -89,7 +89,7 @@ function protectedRanges(s: string): [number, number][] {
 
 /** A mark: the text to underline and, for a value, the statement it belongs to (the same value
  * may appear elsewhere in the answer, correct). */
-export type Mark = { text: string; within?: string };
+export type Mark = { text: string; within?: string; spans?: [number, number][] };
 
 const WORD = /[\p{L}\p{N}]/u;
 
@@ -117,9 +117,13 @@ const balanced = (s: string, at: number) => s.slice(0, at).split(OPEN).length ==
 /** Insert highlight markers around the first free occurrence of each mark (longest first), then a
  * flag token after the citations that follow it, or that follow its statement for a value
  * ("text [2]" -> "OPEN text CLOSE [2] FLAG"). */
-function withMarks(source: string, marks: Mark[]): string {
-  let s = source;
-  const order = marks.map((m, k) => ({ text: m.text.replace(PRIVATE, ""), within: m.within?.replace(PRIVATE, ""), k }))
+function withMarks(source: string, marks: Mark[], spans = true): string {
+  // Positions are those of the text as stored: with characters of our marker range in it (an icon
+  // font of a PDF), already removed by the caller, they no longer match and the marks are searched.
+  if (!spans) marks = marks.map(({ spans: _, ...m }) => m);
+  let s = withSpans(source, marks);
+  const order = marks.map((m, k) => ({ text: m.text.replace(PRIVATE, ""), within: m.within?.replace(PRIVATE, ""), k, placed: !!m.spans?.length }))
+    .filter((m) => !m.placed) // placed at their spans by withSpans
     // One character is marked only inside its statement ("6" in "locked after 6 attempts"), on word edges.
     .filter((m) => m.text && (m.text.trim().length > 1 || (!!m.within && /^[\p{L}\p{N}]$/u.test(m.text.trim()))))
     .sort((a, b) => b.text.length - a.text.length);
@@ -187,9 +191,41 @@ function withMarks(source: string, marks: Mark[]): string {
   return s;
 }
 
+/** Marks whose place the server gives (0.10.0): character ranges of the source, set from the answer's
+ * blocks, so nothing is searched. A range already taken by a shorter, more precise mark (a value inside
+ * its statement) is left out of the longer one, which keeps the rest; each mark gets its flag token
+ * after its last piece (for placedMarks and its citations). */
+function withSpans(source: string, marks: Mark[]): string {
+  const ins: { at: number; text: string; open: boolean }[] = [];
+  const taken: [number, number][] = [];
+  const order = marks.map((m, k) => ({ m, k })).filter(({ m }) => m.spans?.length)
+    .sort((x, y) => x.m.spans!.reduce((n, [a, b]) => n + b - a, 0) - y.m.spans!.reduce((n, [a, b]) => n + b - a, 0));
+  for (const { m, k } of order) {
+    let pieces: [number, number][] = [];
+    for (const [a, b] of m.spans!) {
+      if (!(0 <= a && a < b && b <= source.length)) continue;
+      let rest: [number, number][] = [[a, b]];
+      for (const [ta, tb] of taken) rest = rest.flatMap(([x, y]) => (tb <= x || ta >= y ? [[x, y]] : [[x, ta], [tb, y]].filter(([p, q]) => q > p)) as [number, number][]);
+      pieces = pieces.concat(rest.filter(([x, y]) => source.slice(x, y).trim()));
+    }
+    if (!pieces.length) continue;
+    pieces.sort((x, y) => x[0] - y[0]);
+    pieces.forEach(([a, b], i) => {
+      ins.push({ at: a, text: `${OPEN}${k}${OPEN_END}`, open: true });
+      ins.push({ at: b, text: CLOSE + (i === pieces.length - 1 ? `\uE002${k}:\uE003` : ""), open: false });
+      taken.push([a, b]);
+    });
+  }
+  // From the end, so earlier positions do not move; at one position the closing goes before the opening.
+  ins.sort((x, y) => y.at - x.at || (x.open === y.open ? 0 : x.open ? -1 : 1));
+  let s = source;
+  for (const { at, text } of ins) s = s.slice(0, at) + text + s.slice(at);
+  return s;
+}
+
 /** Where each mark was placed (true) or not found in the text (false). */
 export function placedMarks(source: string, marks: Mark[]): boolean[] {
-  const s = withMarks(source.replace(PRIVATE, ""), marks);
+  const s = withMarks(source.replace(PRIVATE, ""), marks, source.search(PRIVATE) < 0);
   return marks.map((_, k) => s.includes(`\uE002${k}:`));
 }
 
@@ -284,7 +320,7 @@ export function Markdown({ source, breaks = false, cite, marks, links, flag, mar
 
 function render(source: string, breaks: boolean, cite?: Cite, marks?: Mark[], links?: Set<string>, flag?: Flag) {
   const clean = source.replace(PRIVATE, ""); // e.g. icon-font characters from a PDF: plain text, not markers
-  const lines = (marks?.length ? withMarks(clean, marks) : clean).replace(/\r/g, "").split("\n");
+  const lines = (marks?.length ? withMarks(clean, marks, clean.length === source.length) : clean).replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   let lead: Set<number> | undefined; // citations of the heading or lead line right above a list

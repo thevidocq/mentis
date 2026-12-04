@@ -209,6 +209,8 @@ export interface CheckIssue {
   wrong_source?: boolean; // right, but another passage of the answer has it (cites: that one)
   cites?: number[];     // the passages the statement cites (also inherited from its parent)
   documented?: boolean; // a name its passages lack but another document of the customer writes
+  at?: string;          // where the statement is in an answer in blocks ("b3s1", "b2r0"; 0.10.0)
+  spans?: [number, number][]; // what to underline in the answer's text, set by the server from its blocks
   found?: string;       // kind "language": the language the answer is written in ...
 }
 

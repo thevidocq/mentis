@@ -294,7 +294,7 @@ export function ChatPage() {
               </div>
             )}
             {messages.map((m, i) =>
-              m.role === "user" ? <UserMessage key={m.id} m={m} onEdit={pending || writing ? undefined : (text) => setFill({ text, at: Date.now() })} /> :
+              m.role === "user" ? <UserMessage key={m.id} m={m} busy={!!(pending || writing)} onEdit={(text) => setFill({ text, at: Date.now() })} /> :
               m.status === "pending" ? <Thinking key={m.id} scope={scopeLabel} progress={m.progress} since={messages[i - 1]?.created_at ?? m.created_at} /> : (
                 <AssistantMessage key={m.id} m={m} busy={!!pending || !!writing || !!unavailable} onFollowup={send}
                   onFeedback={(v) => feedback(m, v)}
@@ -302,7 +302,7 @@ export function ChatPage() {
                   onSources={(n) => setSources({ messageId: m.id, focus: n, at: Date.now() })}
                   onRetry={i === messages.length - 1 && messages[i - 1] ? () => send(messages[i - 1].content) : undefined} />
               ))}
-            {pendingHere && <><UserMessage m={{ content: pendingHere }} /><Thinking scope={scopeLabel} progress={SENDING} /></>}
+            {pendingHere && <><UserMessage m={{ content: pendingHere }} onEdit={() => undefined} busy /><Thinking scope={scopeLabel} progress={SENDING} /></>}
             {error && <div className="answer-error" role="alert"><Icon name="alert" /><div style={{ flex: 1 }}>{error}</div></div>}
             <div ref={end} />
           </div>

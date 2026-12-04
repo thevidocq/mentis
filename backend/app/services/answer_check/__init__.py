@@ -190,63 +190,68 @@ def level1(content: str, citations: list[dict], passages: dict[int, str], genera
         statement = u.text or u.raw
         nums = u.cites or u.scope
         before = len(issues)
-        plain = blank(u.plain)  # customer names and "General Knowledge Base" are labels, not values
-        if nums:
-            own = {n: passages[n] for n in nums if n in passages}
-            texts = list(own.values())
-            found = values.check(plain, own, texts)
-            if found and not u.cites and u.scope:
-                # An uncited heading or lead line ("Contatto CISO per P1 nel weekend" over the contacts
-                # table) names its topic with words of the answer: a value in any passage the answer
-                # cites is not invented. A value in none of them still is.
-                anywhere = {i.get("text") for i in values.check(plain, all_cited, cited_texts)}
-                found = [i for i in found if i.get("text") in anywhere]
-            if _NOT_COVERED.search(plain) or units_mod.absence(plain):
-                # "The documentation does not cover closing a P1 ...": the priority names the topic.
-                found = [i for i in found if i.get("value_kind") != "priority"]
-            issues += _in(statement, found, nums)
-            if u.block == "code":
-                at = content.find(u.raw)
-                issues += _in(statement, structure.code(u.raw, texts, units_mod.plain(content[:at]) if at > 0 else ""), nums)
-            elif u.block == "row" and not u.intro:
-                issues += _in(statement, structure.row(u.plain, texts), nums)
-            elif not u.intro:
-                issues += _in(statement, structure.negation(plain, texts), nums)
-                issues += _in(statement, structure.prose_rows(plain, texts), nums)
-                conflict = _customer_also(plain, nums, passages, general or set())
-                if conflict:
-                    issues += _in(statement, [{"level": [1], "kind": "statement", "text": statement, "reason": conflict,
-                                               "customer": True}], nums)
-                if u.inherited and not _mostly_in(plain, texts):
-                    # An item that borrows its parent's citation but whose words are not there ("Wipe the
-                    # SCADA historian." under "When ransomware is confirmed [1]:"): an order of its own.
-                    issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement, "soft": True})
-            if len(issues) > before and not u.block and not u.intro:
-                moved = _right_source(plain, nums, passages, {int(c["n"]) for c in citations if isinstance(c, dict)})
-                if moved is not None:
-                    # Right, but under another source of this answer: say which, not "not supported".
-                    issues[before:] = _in(statement, [{"level": [1], "kind": "statement", "text": u.raw, "wrong_source": True,
-                                                       "reason": f"the cited source does not say this; passage {moved} of this answer does"}], [moved])
-            if "[link removed]" in u.plain:
-                # The model wrote an address no passage gives: removed, and said so.
-                issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
-                               "statement": statement})
-        elif units_mod.source_note(plain):
-            continue
-        elif _NOT_COVERED.search(plain) or u.missing or units_mod.absence(plain):
-            # What the documentation does not cover ("Why port 443 is used for the VPN is not documented"):
-            # no citation needed, but a contact, address, code or time in it must be in the answer's sources
-            # (a priority or a bare number names the topic: "Cliente #2", "the 3 steps"). A value they lack
-            # is a value issue: one the question gives is settled by level 2, which reads the question
-            # (runner.question_values); an invented one stays.
-            issues += _in(statement, [i for i in values.check(plain, all_cited, cited_texts)
-                                      if i.get("value_kind") not in ("priority", "number")])
-        elif u.heading and len(plain.split()) <= 8 and not values.check(plain, all_cited, cited_texts):
-            continue  # a short heading ("P4 – Bassa") whose values are in the answer's sources: a topic  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
-        elif values.extract(plain) or (not u.intro and u.block != "row"
-                                         and (len(plain.split()) >= 6 or (len(plain.split()) >= 3 and ":" not in plain
-                                                                            and not _all_words_cited(plain, cited_texts)))):
-            issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
+        try:
+            plain = blank(u.plain)  # customer names and "General Knowledge Base" are labels, not values
+            if nums:
+                own = {n: passages[n] for n in nums if n in passages}
+                texts = list(own.values())
+                found = values.check(plain, own, texts)
+                if found and not u.cites and u.scope:
+                    # An uncited heading or lead line ("Contatto CISO per P1 nel weekend" over the contacts
+                    # table) names its topic with words of the answer: a value in any passage the answer
+                    # cites is not invented. A value in none of them still is.
+                    anywhere = {i.get("text") for i in values.check(plain, all_cited, cited_texts)}
+                    found = [i for i in found if i.get("text") in anywhere]
+                if _NOT_COVERED.search(plain) or units_mod.absence(plain):
+                    # "The documentation does not cover closing a P1 ...": the priority names the topic.
+                    found = [i for i in found if i.get("value_kind") != "priority"]
+                issues += _in(statement, found, nums)
+                if u.block == "code":
+                    at = content.find(u.raw)
+                    issues += _in(statement, structure.code(u.raw, texts, units_mod.plain(content[:at]) if at > 0 else ""), nums)
+                elif u.block == "row" and not u.intro:
+                    issues += _in(statement, structure.row(u.plain, texts), nums)
+                elif not u.intro:
+                    issues += _in(statement, structure.negation(plain, texts), nums)
+                    issues += _in(statement, structure.prose_rows(plain, texts), nums)
+                    conflict = _customer_also(plain, nums, passages, general or set())
+                    if conflict:
+                        issues += _in(statement, [{"level": [1], "kind": "statement", "text": statement, "reason": conflict,
+                                                   "customer": True}], nums)
+                    if u.inherited and not _mostly_in(plain, texts):
+                        # An item that borrows its parent's citation but whose words are not there ("Wipe the
+                        # SCADA historian." under "When ransomware is confirmed [1]:"): an order of its own.
+                        issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement, "soft": True})
+                if len(issues) > before and not u.block and not u.intro:
+                    moved = _right_source(plain, nums, passages, {int(c["n"]) for c in citations if isinstance(c, dict)})
+                    if moved is not None:
+                        # Right, but under another source of this answer: say which, not "not supported".
+                        issues[before:] = _in(statement, [{"level": [1], "kind": "statement", "text": u.raw, "wrong_source": True,
+                                                           "reason": f"the cited source does not say this; passage {moved} of this answer does"}], [moved])
+                if "[link removed]" in u.plain:
+                    # The model wrote an address no passage gives: removed, and said so.
+                    issues.append({"level": [1], "kind": "value", "text": "[link removed]", "value_kind": "url",
+                                   "statement": statement})
+            elif units_mod.source_note(plain):
+                continue
+            elif _NOT_COVERED.search(plain) or u.missing or units_mod.absence(plain):
+                # What the documentation does not cover ("Why port 443 is used for the VPN is not documented"):
+                # no citation needed, but a contact, address, code or time in it must be in the answer's sources
+                # (a priority or a bare number names the topic: "Cliente #2", "the 3 steps"). A value they lack
+                # is a value issue: one the question gives is settled by level 2, which reads the question
+                # (runner.question_values); an invented one stays.
+                issues += _in(statement, [i for i in values.check(plain, all_cited, cited_texts)
+                                          if i.get("value_kind") not in ("priority", "number")])
+            elif u.heading and len(plain.split()) <= 8 and not values.check(plain, all_cited, cited_texts):
+                continue  # a short heading ("P4 – Bassa") whose values are in the answer's sources: a topic  # what the documentation does not cover ("...does not cover P3 incidents"): level 2 reads it
+            elif values.extract(plain) or (not u.intro and u.block != "row"
+                                             and (len(plain.split()) >= 6 or (len(plain.split()) >= 3 and ":" not in plain
+                                                                                and not _all_words_cited(plain, cited_texts)))):
+                issues.append({"level": [1], "kind": "uncited", "text": u.raw, "statement": statement})
+        finally:
+            for i in issues[before:]:
+                if u.at and "at" not in i:
+                    i["at"] = u.at  # where the statement is (0.10.0): the chat marks it there
     out, seen = [], set()
     for i in issues:
         key = (i["kind"], i["text"], i.get("statement"))
@@ -298,11 +303,13 @@ def settle(l1: list[dict], l2: list[dict], verdict) -> list[dict]:
 
 
 def _level2_issue(u, reason) -> dict:
+    at = {"at": u.at} if u.at else {}
     if u.block == "row":
-        # A table row is marked on its first cell, inside the row the User sees ("Role: ..." is not in the text).
+        # Without a place (an answer in Markdown), a row is marked on its first cell, inside the row the
+        # User sees ("Role: ..." is not in the text); with one, the whole row (0.10.0).
         first = next((c.strip() for c in u.text.strip().strip("|").split("|") if c.strip()), u.text)
-        return {"level": [2], "kind": "statement", "text": units_mod.plain(first), "statement": u.text, "reason": reason}
-    return {"level": [2], "kind": "statement", "text": u.raw, "statement": u.text or u.raw, "reason": reason}
+        return {"level": [2], "kind": "statement", "text": units_mod.plain(first), "statement": u.text, "reason": reason, **at}
+    return {"level": [2], "kind": "statement", "text": u.raw, "statement": u.text or u.raw, "reason": reason, **at}
 
 
 def merge(l1: list[dict], l2: list[dict]) -> list[dict]:
@@ -323,12 +330,16 @@ def merge(l1: list[dict], l2: list[dict]) -> list[dict]:
     return out
 
 
-def public(check: dict | None, created_at=None) -> dict | None:
+def public(check: dict | None, created_at=None, content: str | None = None) -> dict | None:
     """What the browser gets: never the hidden answer; a check left pending too long is unavailable;
     soft issues only once level 2 has decided on them (while it reads, they are not shown)."""
     if not check:
         return None
     out = {k: v for k, v in check.items() if k not in ("hidden_answer", "blocks")}
+    if content is not None and out.get("issues") and not check.get("hidden"):
+        from app.services.answer_check import placement
+
+        out["issues"] = placement.place(out["issues"], check.get("blocks"), content)  # where each is (0.10.0)
     if out.get("level2") == "pending" and created_at is not None:
         from app.models.base import utcnow
 
