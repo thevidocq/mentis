@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.13] - 2026-12-04
+
+### Added
+- **Message times in the chat**: under each question and each answer, "17:43" today, "3 Dec, 17:43" on another day (the year in another year), in the browser's language (`MessageView.timeText`); the full date and time on hover. Shared chats too.
+
+### Changed
+- **Copy and Edit under a question are always shown**, like feedback and Copy under an answer (on hover before); the two rows have the same height (30 px) and buttons (30 px).
+- Help (Chat), DESIGN.md; release notes in `docs/releases/v0.9.13.md`.
+
 ## [0.9.12] - 2026-12-04
 
 ### Added

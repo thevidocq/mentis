@@ -14,11 +14,12 @@ function recordUrls(citations: Citation[]): Set<string> | undefined {
 
 /** A question: Copy puts it on the clipboard, Edit puts it in the box below to change and ask again
  * (the answer above stays). Both absent while it is being answered or in a shared chat. */
-export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content">; onEdit?: (text: string) => void }) {
+export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content"> & { created_at?: string }; onEdit?: (text: string) => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="msg-user">
       <div className="bubble">{m.content}</div>
+      <div className="msg-user-meta">
       {onEdit && (
         <div className="msg-user-actions">
           <button type="button" className="icon-btn" aria-label="Copy question" title="Copy"
@@ -30,8 +31,18 @@ export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content">; on
           </button>
         </div>
       )}
+      {m.created_at && <time className="msg-time" dateTime={m.created_at} title={new Date(m.created_at).toLocaleString()}>{timeText(m.created_at)}</time>}
+      </div>
     </div>
   );
+}
+
+/** When a message was written: "17:43" today, "3 Dec, 17:43" otherwise (0.9.13). */
+export function timeText(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const hm = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === now.toDateString() ? hm
+    : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) })}, ${hm}`;
 }
 
 interface Props {
@@ -127,6 +138,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           onClick={() => { navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); }}>
           <Icon name={copied ? "check" : "copy"} size={15} />
         </button>
+        <time className="msg-time" dateTime={m.created_at} title={new Date(m.created_at).toLocaleString()}>{timeText(m.created_at)}</time>
         {m.provider_name && (
           <span className="muted small answer-model" title={m.model ?? ""}>
             {m.provider_name}
