@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.10] - 2026-12-04
+
+### Changed
+- Embedding › Search: the platform field is now **Default passages read per answer**, with "Customers can override it in their Settings; always used in "All customers" chats", so it is not mistaken for the customer's own setting of the same name. Help and DESIGN.md; release notes in `docs/releases/v0.9.10.md`.
+
 ## [0.9.9] - 2026-12-04
 
 ### Added
