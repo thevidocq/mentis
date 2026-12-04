@@ -290,7 +290,8 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
                       retrieval=trace or None, more=added)
 
     want_followups = (scope_tenant.settings or {}).get("suggested_followups", True) if scope_tenant else True
-    system = prompts.system_prompt(followups=want_followups, title=False)  # the chat is titled with the question
+    # The chat is titled with the question; the link rule only with live records (0.9.20).
+    system = prompts.system_prompt(followups=want_followups, title=False, live=bool(live.passages))
     # A flagged earlier answer goes back with a note, so its error does not spread to the next answers.
     turns = [llm.Turn(m.role, _history_text(m)) for m in history]
     # The question's language, identified in code: a short question among English passages was
