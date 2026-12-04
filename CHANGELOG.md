@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.18] - 2026-12-04
+
+### Changed
+- **Answer check in the chat: the underline opens the finding.** No ⚠ after the statement any more: pointing at an underlined value or statement (tap on a phone, Tab and Enter from the keyboard) shows what the check found about it, one box per underline, kept inside the window. `Markdown` writes each mark's index in its opening marker; the chat renders it with `CheckMark`.
+- **A name written in another document of the customer** (the CISO's name taken from the contacts list) is a grey dotted underline, "Name from another document", and a line of its own under the answer, not a warning.
+
+### Fixed
+- **Level 1 reads a table cell with its column's title and its row's codes** (`values._cell`): "P1 notified within 30 minutes" is no longer taken for the P1 time to take the case (15 minutes), and the P1 time given as the notification time is now found.
+- **Level 2 checker**: a statement whose cited passages state it together, the same rule in other words or written the other way round, one value of a line whose other values differ (the mobile next to the landline), and a person CUSTOMER CONTEXT names for the role the passage gives are supported. Found in a 290-question test on a SOC customer's documentation.
+- Help (Chat, LLM, AI providers), DESIGN.md, screenshot `chat-answer-check.png`; tests in `marks.test.tsx` and `test_release_0_9_18.py`; release notes in `docs/releases/v0.9.18.md`.
+
 ## [0.9.17] - 2026-12-04
 
 ### Fixed

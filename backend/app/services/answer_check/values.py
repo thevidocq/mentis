@@ -522,6 +522,30 @@ def _context(text: str, start: int, end: int) -> tuple[list[str], list[str], str
     return before[-3:], after[:2], text[left_edge:right_edge]
 
 
+def _cell(text: str, at: int) -> tuple[list[str], str] | None:
+    """For a value in a Markdown table cell: (the stems of its column header, the whole row), so the
+    cell is read with what its column is about ("Prima notifica al cliente") and its row's codes
+    ("P1"), not as a bare "entro 30 minuti" (since 0.9.18). None outside a table."""
+    start = text.rfind("\n", 0, at) + 1
+    end = text.find("\n", at)
+    row = text[start:end if end >= 0 else len(text)]
+    if row.count("|") < 2:
+        return None
+    col = row[:at - start].count("|") - (1 if row.lstrip().startswith("|") else 0)
+    lines = text[:start].split("\n")
+    block = []
+    for ln in reversed(lines[:-1] if lines and lines[-1] == "" else lines):
+        if ln.count("|") < 2:
+            break
+        block.append(ln)
+    if len(block) < 2:
+        return [], row  # no header row above (the row is the header, or a table without one)
+    header = block[-1]
+    cells = [c for c in header.strip().strip("|").split("|")]
+    title = cells[col] if 0 <= col < len(cells) else ""
+    return [w[:6] for w in (x.lower() for x in _WORD.findall(title)) if w not in _STOP], row
+
+
 def _occurrences(text: str, v: Value) -> list[tuple[int, int, Value]]:
     """Where a passage states v (as a value, or as a number inside one: "10" in "10 minutes")."""
     norm = re.sub(r"\[\d{1,3}\](?!\()", lambda c: " " * len(c.group()), normalize(text))
@@ -556,6 +580,9 @@ def _adjacent(answer: str, v: Value, passages: list[str]) -> Value | None:
 
     def fit(text: str, a: int, b: int) -> int:
         pb, pa, psent = _context(text, a, b)
+        cell = _cell(text, a)
+        if cell is not None:
+            pb, psent = pb + cell[0], cell[1]  # a table cell: its column's title and its row's codes
         score = len(set(before) & set(pb)) + len(set(after) & set(pa))
         return score + 2 * len(codes & _codes(psent))
 

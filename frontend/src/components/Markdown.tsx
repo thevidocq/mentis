@@ -2,8 +2,8 @@
 // Supports: # ## ### headings, paragraphs, - and 1. lists (one nested level, 4 spaces),
 // > notes, ``` code blocks, | tables |, **bold**, *italic* and `code` inline.
 // With `cite`, [n] markers in chat answers become citation links. With `marks`, those exact
-// passages of the source are underlined (answer check findings) and, with `flag`, followed by a
-// small marker after their citations (flag(k, cites): k = index in `marks`). With `links`, [text](url) becomes
+// passages of the source are underlined (answer check findings); with `mark`, each underline is
+// rendered by the caller (k = index in `marks`), with `flag`, a marker follows its citations. With `links`, [text](url) becomes
 // a link only when url is one of them (the pages of live records); any other address stays text.
 
 import { ReactNode } from "react";
@@ -11,11 +11,17 @@ import { ReactNode } from "react";
 // A citation, or several written side by side ("[2][3][4]"), which show as one chip ("2–4").
 type Cite = (n: number | number[], key: string) => ReactNode;
 
-const OPEN = "\uE000";
+const OPEN = "\uE000"; // written "\uE000<k>\uE004": k = index of the mark in `marks`
+const OPEN_END = "\uE004";
 const CLOSE = "\uE001";
 const FLAG = /(\uE002[\d,:]+\uE003)/;  // \uE002<k>:<cites>\uE003, placed after a mark and its citations
 
 export type Flag = (k: number, cites: number[], key: string) => ReactNode;
+/** Renders an underlined mark (k = index in `marks`) as an element of its own (0.9.18: the mark
+ * opens its finding, no ⚠ after it). */
+export type MarkRender = (k: number, children: ReactNode, key: string) => ReactNode;
+let markRender: MarkRender | null = null;
+const MARKERS = /\uE000\d*\uE004|\uE001|\uE002[^\uE003]*\uE003/g; // every marker this file inserts
 
 /** Text with highlight markers -> nodes; `state.open` carries a highlight across bold or code. */
 // Source labels in a chat answer (customer names, the General Knowledge Base): shown in italics, so
@@ -44,7 +50,11 @@ export function labelPattern(names: string[]): RegExp | null {
   return alts.length ? new RegExp(`(?<![\\p{L}\\d#])(?:${alts.join("|")})(?![\\p{L}\\d])`, "giu") : null;
 }
 
-function marked(text: string, key: string, state: { open: boolean; flag?: Flag }): ReactNode[] {
+type State = { open: boolean; k?: number; flag?: Flag };
+const markEl = (state: State, children: ReactNode, key: string): ReactNode =>
+  markRender && state.k !== undefined ? markRender(state.k, children, key) : <mark key={key} className="check-mark">{children}</mark>;
+
+function marked(text: string, key: string, state: State): ReactNode[] {
   if (FLAG.test(text)) {
     return text.split(FLAG).flatMap((part, i) => {
       if (!FLAG.test(part)) return part ? marked(part, `${key}f${i}`, state) : [];
@@ -52,17 +62,17 @@ function marked(text: string, key: string, state: { open: boolean; flag?: Flag }
       return state.flag ? [state.flag(Number(k), cites ? cites.split(",").map(Number) : [], `${key}g${i}`)] : [];
     });
   }
-  if (!text.includes(OPEN) && !text.includes(CLOSE)) return [state.open ? <mark key={key} className="check-mark">{labelled(text, key)}</mark> : <span key={key}>{labelled(text, key)}</span>];
+  if (!text.includes(OPEN) && !text.includes(CLOSE)) return [state.open ? markEl(state, labelled(text, key), key) : <span key={key}>{labelled(text, key)}</span>];
   const out: ReactNode[] = [];
-  text.split(/([\uE000\uE001])/).forEach((part, i) => {
-    if (part === OPEN) state.open = true;
+  text.split(/(\uE000\d*\uE004|\uE001)/).forEach((part, i) => {
+    if (part.startsWith(OPEN)) { state.open = true; state.k = Number(part.slice(1, -1)); }
     else if (part === CLOSE) state.open = false;
-    else if (part) out.push(state.open ? <mark key={`${key}m${i}`} className="check-mark">{labelled(part, `${key}m${i}`)}</mark> : <span key={`${key}p${i}`}>{labelled(part, `${key}p${i}`)}</span>);
+    else if (part) out.push(state.open ? markEl(state, labelled(part, `${key}m${i}`), `${key}m${i}`) : <span key={`${key}p${i}`}>{labelled(part, `${key}p${i}`)}</span>);
   });
   return out;
 }
 
-const PRIVATE = /[\uE000-\uE003]/g; // our marker characters: never taken from the text itself
+const PRIVATE = /[\uE000-\uE004]/g; // our marker characters: never taken from the text itself
 
 /** Spans where a mark must not go: fenced code blocks (shown raw), [text](url) links (the URL
  * must stay intact, and a flag button must not sit inside a link), citation markers ("[12]" must
@@ -71,7 +81,7 @@ function protectedRanges(s: string): [number, number][] {
   const out: [number, number][] = [];
   const fence = /^```[^\n]*\n[\s\S]*?(?:^```[^\n]*$|(?![\s\S]))/gm;
   for (const m of s.matchAll(fence)) out.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
-  for (const re of [/\[[^\]\n]{1,300}\]\([^\s)]{1,1000}\)/g, /\[\d{1,3}\]/g, /\uE002[^\uE003]*\uE003/g]) {
+  for (const re of [/\[[^\]\n]{1,300}\]\([^\s)]{1,1000}\)/g, /\[\d{1,3}\]/g, /\uE002[^\uE003]*\uE003/g, /\uE000\d*\uE004/g]) {
     for (const m of s.matchAll(re)) out.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
   }
   return out;
@@ -123,7 +133,7 @@ function withMarks(source: string, marks: Mark[]): string {
     let len = m.length;
     if (within && within.trim().length > 1) {
       // The statement first (markers already placed in it are skipped by comparing without them).
-      const plain = s.replace(/[\uE000\uE001]|\uE002[^\uE003]*\uE003/g, "");
+      const plain = s.replace(MARKERS, "");
       // The check joins the lines of a paragraph or a ">" note with a space: match any line break
       // (and the "> " of note lines) where the statement has a space.
       const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -138,7 +148,8 @@ function withMarks(source: string, marks: Mark[]): string {
           if (j === sAt + sLen) { end = i; break; }
           if (i === s.length) break;
           const c = s[i];
-          if (c === OPEN || c === CLOSE) { i++; continue; }
+          if (c === OPEN) { i = s.indexOf(OPEN_END, i) + 1; continue; }
+          if (c === CLOSE) { i++; continue; }
           if (c === "\uE002") { i = s.indexOf("\uE003", i) + 1; continue; }
           i++; j++;
         }
@@ -164,12 +175,13 @@ function withMarks(source: string, marks: Mark[]): string {
     // no longer be a table row and the table would break.
     const lineStart = s.lastIndexOf("\n", at) + 1;
     const lineEnd = s.indexOf("\n", at) < 0 ? s.length : s.indexOf("\n", at);
-    const inRow = isTableRow(s.slice(lineStart, lineEnd).replace(/[\uE000\uE001]|\uE002[^\uE003]*\uE003/g, ""));
+    const inRow = isTableRow(s.slice(lineStart, lineEnd).replace(MARKERS, ""));
     const after = !inRow && stmtEnd > end && balanced(s, stmtEnd) ? stmtEnd : end;
     const tail = /^(?:\*\*|\*|`)?((?:[ \t]*\[\d{1,3}\])*)/.exec(s.slice(after))!; // after a closing **, * or `; same line only
     const cites = [...tail[1].matchAll(/\d{1,3}/g)].map((x) => x[0]).join(",");
-    const flagAt = after + tail[0].length + 2; // +2: OPEN and CLOSE are inserted before it
-    s = s.slice(0, at) + OPEN + span + CLOSE + s.slice(end);
+    const open = `${OPEN}${k}${OPEN_END}`;
+    const flagAt = after + tail[0].length + open.length + 1; // OPEN<k> and CLOSE are inserted before it
+    s = s.slice(0, at) + open + span + CLOSE + s.slice(end);
     s = s.slice(0, flagAt) + `\uE002${k}:${cites}\uE003` + s.slice(flagAt);
   }
   return s;
@@ -184,7 +196,7 @@ export function placedMarks(source: string, marks: Mark[]): boolean[] {
 const LINK = /^\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)]{1,1000})\)$/;
 
 function inline(text: string, cite?: Cite, links?: Set<string>, flag?: Flag,
-                state: { open: boolean; flag?: Flag } = { open: false, flag }, prefix = ""): ReactNode[] {
+                state: State = { open: false, flag }, prefix = ""): ReactNode[] {
   const out: ReactNode[] = [];
   const link = "\\[[^\\]\\n]{1,300}\\]\\(https?:\\/\\/[^\\s)]{1,1000}\\)|";
   // Citations side by side become one token "[2,3,4]" (one chip): a row of numbers reads as noise.
@@ -259,12 +271,14 @@ function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, fl
 }
 
 // `breaks`: keep single line breaks inside paragraphs (extracted document text, OCR lines).
-export function Markdown({ source, breaks = false, cite, marks, links, flag, names }: { source: string; breaks?: boolean; cite?: Cite; marks?: Mark[]; links?: Set<string>; flag?: Flag; names?: string[] }) {
+export function Markdown({ source, breaks = false, cite, marks, links, flag, mark, names }: { source: string; breaks?: boolean; cite?: Cite; marks?: Mark[]; links?: Set<string>; flag?: Flag; mark?: MarkRender; names?: string[] }) {
   labelRx = names ? labelPattern(names) : null;
+  markRender = mark ?? null;
   try {
     return render(source, breaks, cite, marks, links, flag);
   } finally {
     labelRx = null;
+    markRender = null;
   }
 }
 

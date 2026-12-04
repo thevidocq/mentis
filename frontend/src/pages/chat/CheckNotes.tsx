@@ -15,7 +15,7 @@ function title(i: CheckIssue): string {
     if (i.elsewhere) return "Value of another fact";
     if (i.value_kind === "role") return "Value of another row";
     if (i.value_kind === "command") return "Command not as in the sources";
-    if (i.value_kind === "name") return i.documented ? "Name not in the cited passage" : "Name not in the sources";
+    if (i.value_kind === "name") return i.documented ? "Name from another document" : "Name not in the sources";
     if (i.value_kind === "url") return "Address not in the sources";
     return "Value not in the sources";
   }
@@ -31,7 +31,7 @@ function detail(i: CheckIssue): string {
     if (i.value_kind === "role") return `“${i.text}” belongs to another row of the source table${i.expected ? `: here it says ${i.expected}` : ""}.`;
     if (i.value_kind === "command") return i.expected ? `The source writes this command as: ${i.expected}.` : `“${i.text}” is not in the command the source gives.`;
     if (i.value_kind === "url") return "The answer gave an address no source has: it was removed.";
-    if (i.documented) return `“${i.text}” is in the customer's documentation, but not in the passage this statement cites: check that it belongs here.`;
+    if (i.documented) return `“${i.text}” is written in another document of the customer, not in the passage this statement cites: check that it belongs here.`;
     return `“${i.text}” is not in the passage it cites${i.expected ? `: the source says ${i.expected}` : ""}.`;
   }
   if (i.kind === "statement") return i.reason ? reasonText(i.reason) : "The passage it cites does not support this statement.";
@@ -44,11 +44,12 @@ export const markedIssues = (c?: AnswerCheck | null) => (c && !c.hidden ? c.issu
 /** Texts to underline in the answer, in the order of markedIssues. */
 export const checkMarks = (c?: AnswerCheck | null): Mark[] => markedIssues(c).map((i) => ({ text: i.text, within: i.statement }));
 
-/** The small ⚠ after a flagged statement (after its citations): hover or tap shows what the check found. */
-export function CheckFlag({ issue, cites, onPassage }: { issue: CheckIssue; cites: number[]; onPassage?: (n: number) => void }) {
+/** An underlined finding (0.9.18, the ⚠ after the statement before): pointing at it, or tapping or
+ * focusing it, shows what the check found about this value or statement. */
+export function CheckMark({ issue, cites, children, onPassage }: { issue: CheckIssue; cites: () => number[]; children: ReactNode; onPassage?: (n: number) => void }) {
   const [open, setOpen] = useState(false);
   const pinned = useRef(false);
-  const box = useRef<HTMLSpanElement>(null);
+  const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
@@ -58,24 +59,33 @@ export function CheckFlag({ issue, cites, onPassage }: { issue: CheckIssue; cite
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
   }, [open]);
+  const toggle = () => { pinned.current = !pinned.current || !open; setOpen(pinned.current); };
+  // Opens under the mark, moved left as needed to stay inside the window (phones too).
+  let shift: number | undefined;
+  if (open && box.current) {
+    const left = box.current.getBoundingClientRect().left;
+    const width = Math.min(340, window.innerWidth * 0.8);
+    shift = Math.max(12, Math.min(left - 6, window.innerWidth - width - 12)) - left;
+  }
+  const n = open ? cites() : [];
   return (
-    <span className="check-flag" ref={box}
+    <mark className={`check-mark${issue.documented ? " soft" : ""}${open ? " on" : ""}`} ref={box} tabIndex={0} role="button" aria-expanded={open}
+      aria-label={`${levelText(issue.level)}: ${title(issue)}`}
       onMouseEnter={() => setOpen(true)} onMouseLeave={() => { if (!pinned.current) setOpen(false); }}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest(".check-pop")) toggle(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
       onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) { pinned.current = false; setOpen(false); } }}>
-      <button type="button" className="check-flag-btn" aria-label={`${levelText(issue.level)}: ${title(issue)}`} aria-expanded={open}
-        onClick={() => { pinned.current = !pinned.current || !open; setOpen(pinned.current); }}>
-        <Icon name="alert" size={12} />
-      </button>
+      {children}
       {open && (
-        <span className="check-pop" role="dialog" aria-label={title(issue)}>
+        <span className="check-pop" style={shift === undefined ? undefined : { left: shift }} role="dialog" aria-label={title(issue)}>
           <span className="check-pop-title">{levelText(issue.level)} · {title(issue)}</span>
           <span>{detail(issue)}</span>
-          {cites.length > 0 && onPassage && (
-            <button type="button" className="check-open" onClick={() => { pinned.current = false; setOpen(false); onPassage(cites[0]); }}>Open passage {cites[0]} ›</button>
+          {n.length > 0 && onPassage && (
+            <button type="button" className="check-open" onClick={() => { pinned.current = false; setOpen(false); onPassage(n[0]); }}>Open passage {n[0]} ›</button>
           )}
         </span>
       )}
-    </span>
+    </mark>
   );
 }
 
@@ -89,7 +99,7 @@ function Line({ level, children }: { level?: string; children: ReactNode }) {
   );
 }
 
-/** The quiet line under an answer. Each problem is marked in the text (⚠ after the statement); here
+/** The quiet line under an answer. Each problem is underlined in the text (pointing at it shows it); here
  * one summary line, plus a full line only for a problem that could not be placed in the text. */
 export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; placed?: boolean[] }) {
   if (!check) return null;
@@ -104,7 +114,9 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
   const language = check.issues.find((i) => i.kind === "language");
   const aboutSources = check.issues.filter((i) => i.kind !== "language");
   // Statements, not issues: two problems in one sentence are one statement to check.
-  const inText = new Set(marked.filter((_, k) => placed?.[k]).map((i) => i.statement ?? i.text)).size;
+  // A name written in another document of the customer is a note, not a warning (0.9.18).
+  const inText = new Set(marked.filter((i, k) => placed?.[k] && !i.documented).map((i) => i.statement ?? i.text)).size;
+  const fromOther = marked.filter((i, k) => placed?.[k] && i.documented).length;
   const loose = marked.filter((_, k) => !placed?.[k]);
   return (
     <div className="check-notes" aria-live="polite">
@@ -116,6 +128,9 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
       )}
       {inText > 0 && (
         <Line>{inText === 1 ? "1 statement may not match the sources: check the marked one." : `${inText} statements may not match the sources: check the marked ones.`}</Line>
+      )}
+      {fromOther > 0 && (
+        <div className="check-line muted"><Icon name="file" size={13} /><span>{fromOther === 1 ? "1 name comes" : `${fromOther} names come`} from another document of the customer, not from the cited passage.</span></div>
       )}
       {loose.map((i, k) => (
         <Line key={k} level={levelText(i.level)}>{title(i)}: “{i.text.length > 90 ? `${i.text.slice(0, 88)}…` : i.text}”. {detail(i)}</Line>

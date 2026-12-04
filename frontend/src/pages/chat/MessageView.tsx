@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import type { ChatMessage, Citation, Progress } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { useCurrentTenant } from "../../auth/currentTenant";
 import { Markdown, placedMarks } from "../../components/Markdown";
-import { CheckFlag, CheckNotes, checkMarks, markedIssues } from "./CheckNotes";
+import { CheckMark, CheckNotes, checkMarks, markedIssues } from "./CheckNotes";
 import { recordLinks, SourcesBar } from "./Sources";
 
 /** Pages of the live records cited by an answer: the only addresses shown as links in it. */
@@ -88,11 +89,15 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
       onClick={() => toggle(nums[0])}>{rangeText(nums)}</button>;
   };
 
-  // Answer check: each problem underlined in the text, with a small ⚠ after its citations.
+  // Answer check: each problem underlined in the text; pointing at the underline shows it (0.9.18).
+  // The citations after each mark come with its (invisible) flag token, rendered after the mark.
   const issues = markedIssues(m.check);
   const marks = checkMarks(m.check);
-  const flag = (k: number, cites: number[], key: string) =>
-    issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={issues[k].wrong_source && issues[k].cites ? issues[k].cites : cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
+  const markCites: number[][] = [];
+  const citesOf = (k: number) => { const i = issues[k]; const c = markCites[k] ?? []; return i?.wrong_source && i.cites ? i.cites : c.length ? c : i?.cites ?? []; };
+  const flag = (k: number, cites: number[]) => { markCites[k] = cites; return null; };
+  const mark = (k: number, children: ReactNode, key: string) =>
+    issues[k] ? <CheckMark key={key} issue={issues[k]} cites={() => citesOf(k)} onPassage={(n) => toggle(n)}>{children}</CheckMark> : <mark key={key} className="check-mark">{children}</mark>;
 
   return (
     // Feedback, copy and the time sit under the card, as Copy and Edit under a question (0.9.11); the model line is inside it, bottom right (0.9.15).
@@ -108,7 +113,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
         {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
       </div>
       <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>
-        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} links={recordUrls(m.citations)} names={names} />
+        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} mark={mark} links={recordUrls(m.citations)} names={names} />
       </div>
       {m.citations.length > 0 && (
         <SourcesBar citations={m.citations} active={sourcesOpen} onOpen={() => onSources(null)} />
