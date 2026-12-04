@@ -61,6 +61,7 @@ class Unit:
     heading: bool = False    # a heading ("#" or a bold line standing alone)
     item: bool = False       # a list item
     section: str = ""        # the heading above it, as shown ("P3 – Media"): read with it by level 2
+    at: str = ""             # where it is in an answer in blocks (0.10.0): "b3s1", "b2r0" (row), "b2h" (header), "b4" (code)
     missing: bool = False    # says what the documentation does not cover (marked by the model, answer_format)
 
     @property
@@ -351,7 +352,7 @@ def from_blocks(blocks) -> list[Unit]:
             s = b.sentences[0]
             text = _trim(s.text)
             units.append(Unit(raw=text, cites=list(s.cite), intro=True, scope=[] if s.cite else below,
-                              text=text, heading=True))
+                              text=text, heading=True, at=f"b{k}s0"))
             section, heading_cites = units[-1].plain, list(s.cite)
             lead, item_cites = list(s.cite), {}
             continue
@@ -377,7 +378,7 @@ def from_blocks(blocks) -> list[Unit]:
                 intro = heads and j == len(b.sentences) - 1
                 units.append(Unit(raw=text, cites=cites, intro=intro, inherited=inherited,
                                   scope=below if intro and not cites else [], text=text,
-                                  item=b.type == "item", section=section, missing=s.missing and not cites))
+                                  item=b.type == "item", section=section, missing=s.missing and not cites, at=f"b{k}s{j}"))
                 own_all += cites
             own_all = list(dict.fromkeys(own_all))
             if b.type == "item":
@@ -391,19 +392,19 @@ def from_blocks(blocks) -> list[Unit]:
         if b.type == "code":
             parent = _lead_of(blocks, k, lead, item_cites)
             units.append(Unit(raw=b.code, cites=list(b.cite or parent or answer_cites), inherited=True, text=b.code,
-                              block="code", section=section))
+                              block="code", section=section, at=f"b{k}"))
             continue
         if b.type == "table":
             parent = _lead_of(blocks, k, lead, item_cites)
             rows_cites = sorted({n for r in b.rows for n in r.cite})
             header = "| " + " | ".join(b.columns) + " |"
             units.append(Unit(raw=_row_text(header), cites=[], intro=True, scope=rows_cites or parent or answer_cites,
-                              text=header, block="row", section=section))
-            for r in b.rows:
+                              text=header, block="row", section=section, at=f"b{k}h"))
+            for i, r in enumerate(b.rows):
                 line = fmt.row_md(r)
                 units.append(Unit(raw=_CITE.sub("", _row_text(line, b.columns)).strip(),
                                   cites=list(r.cite or rows_cites or parent or answer_cites), inherited=not r.cite,
-                                  text=line, block="row", section=section))
+                                  text=line, block="row", section=section, at=f"b{k}r{i}"))
     return [u for u in units if re.search(r"[^\W_]", u.plain)]
 
 

@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-05
+
+### Changed
+- **The answer check underlines each finding at its exact place.** The answer's blocks (sentences, table rows and cells) are rendered with their positions (`answer_format.render_spans`); each statement of the check carries its place (`Unit.at`), every issue too, and the server turns it into the character ranges to underline (`answer_check/placement.py`): the wrong value inside its own sentence or cell, else the whole statement, every cell of a row. The chat inserts the marks there (`Markdown.withSpans`) instead of searching their text, which could land on another occurrence and marked a table row on its first cell (a wrong mobile number was underlined on "Customer #2"). Answers without blocks, or saved before 0.10.0, are still searched as before.
+- **The box of a finding is drawn over the page**, so a table's frame or the card's edge never cuts it.
+- **Copy under a question is always shown**; Edit is greyed while an answer is being written (both were hidden then).
+- Help (Chat), DESIGN.md; tests in `test_release_0_10_0.py` and `marks.test.tsx`; release notes in `docs/releases/v0.10.0.md`.
+
 ## [0.9.21] - 2026-12-04
 
 ### Fixed

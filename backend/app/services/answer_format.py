@@ -348,35 +348,91 @@ def marks(cite: list[int]) -> str:
     return "".join(f"[{n}]" for n in cite)
 
 
-def sentence_md(s: Sentence) -> str:
-    """"primo contatto entro 15 minuti [2]." - the citation before the closing stop, as the chat shows it."""
+def _sentence_parts(s: Sentence) -> tuple[str, int, int]:
+    """(Markdown, start, end of the sentence's own words in it): the citation goes before the closing stop."""
     if not s.cite:
-        return s.text
+        return s.text, 0, len(s.text)
     body = s.text.rstrip()
     stop = ""
     while body and body[-1] in _END:
         stop, body = body[-1] + stop, body[:-1]
-    return f"{body.rstrip()} {marks(s.cite)}{stop}"
+    body = body.rstrip()
+    return f"{body} {marks(s.cite)}{stop}", 0, len(body)
+
+
+def sentence_md(s: Sentence) -> str:
+    """"primo contatto entro 15 minuti [2]." - the citation before the closing stop, as the chat shows it."""
+    return _sentence_parts(s)[0]
+
+
+def _line_parts(b: Block, key: str) -> tuple[str, list[tuple[str, int, int]]]:
+    out, spans, at = [], [], 0
+    for j, s in enumerate(b.sentences):
+        if j:
+            out.append(" ")
+            at += 1
+        md, a, e = _sentence_parts(s)
+        spans.append((f"{key}s{j}", at + a, at + e))
+        out.append(md)
+        at += len(md)
+    return "".join(out), spans
 
 
 def line_md(b: Block) -> str:
     return " ".join(sentence_md(s) for s in b.sentences)
 
 
+def _row_parts(cells: list[str], cite: list[int], key: str) -> tuple[str, list[tuple[str, int, int]]]:
+    cells = list(cells)
+    ends = [len(c) for c in cells]
+    if cite:
+        if cells and cells[-1]:
+            md, _, e = _sentence_parts(Sentence(cells[-1], cite))
+            cells[-1], ends[-1] = md.strip(), e
+        elif cells:
+            cells[-1], ends[-1] = marks(cite), 0
+    out, spans, at = "| ", [], 2
+    for j, c in enumerate(cells):
+        if j:
+            out += " | "
+            at += 3
+        spans.append((f"{key}c{j}", at, at + ends[j]))
+        out += c
+        at += len(c)
+    return out + " |", spans
+
+
 def row_md(row: Row) -> str:
-    cells = list(row.cells)
-    if row.cite:
-        cells[-1] = sentence_md(Sentence(cells[-1], row.cite)).strip() if cells[-1] else marks(row.cite)
-    return "| " + " | ".join(cells) + " |"
+    return _row_parts(row.cells, row.cite, "")[0]
 
 
 def render(blocks: list[Block]) -> str:
     """The Markdown the chat shows. Items in a row form one list; everything else is its own block."""
+    return render_spans(blocks)[0]
+
+
+def render_spans(blocks: list[Block]) -> tuple[str, dict[str, tuple[int, int]]]:
+    """The Markdown the chat shows and where each piece of it is (0.10.0): "b3s1" (block 3, sentence
+    1), "b2r0c1" (table at block 2, row 0, cell 1; "h" for the header row) -> (start, end) of its words
+    in the text. The answer check marks a statement at its place: nothing is searched in the text."""
     out: list[str] = []
+    spans: dict[str, tuple[int, int]] = {}
+    at = 0
+
+    def add(text: str, parts: list[tuple[str, int, int]] = (), offset: int = 0) -> None:
+        nonlocal at
+        if out:
+            at += 1  # the "\n" joining the pieces
+        for key, a, e in parts:
+            spans[key] = (at + offset + a, at + offset + e)
+        out.append(text)
+        at += len(text)
+
     numbers: dict[int, int] = {}
     prev = None
     in_list = False  # a code block between two items keeps the list going: steps 1, 2, 3, not 1, 1, 2
-    for b in blocks:
+    for k, b in enumerate(blocks):
+        key = f"b{k}"
         if b.type == "item":
             if not in_list:
                 numbers = {}
@@ -384,22 +440,33 @@ def render(blocks: list[Block]) -> str:
             numbers = {lv: n for lv, n in numbers.items() if lv <= b.level}
             numbers[b.level] = numbers.get(b.level, 0) + 1
             marker = f"{numbers[b.level]}." if b.numbered else "-"
-            line = f"{INDENT * (b.level - 1)}{marker} {line_md(b)}"
-            out.append(line if prev is not None and prev.type == "item" else ("\n" if out else "") + line)
+            text, parts = _line_parts(b, key)
+            lead = f"{INDENT * (b.level - 1)}{marker} "
+            gap = "" if prev is not None and prev.type == "item" else ("\n" if out else "")
+            add(gap + lead + text, parts, len(gap) + len(lead))
         else:
             in_list = in_list and b.type == "code"
+            gap = "\n" if out else ""
             if b.type == "heading":
-                text = f"### {line_md(b)}"
+                text, parts = _line_parts(b, key)
+                add(gap + "### " + text, parts, len(gap) + 4)
             elif b.type == "code":
-                text = f"```\n{b.code}\n```"
+                add(gap + f"```\n{b.code}\n```")
             elif b.type == "table":
-                text = "\n".join(["| " + " | ".join(b.columns) + " |", "|" + "---|" * len(b.columns),
-                                  *(row_md(r) for r in b.rows)])
+                head, hp = _row_parts(b.columns, [], f"{key}h")
+                add(gap + head, hp, len(gap))
+                add("|" + "---|" * len(b.columns))
+                for i, r in enumerate(b.rows):
+                    line, rp = _row_parts(r.cells, r.cite, f"{key}r{i}")
+                    add(line, rp)
             else:
-                text = line_md(b)
-            out.append(("\n" if out else "") + text)
+                text, parts = _line_parts(b, key)
+                add(gap + text, parts, len(gap))
         prev = b
-    return "\n".join(out).strip()
+    full = "\n".join(out)
+    lead = len(full) - len(full.lstrip())
+    text = full.strip()
+    return text, {k: (a - lead, e - lead) for k, (a, e) in spans.items() if 0 <= a - lead <= e - lead <= len(text)}
 
 
 # --- Kept with the answer's check, for replaying it later (answer_check.replay) -----------------

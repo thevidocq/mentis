@@ -30,3 +30,28 @@ describe("answer-check marks", () => {
     expect(renderToStaticMarkup(<Markdown source={source} marks={marks} />)).toContain('<mark class="check-mark">Marco Bellandi</mark>');
   });
 });
+
+// 0.10.0: marks placed by the server's character ranges, not searched.
+describe("marks at their place", () => {
+  const source = "Il numero è 02 5550 1101 [2].\n\n| Cliente | Cellulare |\n|---|---|\n| Customer #2 | 02 5550 1101 [2] |";
+  const second = source.lastIndexOf("02 5550 1101");
+  const render = (marks: { text: string; spans?: [number, number][] }[]) =>
+    renderToStaticMarkup(<Markdown source={source} marks={marks} mark={(k, c, key) => <mark key={key} data-k={k}>{c}</mark>} />);
+
+  it("underlines the given occurrence, not the first one", () => {
+    const html = render([{ text: "02 5550 1101", spans: [[second, second + 12]] }]);
+    expect(html).toContain('<td style="height:auto"><mark data-k="0">02 5550 1101</mark>');
+    expect(html).toContain("<p><span>Il numero è 02 5550 1101 [2].</span></p>");
+  });
+
+  it("keeps a precise mark inside a longer one, each with its own box", () => {
+    const row = source.indexOf("Customer #2");
+    const html = render([
+      { text: "Customer #2", spans: [[row, row + 11], [second, second + 12]] }, // the whole row
+      { text: "02 5550 1101", spans: [[second, second + 12]] },                  // the value in it
+    ]);
+    expect(html).toContain('<mark data-k="0">Customer #2</mark>');
+    expect(html).toContain('<mark data-k="1">02 5550 1101</mark>');
+    expect(placedMarks(source, [{ text: "x", spans: [[0, 2]] }])).toEqual([true]);
+  });
+});

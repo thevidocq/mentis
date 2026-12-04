@@ -184,7 +184,7 @@ def _msg(m: ChatMessage, hidden: bool | str | None = False) -> MessageOut:
     return MessageOut(id=m.id, role=m.role, content=m.content, status=m.status, citations=m.citations or [],
                       followups=m.followups or [], tenants=m.tenants or [], provider_name=m.provider_name,
                       model=m.model, latency_ms=m.latency_ms, feedback=m.feedback, created_at=m.created_at,
-                      check=answer_check.public(m.check, m.created_at) if m.role == "assistant" else None,
+                      check=answer_check.public(m.check, m.created_at, m.content) if m.role == "assistant" else None,
                       guide=m.role == "assistant" and m.status == "not_found" and (m.content or "").startswith(answering.GUIDE_START),
                       progress=m.progress if m.status == "pending" else None)
 

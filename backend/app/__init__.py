@@ -1,3 +1,3 @@
 """Mentis backend."""
 
-__version__ = "0.9.21"
+__version__ = "0.10.0"
