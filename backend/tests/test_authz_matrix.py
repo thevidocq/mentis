@@ -529,6 +529,8 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     add("PUT", "/platform/smtp", super_only("PUT", A + "/platform/smtp", kw={"json": {}}))
     add("POST", "/platform/smtp/test", super_only("POST", A + "/platform/smtp/test", kw={"json": {"to": "x@example.com"}}, allowed_status=400))
     add("GET", "/platform/status", super_only("GET", A + "/platform/status"))
+    add("GET", "/platform/search", super_only("GET", A + "/platform/search"))
+    add("PUT", "/platform/search", super_only("PUT", A + "/platform/search", kw={"json": {"chat_passages": 8, "reranker_candidates": 30}}))
     add("GET", "/platform/embedding", super_only("GET", A + "/platform/embedding"))
     add("PUT", "/platform/embedding", super_only("PUT", A + "/platform/embedding", kw={"json": {}}))
     add("POST", "/platform/embedding/test", super_only("POST", A + "/platform/embedding/test"))

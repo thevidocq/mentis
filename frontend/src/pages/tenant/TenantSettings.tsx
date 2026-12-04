@@ -4,6 +4,7 @@ import type { Tenant, TenantSettings as Settings } from "../../api/types";
 import { useCurrentTenant } from "../../auth/currentTenant";
 import { PageHead } from "../../layouts/AdminShell";
 import { IntegrationModeForm } from "../integrations/IntegrationModeForm";
+import { PassagesField } from "../../components/PassagesField";
 
 type Flag = "include_general" | "require_approval" | "approval_by_another" | "read_hidden_sheets" | "suggested_followups";
 
@@ -88,26 +89,5 @@ export function TenantSettings() {
         )}
       </div>
     </>
-  );
-}
-
-/** Passages read per answer: empty = platform default. Saved when the field loses focus. */
-function PassagesField({ value, fallback, onSave }: { value: number | null; fallback: number; onSave: (v: number | null) => void }) {
-  const [text, setText] = useState(value == null ? "" : String(value));
-  useEffect(() => setText(value == null ? "" : String(value)), [value]);
-  const n = text.trim() === "" ? null : Number(text);
-  const invalid = n !== null && (!Number.isInteger(n) || n < 3 || n > 20);
-  return (
-    <div>
-      <label className="field" style={{ maxWidth: 260 }}>Passages read per answer
-        <input className="input" type="number" min={3} max={20} value={text} placeholder={`${fallback} (platform default)`}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => { if (!invalid && n !== value) onSave(n); }} />
-      </label>
-      <div className="muted small">
-        How many document passages the AI reads to answer (3–20). More helps questions that ask several things at once or need long procedures; fewer keeps answers focused and cheaper. Empty: platform default ({fallback}).
-      </div>
-      {invalid && <div className="error small">Enter a number from 3 to 20, or leave it empty.</div>}
-    </div>
   );
 }

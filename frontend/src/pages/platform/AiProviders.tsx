@@ -154,7 +154,7 @@ export function AiProviders() {
           return (
             <section key={sec.role} className="provider-section">
               <div className="provider-section-head"><h2>{sec.title}</h2><span className="muted small">{sec.text}</span></div>
-              {rows.length === 0 ? <div className={`notice${sec.role === "checker" ? " notice-warn" : " muted"}`} role={sec.role === "checker" ? "status" : undefined}>{sec.empty}</div> : (
+              {rows.length === 0 ? <div className="notice muted">{sec.empty}</div> : (
                 <div className="table-wrap">
                   <table className="provider-table">
                     <colgroup><col style={{ width: "20%" }} /><col style={{ width: "19%" }} /><col style={{ width: "16%" }} /><col style={{ width: "17%" }} /><col style={{ width: "8%" }} /><col /></colgroup>
@@ -195,17 +195,24 @@ export function AiProviders() {
             <button className="btn" onClick={() => setForm(null)}>Cancel</button>
             <button className="btn btn-primary" disabled={saving || !form.name.trim() || !form.base_url.trim() || !form.model.trim()} onClick={save}>Save</button>
           </>}>
-          <div className="field">Use for
-            <div className="role-choice" role="radiogroup" aria-label="Use for">
-              {(Object.keys(ROLE) as Role[]).map((r) => [r, ROLE[r].card, ROLE[r].does] as const).map(([r, t, d]) => (
-                <button key={r} type="button" role="radio" aria-checked={form.role === r} className={`role-card${form.role === r ? " on" : ""}`}
-                  disabled={!!form.id && !!items?.find((i) => i.id === form.id)?.is_default && form.role !== r}
-                  onClick={() => set("role", r)}>
-                  <span className="role-radio" aria-hidden="true" /><span><strong>{t}</strong><span className="muted small">{d}</span></span>
-                </button>
-              ))}
+          {/* What a model is used for is chosen when it is added and never changes (0.9.9): editing shows it, read only. */}
+          {form.id ? (
+            <div className="field">Use for
+              <span><strong>{ROLE[form.role].card}</strong> <span className="muted small">· {ROLE[form.role].does}</span></span>
+              <span className="muted small">Set when the model was added. For another use, add the model again.</span>
             </div>
-          </div>
+          ) : (
+            <div className="field">Use for
+              <div className="role-choice" role="radiogroup" aria-label="Use for">
+                {(Object.keys(ROLE) as Role[]).map((r) => [r, ROLE[r].card, ROLE[r].does] as const).map(([r, t, d]) => (
+                  <button key={r} type="button" role="radio" aria-checked={form.role === r} className={`role-card${form.role === r ? " on" : ""}`}
+                    onClick={() => set("role", r)}>
+                    <span className="role-radio" aria-hidden="true" /><span><strong>{t}</strong><span className="muted small">{d}</span></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {!form.id && presets.length > 0 && (
             <label className="field">Start from
               <select className="input" defaultValue="" onChange={(e) => {

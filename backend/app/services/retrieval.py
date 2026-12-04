@@ -23,7 +23,7 @@ from app.models import (
     VersionPage,
     VersionStatus,
 )
-from app.services import diversity, embeddings, indexing, lexical, reranker, vector_index
+from app.services import diversity, embeddings, indexing, lexical, reranker, search_settings, vector_index
 
 _log = logging.getLogger("mentis.retrieval")
 
@@ -175,8 +175,10 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     query_vectors = embeddings.embed(cfg, queries)
     t["embed_ms"] = _ms(t0)
     pool = diversity.pool_size(limit, variety)
-    # The reranker chooses among its candidates: each ranking must hold at least that many.
-    fetch = max(pool, get_settings().reranker_candidates) if rerank and reranker.enabled() else pool
+    # The reranker chooses among its candidates: each ranking must hold at least that many. It reads
+    # the platform value (Embedding page) and never fewer than the passages kept (0.9.9).
+    n_rerank = search_settings.reranker_reads(db, limit)
+    fetch = max(pool, n_rerank) if rerank and reranker.enabled() else pool
     t.update({"queries": len(queries), "tenants": len(tenant_ids), "limit": limit, "variety": variety,
               "min_score": min_score, "candidates_per_search": fetch})
     t1 = time.monotonic()
@@ -203,7 +205,7 @@ def search_tenants(db: Session, tenant_ids: list[uuid.UUID], question: str | lis
     # A follow-up is read with the question before it ("Con che protocollo?" alone means nothing).
     subject = queries[1] if len(queries) > 1 else queries[0]
     if rerank:
-        passages, relevance, vectors = _reranked(subject, passages, relevance, vectors, t, on_stage)
+        passages, relevance, vectors = _reranked(subject, passages, relevance, vectors, t, on_stage, n=n_rerank)
     else:
         t["reranker"] = {"state": "not used"}
     if pool <= limit:
@@ -243,11 +245,11 @@ def rerank_text(p: Passage) -> str:
 
 
 def _reranked(question: str, passages: list[Passage], relevance: list[float], vectors: list, trace: dict | None = None,
-              on_stage=None):
+              on_stage=None, n: int | None = None):
     """The first `reranker_candidates` passages reordered by the reranker (services/reranker), its
     score as their relevance; the rest after them. Unchanged when the reranker is off or fails."""
     t = trace if trace is not None else {}
-    n = get_settings().reranker_candidates
+    n = n or get_settings().reranker_candidates
     head = passages[:n]
     if not reranker.enabled() or not head:
         t["reranker"] = {"state": "off" if not reranker.enabled() else "nothing to read"}
@@ -276,10 +278,10 @@ def search_version(db: Session, version: DocumentVersion, question: str, limit: 
     vectors = embeddings.embed(cfg, [question])
     # Passages with no real similarity are dropped unless their words match: the admin sees
     # "nothing found" instead of noise.
-    n = max(limit, get_settings().reranker_candidates)
+    n = search_settings.reranker_reads(db, limit)
     r, h, d, w = _hybrid(version.tenant_id, [question], vectors, n, 0.05, version_id=version.id)
     passages, relevance, vecs = _fused_passages(db, r, h, d, w, active_only=False, version_id=version.id)
-    passages, _, _ = _reranked(question, passages, relevance, vecs)
+    passages, _, _ = _reranked(question, passages, relevance, vecs, n=n)
     return passages[:limit]
 
 

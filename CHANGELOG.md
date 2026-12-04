@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-04
+
+### Added
+- **Search settings in the interface** (Embedding page › **Search**, Super Admin): **Passages read per answer** (platform default, also for "All customers" chats) and **Reranker candidates**. Before, only `MENTIS_CHAT_PASSAGES` and `MENTIS_RERANKER_CANDIDATES` in `.env`; those are now the values until one is saved. Stored in `platform_settings["search"]` (`services/search_settings.py`), logged as `platform.search_updated`, in the configuration export and import.
+- **Passages read per answer in the customer's LLM dialog** for the Super Admin (Platform › Tenants), under *Model that plans the searches*.
+
+### Changed
+- **Passages read per answer up to 50** (3–50, was 3–20), for customers and the platform.
+- **The reranker reads at least the passages an answer keeps** (`search_settings.reranker_reads`): a customer reading 50 passages gets 50 reranked ones even with 30 candidates. The Search card and the Help say to keep the candidates at least as high as the passages, and warn when they are lower.
+- **What an AI provider is used for is fixed once it is added**: editing shows it read only (no more three role cards), the API keeps it whatever the body says.
+- AI providers: the "No checker" box of **Answer check** is a neutral notice, like Search planning's.
+- Help (Settings, Embedding and Qdrant › Search, AI providers, Log reference), DESIGN.md, INSTALL.md, `.env.example`; release notes in `docs/releases/v0.9.9.md`.
+
 ## [0.9.8] - 2026-12-03
 
 ### Fixed

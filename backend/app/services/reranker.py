@@ -66,9 +66,11 @@ def rerank(question: str, texts: list[str]) -> list[float] | None:
         return None
 
 
-def info() -> dict:
-    """For the Embedding page: whether the reranker is on, its model and whether it answers."""
+def info(candidates: int | None = None) -> dict:
+    """For the Embedding page: whether the reranker is on, its model and whether it answers.
+    `candidates`: the platform value (services/search_settings); the environment's if not given."""
     s = get_settings()
+    candidates = candidates or s.reranker_candidates
     url = s.reranker_url.strip()
     if not url:
         return {"enabled": False}
@@ -77,6 +79,6 @@ def info() -> dict:
             r = client.get(f"{url.rstrip('/')}/info")
         model = r.json().get("model_id") if r.status_code == 200 else None
         return {"enabled": True, "reachable": r.status_code == 200, "model": model,
-                "candidates": s.reranker_candidates}
+                "candidates": candidates}
     except (httpx.HTTPError, ValueError):
-        return {"enabled": True, "reachable": False, "model": None, "candidates": s.reranker_candidates}
+        return {"enabled": True, "reachable": False, "model": None, "candidates": candidates}

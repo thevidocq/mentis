@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api, errorText } from "../../api/client";
 import { Icon } from "../../components/Icon";
 import { PageHead } from "../../layouts/AdminShell";
+import { SearchSettings } from "./SearchSettings";
 
 interface Missing { id: string; name: string; in_use: boolean }
 interface Reindex { status: "queued" | "running" | "done" | "failed"; done?: number; total?: number; error?: string | null; finished_at?: string; blocking?: boolean; paused?: string; active?: boolean; missing?: Missing[] | null }
@@ -150,7 +151,7 @@ export function EmbeddingSettings() {
             <div className="small">
               <span className="muted">Reranker: </span>
               {!state.reranker?.enabled ? "off (answers use the hybrid search order)"
-                : state.reranker.reachable ? `${state.reranker.model ?? "on"} · reads the ${state.reranker.candidates} best passages of each question`
+                : state.reranker.reachable ? `${state.reranker.model ?? "on"} · reads the ${state.reranker.candidates} best passages of each question (or as many as an answer keeps, if more; see Search)`
                 : "on, but not answering: answers use the hybrid search order until it is back"}
             </div>
             {!!state.index?.without_keywords && (
@@ -179,6 +180,7 @@ export function EmbeddingSettings() {
             </span>
           </div>
         </section>
+        <SearchSettings />
       </div>
     </>
   );
