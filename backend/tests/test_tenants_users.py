@@ -90,7 +90,7 @@ def test_tenant_admin_scope(super_admin):
     # Passages per answer: 3-20 or empty (platform default).
     r = ta.patch(f"/api/tenants/{alfa['id']}", json={"settings": {"chat_passages": 12}})
     assert r.status_code == 200 and r.json()["settings"]["chat_passages"] == 12 and r.json()["chat_passages_default"] == 8
-    for bad in (50, 2, "12", True, 7.5):
+    for bad in (51, 2, "12", True, 7.5):
         assert ta.patch(f"/api/tenants/{alfa['id']}", json={"settings": {"chat_passages": bad}}).status_code == 422
     assert ta.patch(f"/api/tenants/{alfa['id']}", json={"settings": {"chat_passages": None}}).json()["settings"]["chat_passages"] is None
     assert ta.get(f"/api/tenants/{alfa['id']}").json()["settings"]["passage_variety"] == "normal"

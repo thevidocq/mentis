@@ -23,13 +23,13 @@ def test_a_user_gets_only_the_name_of_its_customers(super_admin):
 
 def test_the_reranker_is_on_the_status_page(super_admin, monkeypatch):
     monkeypatch.setattr(get_settings(), "reranker_url", "http://reranker")
-    monkeypatch.setattr(reranker, "info", lambda: {"enabled": True, "reachable": True, "model": "BAAI/bge-reranker-v2-m3", "candidates": 12})
+    monkeypatch.setattr(reranker, "info", lambda *a: {"enabled": True, "reachable": True, "model": "BAAI/bge-reranker-v2-m3", "candidates": 12})
     rows = {s["name"]: s for s in super_admin.get("/api/platform/status").json()["services"]}
     assert rows["Reranker"]["state"] == "ok" and rows["Reranker"]["detail"] == "BAAI/bge-reranker-v2-m3 · 12 passages"
-    monkeypatch.setattr(reranker, "info", lambda: {"enabled": True, "reachable": False, "model": None, "candidates": 12})
+    monkeypatch.setattr(reranker, "info", lambda *a: {"enabled": True, "reachable": False, "model": None, "candidates": 12})
     rows = {s["name"]: s for s in super_admin.get("/api/platform/status").json()["services"]}
     assert rows["Reranker"]["state"] == "degraded" and "hybrid search order" in rows["Reranker"]["detail"]
-    monkeypatch.setattr(reranker, "info", lambda: {"enabled": False})
+    monkeypatch.setattr(reranker, "info", lambda *a: {"enabled": False})
     assert "Reranker" not in {s["name"] for s in super_admin.get("/api/platform/status").json()["services"]}
 
 

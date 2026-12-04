@@ -24,12 +24,12 @@ On by default. Shows 2–3 clickable questions under each answer, based only on 
 
 ## Passages read per answer
 
-Empty by default: the platform value (8, set by the operator) applies. For each question Mentis gives the AI the passages of your documentation (and of the General Knowledge Base) closest to the question; this number says how many, from 3 to 20.
+Empty by default: the platform value (8 unless the operator changed it) applies. For each question Mentis gives the AI the passages of your documentation (and of the General Knowledge Base) closest to the question; this number says how many, from 3 to 50. A passage is about half a page: 20 passages are about 10 pages, 50 about 25.
 
-- **Raise it** (e.g. 12–15) when Users ask several things in one question or your procedures are long and split across many sections: with too few passages part of the question may find nothing.
+- **Raise it** (e.g. 15–30) when Users ask several things in one question, ask for summaries, or your procedures are long and split across many sections: with too few passages part of the question may find nothing.
 - **Lower it** when answers mix in unrelated procedures.
 
-More passages mean slightly slower and more expensive answers. Use **Test a question** on a document to see which passages a question finds.
+More passages mean slower and more expensive answers, and longer answers may need a higher **Max answer tokens** (AI providers, Super Admin). The reranker always reads at least this many passages; above the platform's **Reranker candidates** each answer takes a little longer on the reranker (ask the Super Admin to raise it with you). Use **Test a question** on a document to see which passages a question finds.
 
 Passages are found **by meaning and by words** together (hybrid search). The search by meaning finds "who do I call at night" in "on-call contacts"; the search by words finds what has little meaning but identifies one passage: a command flag such as `-PurgeType HardDelete`, a host name, an IP address, a rule or ticket ID, an acronym. Words that appear in many of your passages count little, rare ones count a lot. The two rankings are merged, then a reranker reads the best 30 passages together with the question and puts first the ones that answer it (a contacts table with a name before a sentence that only mentions the role). Nothing to set. **Test a question** shows for each passage whether it was found by meaning, by words, or both.
 

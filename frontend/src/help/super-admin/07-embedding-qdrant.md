@@ -29,7 +29,7 @@ Vectors from different models cannot be mixed. After changing the model, the pag
 
 If a reindex cannot index some documents (usually the embedding service answering too slowly on a busy host), it still finishes: the page lists them and offers **Index the missing documents**, which indexes just those in minutes instead of rebuilding everything. Answers go on if none of them is in use (for example a document waiting for approval); if one is in use, answers stay paused until it is indexed.
 
-The **Reranker** line shows the second stage of the search: a model that reads the 30 best passages of each question together with it and puts the ones that really answer first (for example the contacts table with a name, before a sentence that only mentions the role). If it is off or not answering, answers use the search order without it.
+The **Reranker** line shows the second stage of the search: a model that reads the best passages of each question (30 unless changed in **Search**, below) together with it and puts the ones that really answer first (for example the contacts table with a name, before a sentence that only mentions the role). If it is off or not answering, answers use the search order without it.
 
 Each customer's collection holds two kinds of vectors: the meaning of every passage (from the embedding model) and its words (BM25 keyword vectors, computed by Mentis). The chat searches both and merges them, so a host name, a command or an ID is found even when its meaning says little. Collections created before 0.7.8 have no keyword vectors: the page says how many, and they are searched by meaning only until you run **Reindex everything** once.
 
@@ -38,3 +38,12 @@ After an upgrade that improves how documents are read (the release note says so)
 ## Index status
 
 The page shows the model the index was built with, the number of collections and of vectors. Deleting a document or a customer removes its vectors.
+
+## Search
+
+Two numbers used by every customer's search (before 0.9.9 only in `.env`):
+
+- **Passages read per answer** (3–50, default 8): how many passages the AI reads for a customer that sets none in its **Settings**, and in every "All customers" chat. A passage is about half a page.
+- **Reranker candidates** (10–200, default 30): how many of the best passages of each question the reranker reads and reorders before the passages are chosen.
+
+**Keep the reranker candidates at least as high as the passages read per answer**, here and in each customer's Settings (a customer can set up to 50). Mentis makes the reranker read at least as many passages as an answer keeps, so nothing reaches an answer without being reranked; a higher value lets it choose among more. Each candidate costs reranker time on every question: it runs on the host's CPU (`MENTIS_RERANKER_CPUS`), gives up after `MENTIS_RERANKER_TIMEOUT_SECONDS` (60) and then the search order is used. Raise it a little at a time and watch the answer times (`chat.retrieved`, `reranker.ms`). The page warns when the candidates are fewer than the passages.

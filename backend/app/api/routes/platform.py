@@ -1,4 +1,4 @@
-"""Platform settings for Super Admins: SMTP."""
+"""Platform settings for Super Admins: SMTP, embedding, search."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import client_ip, require_roles
 from app.core.db import get_db
 from app.models import Role, User
-from app.services import mail
+from app.services import mail, search_settings
 from app.services.logs import log_event
 
 router = APIRouter(prefix="/platform", tags=["platform"])
@@ -29,6 +29,11 @@ class EmbeddingIn(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # Write-only. Omit to keep, "" to clear.
     api_key: str | None = None
+
+
+class SearchIn(BaseModel):
+    chat_passages: int
+    reranker_candidates: int
 
 
 class SmtpTest(BaseModel):
@@ -105,7 +110,7 @@ def platform_status(db: Session = Depends(get_db), _: User = Depends(super_admin
     from app.services import reranker
 
     rr_t0 = time.perf_counter()
-    rr = reranker.info()
+    rr = reranker.info(search_settings.get(db)["reranker_candidates"])
     if rr.get("enabled"):
         # Optional: when it does not answer, answers keep the hybrid order (slower to be right, never down).
         services.append({"name": "Reranker", "category": "AI", "state": "ok" if rr.get("reachable") else "degraded",
@@ -188,6 +193,27 @@ def _integration_status(db: Session, limit: int = 25) -> list[dict]:
     return out
 
 
+# --- Search: passages per answer and reranker candidates (0.9.9) ----------------
+
+@router.get("/search")
+def get_search(db: Session = Depends(get_db), _: User = Depends(super_admin)) -> dict:
+    from app.models.tenant import CHAT_PASSAGES_RANGE
+
+    return {**search_settings.get(db), "chat_passages_range": list(CHAT_PASSAGES_RANGE),
+            "reranker_range": list(search_settings.RERANKER_RANGE)}
+
+
+@router.put("/search")
+def put_search(body: SearchIn, request: Request, db: Session = Depends(get_db), admin: User = Depends(super_admin)) -> dict:
+    before = search_settings.get(db)
+    try:
+        out = search_settings.save(db, body.chat_passages, body.reranker_candidates)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    log_event(db, "platform.search_updated", actor=admin, ip=client_ip(request), detail={"before": before, "after": out})
+    return out
+
+
 # --- Embedding and Qdrant ------------------------------------------------------
 
 @router.get("/embedding")
@@ -205,7 +231,7 @@ def get_embedding(db: Session = Depends(get_db), _: User = Depends(super_admin))
     # "active": queued or running and recent; a job left "running" by a stopped worker is not.
     out["reindex"] = {**row.value, "active": job_active("reindex", row.value)} if row and row.value else None
     from app.services import reranker
-    out["reranker"] = reranker.info()
+    out["reranker"] = reranker.info(search_settings.get(db)["reranker_candidates"])
     out["reprocess"] = {**again.value, "active": job_active("reprocess", again.value)} if again and again.value else None
     try:
         out["index"] = vector_index.stats()

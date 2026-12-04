@@ -22,6 +22,7 @@ from app.services import (
     prompts,
     retrieval,
     search_plan,
+    search_settings,
 )
 from app.services.integrations import live as integrations_live
 from app.services.llm import adapters as llm_adapters
@@ -256,7 +257,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     if tenants:
         report("search")
     docs = retrieval.search_tenants(db, [t.id for t in tenants], _retrieval_query(question, history),
-                                    limit=tset.get("chat_passages") or s.chat_passages, min_score=s.chat_min_score,
+                                    limit=tset.get("chat_passages") or search_settings.get(db)["chat_passages"], min_score=s.chat_min_score,
                                     variety=variety, trace=trace, on_stage=report) if tenants else []
     greeting = bool(_GREETING.fullmatch(question.strip()))
     if docs and not greeting:
@@ -471,7 +472,7 @@ def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants,
     else:
         cfg = planner_for(db, scope_tenant, answering_cfg)
     ids = [t.id for t in tenants]
-    limit = tset.get("chat_passages") or s.chat_passages
+    limit = tset.get("chat_passages") or search_settings.get(db)["chat_passages"]
 
     def search(query: str, version_ids: set | None):
         # The chat's passage variety (MMR), as in the first search; more candidates than kept, since

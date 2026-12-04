@@ -18,9 +18,9 @@ from app.connectors import registry
 from app.connectors import schema as connector_schema
 from app.models import Integration, LlmProvider, PlatformSetting, Tenant
 from app.models.base import utcnow
-from app.models.tenant import DEFAULT_TENANT_SETTINGS
+from app.models.tenant import CHAT_PASSAGES_RANGE, DEFAULT_TENANT_SETTINGS
 from app.services import integrations as integration_svc
-from app.services import llm_config, mail, retention, syslog
+from app.services import llm_config, mail, retention, search_settings, syslog
 from app.services import tenants as tenant_svc
 
 FORMAT = "mentis-config/1"
@@ -30,6 +30,7 @@ _PROVIDER_FIELDS = ("kind", "base_url", "model", "options", "is_default", "role"
 _PLATFORM_KEYS = {
     "smtp": ("host", "port", "security", "username", "from_address"),
     "embedding": ("url", "model"),
+    "search": ("chat_passages", "reranker_candidates"),
     "syslog": tuple(syslog.DEFAULTS),
 }
 # Provider roles: what a default is called, and what a model of that role is for.
@@ -51,6 +52,10 @@ _VALID = {
         "host": lambda v: _str_max(v, 255), "port": lambda v: _int_in(v, 1, 65535),
         "security": lambda v: v in mail.SECURITY_MODES, "username": lambda v: _str_max(v, 255),
         "from_address": lambda v: _str_max(v, 320),
+    },
+    "search": {
+        "chat_passages": lambda v: _int_in(v, *CHAT_PASSAGES_RANGE),
+        "reranker_candidates": lambda v: _int_in(v, *search_settings.RERANKER_RANGE),
     },
     "embedding": {
         "url": lambda v: _str_max(v, 500) and v.startswith(("http://", "https://")),
@@ -104,6 +109,7 @@ def export_config(db: Session, tenant_ids: set | None = None) -> dict:
     data = {"format": FORMAT, "mentis_version": __version__, "exported_at": utcnow().isoformat(), "tenants": tenants}
     if tenant_ids is None:
         data["platform"] = {"smtp": smtp, "embedding": emb, "retention": ret, "syslog": syslog.get_config(db),
+                            "search": search_settings.get(db),
                             "integrations": {"enabled": sorted(integration_svc.enabled_plugins(db))}}
         data["llm_providers"] = [{"name": p.name, **{f: getattr(p, f) for f in _PROVIDER_FIELDS}} for p in providers]
     return data
@@ -116,7 +122,7 @@ def _check(data: dict) -> None:
         raise ImportError_("tenants and llm_providers must be lists.")
     platform = data.get("platform") or {}
     if not isinstance(platform, dict) or any(not isinstance(platform.get(k, {}), dict)
-                                             for k in ("smtp", "embedding", "syslog", "retention")):
+                                             for k in ("smtp", "embedding", "syslog", "retention", "search")):
         raise ImportError_("The platform section is malformed.")
     for key, checks in _VALID.items():
         if key in platform:
@@ -186,10 +192,12 @@ def import_config(db: Session, data: dict, apply: bool) -> list[str]:
     plan: list[str] = []
     platform = data.get("platform") or {}
 
-    for key, label in (("smtp", "Email (SMTP)"), ("embedding", "Embedding"), ("syslog", "Syslog forwarding")):
+    for key, label in (("smtp", "Email (SMTP)"), ("embedding", "Embedding"), ("syslog", "Syslog forwarding"),
+                       ("search", "Search (passages per answer, reranker)")):
         if key in platform:
             incoming = _incoming(platform, key)
-            current = syslog.get_config(db) if key == "syslog" else _setting(db, key)
+            current = (syslog.get_config(db) if key == "syslog" else search_settings.get(db) if key == "search"
+                       else _setting(db, key))
             if any(current.get(k) != v for k, v in incoming.items()):
                 plan.append(f"Update {label} settings")
                 merged = {**current, **incoming}

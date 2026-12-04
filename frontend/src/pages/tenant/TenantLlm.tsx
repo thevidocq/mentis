@@ -5,6 +5,7 @@ import { useCurrentTenant } from "../../auth/currentTenant";
 import { PageHead } from "../../layouts/AdminShell";
 import { useAuth } from "../../auth/AuthContext";
 import { UsageTable, useUsage } from "../platform/Usage";
+import { TenantPassages } from "../../components/PassagesField";
 
 type CheckMode = "warn" | "hide" | "off";
 interface Choice {
@@ -153,6 +154,7 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
         </select>
         <span className="muted small">After the first search it reads the passages found and searches again for what is missing, so an answer can join two documents.</span>
       </label>
+      {isSuper && <TenantPassages tenantId={tenantId} />}
       <span className="muted small">
         Use an internal model (gpt-oss, Ollama) when this customer's documents must not reach a cloud provider; in that case leave the fallback empty or internal too.
         With its own LLM, the answers of this customer are also checked, and their searches planned, by that LLM unless you choose a checker or a planner.

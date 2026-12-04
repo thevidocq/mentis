@@ -169,14 +169,8 @@ def update_provider(provider_id: uuid.UUID, body: ProviderIn, request: Request, 
     if body.api_key is None and p.api_key_enc and not llm_config.same_origin(p.base_url, body.base_url):
         # Otherwise the stored key would be sent to the new address without the admin ever typing it.
         raise HTTPException(422, "Enter the API key again when you change the provider's address.")
-    if body.role != p.role:
-        if _in_use(db, p):
-            raise HTTPException(409, f"In use by: {', '.join(_in_use(db, p))}. Change their LLM first.")
-        if p.is_default:
-            raise HTTPException(409, "Make another model the default first.")
-        p.role = body.role
-        if db.scalar(select(LlmProvider.id).where(LlmProvider.id != p.id, LlmProvider.role == p.role)) is None:
-            body.is_default = True
+    # What a model is used for (answers, checker, planner) is chosen when it is added and never changes
+    # (0.9.9): an edit keeps it, whatever the body says. Another use is another provider.
     p.name, p.kind, p.base_url, p.model, p.options = body.name.strip(), body.kind, body.base_url.rstrip("/"), body.model.strip(), body.options
     if body.api_key is not None:
         p.api_key_enc = crypto.encrypt(body.api_key) if body.api_key else None

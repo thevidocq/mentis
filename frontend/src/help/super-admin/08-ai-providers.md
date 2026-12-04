@@ -11,7 +11,8 @@
 1. Click **Add provider**, choose **Use for**: *Answers*, *Answer check* or *Search planning*, and pick a preset in **Start from**: Anthropic, OpenAI, OpenAI (Responses API), vLLM, Ollama. A preset fills the API type and the address, never a model.
 2. Paste the **API key** (not needed for local Ollama or vLLM without authentication).
 3. Click **Load models**: Mentis asks the provider which models it offers and lists them, newest first. Pick one. If the provider has no list, choose **Other** and type the name.
-4. **Save**, then **Test**. A model for answers must answer "ready". A checker gets a sample answer with a planted error (2 hours instead of 30 minutes) and must catch it, without rejecting the correct statement. A search planner gets a question its passage cannot answer alone (the EDR of host NTR-DC01, while the inventory gives only its operating system) and must search for the EDR of Windows servers.
+4. **Save**. What a model is used for is chosen in step 1 and stays: editing a provider shows it but does not change it. To use the same model for something else, add it again with the other **Use for**.
+5. **Test**. A model for answers must answer "ready". A checker gets a sample answer with a planted error (2 hours instead of 30 minutes) and must catch it, without rejecting the correct statement. A search planner gets a question its passage cannot answer alone (the EDR of host NTR-DC01, while the inventory gives only its operating system) and must search for the EDR of Windows servers.
 
 API type, address (Base URL), reasoning effort, token limit and prices are under **Advanced**; it opens by itself when no preset filled the address.
 

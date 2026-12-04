@@ -74,7 +74,7 @@ How Mentis found the passages of one answer, step by step. All times are millise
 | `greeting` | A greeting: no passage was given to the model |
 | `list` | One entry per passage, as numbered in the answer: `n`, `document`, `version`, `page`, `section`, `tenant`, `general` (Knowledge Base), `meaning` (similarity, 0 when found by words only), `words` (found by words), `rerank` (reranker score), `round` (the planner round that added it; empty for the first search), `chunk_id` |
 
-Reading it: a passage the answer should have used but is missing from `list` was not found, by the first search nor by the planner's (`more.searches` 0: the planner found nothing missing) (look at `by_meaning`, `by_words`, `fused`); one in `list` with a low `rerank` was found but judged less relevant. `reranker.read` lower than `fused` means some found passages were never read by the reranker: raise `MENTIS_RERANKER_CANDIDATES` if the host allows.
+Reading it: a passage the answer should have used but is missing from `list` was not found, by the first search nor by the planner's (`more.searches` 0: the planner found nothing missing) (look at `by_meaning`, `by_words`, `fused`); one in `list` with a low `rerank` was found but judged less relevant. `reranker.read` lower than `fused` means some found passages were never read by the reranker: raise **Reranker candidates** (Embedding page › Search) if the host allows.
 
 ## Documents
 
@@ -117,6 +117,7 @@ Reading it: a passage the answer should have used but is missing from `list` was
 | `index.reindex_incomplete` | system, warning or error | Some versions could not be indexed | `missing` (list), `in_use` (error when one of them is in use: answers pause) |
 | `index.reindex_failed` | system, error | The reindex stopped | `error` |
 | `platform.embedding_updated` | audit, info or warning | The embedding service changed | `url`, `model`, `api_key_changed` |
+| `platform.search_updated` | audit | Passages read per answer or reranker candidates changed (Embedding page › Search) | `before`, `after` |
 
 ## Integrations
 
