@@ -550,6 +550,7 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     # LLM providers
     add("GET", "/llm/kinds", super_only("GET", A + "/llm/kinds"))
     add("POST", "/llm/models", super_only("POST", A + "/llm/models", kw={"json": {"kind": "anthropic", "base_url": "https://api.anthropic.com"}}))
+    add("POST", "/llm/model-limits", super_only("POST", A + "/llm/model-limits", kw={"json": {"kind": "anthropic", "base_url": "https://api.anthropic.com", "model": "m"}}))
     add("GET", "/llm/providers", [p if p.actor != "sa" else Probe("sa", p.method, p.path, ALLOW)
                                   for p in by_role("GET", A + "/llm/providers", admins, check=no_provider_details)])
     bogus = {"json": {"name": "Bogus", "kind": "bogus", "base_url": "https://example.com", "model": "m"}}

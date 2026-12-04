@@ -1,6 +1,7 @@
 """Calling a configured provider, with failover to the tenant's fallback."""
 
 import logging
+import re
 import time
 
 import httpx
@@ -125,6 +126,34 @@ def list_models(cfg: dict, timeout: float = 15) -> list[dict]:
     out.sort(key=lambda m: m["id"])
     out.sort(key=lambda m: str(m["created"] or ""), reverse=True)
     return [{k: m[k] for k in ("id", "label", "context_window", "max_output") if k in m} for m in out]
+
+
+def model_limits(cfg: dict, model: str, timeout: float = 10) -> dict:
+    """A model's limits when the model list does not give them (0.9.12): Ollama's /api/show.
+
+    Returns {"context_window", "source"} or {} when the provider does not say. Ollama serves a model with
+    its own context size (num_ctx, OLLAMA_CONTEXT_LENGTH) which can be much lower than the model's
+    maximum: a num_ctx set on the model wins ("ollama"); else the model's maximum ("ollama_max"),
+    which the page asks to check."""
+    base = cfg["base_url"].rstrip("/")
+    if base.endswith("/v1"):
+        base = base[:-3]
+    try:
+        with httpx.Client(timeout=timeout, transport=_transport) as client:
+            r = client.post(f"{base}/api/show", json={"model": model})
+        data = r.json() if r.status_code == 200 else {}
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    m = re.search(r"(?m)^\s*num_ctx\s+(\d+)", data.get("parameters") or "")
+    if m and int(m.group(1)) > 0:
+        return {"context_window": int(m.group(1)), "source": "ollama"}
+    info = data.get("model_info") or {}
+    for k, v in info.items() if isinstance(info, dict) else ():
+        if k.endswith(".context_length") and _int(v):
+            return {"context_window": v, "source": "ollama_max"}
+    return {}
 
 
 def _int(v) -> int | None:

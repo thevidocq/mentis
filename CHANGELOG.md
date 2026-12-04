@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.12] - 2026-12-04
+
+### Added
+- **Ollama's context window**: when the model list gives no limits, the form asks `POST /api/llm/model-limits`, which reads Ollama's `/api/show` (`num_ctx` set on the model; else the model's maximum `*.context_length`, flagged: Ollama may serve it with less, `OLLAMA_CONTEXT_LENGTH`).
+- **"The provider does not say it: set it by hand"** under Context window when no provider says it (OpenAI's API, for instance); "Set by hand" once typed.
+- **A request too long for the model's window says so**: provider errors about the context (`base.CONTEXT_FULL`: context length, prompt is too long, max_model_len...) read "the request does not fit the model's context window: check Context window in AI providers".
+- Help (AI providers), DESIGN.md; release notes in `docs/releases/v0.9.12.md`.
+
 ## [0.9.11] - 2026-12-04
 
 ### Changed

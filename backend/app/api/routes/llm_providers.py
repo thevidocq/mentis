@@ -108,13 +108,8 @@ def kinds(_: User = Depends(super_admin)) -> dict:
     return {"kinds": llm.KINDS, "presets": llm.PRESETS}
 
 
-@router.post("/llm/models", response_model=list[ModelOption])
-def provider_models(body: ModelsIn, db: Session = Depends(get_db), _: User = Depends(super_admin)) -> list[ModelOption]:
-    """The models a provider offers, to pick from in the form instead of typing a name."""
-    if body.kind not in llm.KINDS:
-        raise HTTPException(422, "Unknown provider type.")
-    if not body.base_url.startswith(("http://", "https://")):
-        raise HTTPException(422, "The URL must start with http:// or https://.")
+def _form_key(db: Session, body: "ModelsIn") -> str | None:
+    """The API key typed in the form, else the provider's stored one (only for the address it was saved for)."""
     api_key = body.api_key or None
     if api_key is None and body.provider_id is not None:
         p = db.get(LlmProvider, body.provider_id)
@@ -123,6 +118,31 @@ def provider_models(body: ModelsIn, db: Session = Depends(get_db), _: User = Dep
             if not llm_config.same_origin(p.base_url, body.base_url):
                 raise HTTPException(422, "Enter the API key to list the models at this address.")
             api_key = crypto.decrypt(p.api_key_enc)
+    return api_key
+
+
+class LimitsIn(ModelsIn):
+    model: str
+
+
+@router.post("/llm/model-limits")
+def model_limits(body: LimitsIn, db: Session = Depends(get_db), _: User = Depends(super_admin)) -> dict:
+    """A model's limits when the model list does not give them (Ollama: /api/show, 0.9.12). {} = the provider does not say."""
+    if body.kind not in llm.KINDS or not body.base_url.startswith(("http://", "https://")) or not body.model.strip():
+        raise HTTPException(422, "Type, URL and model are needed.")
+    if body.kind == "anthropic":
+        return {}  # Anthropic gives them in the model list
+    return llm.model_limits({"kind": body.kind, "base_url": body.base_url, "api_key": _form_key(db, body)}, body.model.strip())
+
+
+@router.post("/llm/models", response_model=list[ModelOption])
+def provider_models(body: ModelsIn, db: Session = Depends(get_db), _: User = Depends(super_admin)) -> list[ModelOption]:
+    """The models a provider offers, to pick from in the form instead of typing a name."""
+    if body.kind not in llm.KINDS:
+        raise HTTPException(422, "Unknown provider type.")
+    if not body.base_url.startswith(("http://", "https://")):
+        raise HTTPException(422, "The URL must start with http:// or https://.")
+    api_key = _form_key(db, body)
     try:
         models = llm.list_models({"name": "The provider", "kind": body.kind, "base_url": body.base_url.rstrip("/"), "api_key": api_key})
     except llm.LLMError as e:
