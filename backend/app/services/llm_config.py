@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 from app.models import LlmProvider, Tenant
 from app.services.llm import KINDS, provider_config
 
-OPTION_KEYS = {"reasoning_effort", "max_tokens", "price_in", "price_out", "temperature"}
+OPTION_KEYS = {"reasoning_effort", "max_tokens", "context_window", "price_in", "price_out", "temperature"}
+MAX_TOKENS_RANGE = (100, 128000)        # Max answer tokens (16000 before 0.9.10); Claude Haiku 5.5 writes up to 128K
+CONTEXT_WINDOW_RANGE = (1000, 2000000)  # what the model reads and writes in one call
 
 
 def provider_problem(kind, base_url, options) -> str | None:
@@ -32,8 +34,15 @@ def provider_problem(kind, base_url, options) -> str | None:
     if t is not None and (not isinstance(t, int | float) or isinstance(t, bool) or not 0 <= t <= 2):
         return "Temperature must be between 0 and 2."
     mt = options.get("max_tokens")
-    if mt is not None and (not isinstance(mt, int) or isinstance(mt, bool) or not 100 <= mt <= 16000):
-        return "Max tokens must be between 100 and 16000."
+    lo, hi = MAX_TOKENS_RANGE
+    if mt is not None and (not isinstance(mt, int) or isinstance(mt, bool) or not lo <= mt <= hi):
+        return f"Max answer tokens must be between {lo} and {hi}."
+    cw = options.get("context_window")
+    lo, hi = CONTEXT_WINDOW_RANGE
+    if cw is not None and (not isinstance(cw, int) or isinstance(cw, bool) or not lo <= cw <= hi):
+        return f"The context window must be between {lo} and {hi} tokens."
+    if mt is not None and cw is not None and mt >= cw:
+        return "Max answer tokens must be lower than the context window."
     return None
 
 

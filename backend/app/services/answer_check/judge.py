@@ -19,7 +19,10 @@ from app.services.llm import adapters
 
 _log = logging.getLogger("mentis.answer_check")
 
-MAX_STATEMENTS = 24
+# Every statement is checked (0.9.10; before, the first 24 only). This bound only stops a runaway answer:
+# well above what an answer holds, and anything above it is still reported as not checked.
+MAX_STATEMENTS = 400
+PARALLEL = 6  # groups checked at the same time (a provider's rate limit allows a few calls at once)
 TOTAL_SECONDS = 150   # the whole check, all groups and retries (the chat shows "pending" meanwhile)
 MARK = "MENTIS ANSWER CHECK"
 
@@ -136,14 +139,26 @@ def judge(cfg: dict, units: list[Unit], passages: dict[int, str], timeout: float
                 out.append({"unit": i, "reason": "Not supported by the cited passage."})
         return Verdict(out, tin, tout, int((time.monotonic() - t0) * 1000), unchecked, len(todo), [i for i, _ in todo])
 
-    # Long answers in groups: each call stays small, fast and well inside the token limit.
+    # Long answers in groups: each call stays small, fast and well inside the token limit. The groups
+    # are checked at the same time (0.9.10), so a long answer takes about as long as a short one.
     out, tin, tout = [], 0, 0
     groups = _groups(todo)
-    for g, group in enumerate(groups, 1):
+
+    def one(g: int, group: list):
         first = group[0][0]
         before = units[first - 1] if first > 0 and g > 1 else None  # the group starts mid-answer
-        found, used_in, used_out = _judge_group(cfg, group, units, passages, timeout, f"{g}/{len(groups)}", t0 + TOTAL_SECONDS,
-                                                before=before, context=context, question=question)
+        return _judge_group(cfg, group, units, passages, timeout, f"{g}/{len(groups)}", t0 + TOTAL_SECONDS,
+                            before=before, context=context, question=question)
+
+    if len(groups) == 1:
+        results = [one(1, groups[0])]
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=min(PARALLEL, len(groups))) as pool:
+            futures = [pool.submit(one, g, group) for g, group in enumerate(groups, 1)]
+            results = [f.result() for f in futures]  # in order; the first failure is raised, as before
+    for found, used_in, used_out in results:
         out += found
         tin, tout = tin + used_in, tout + used_out
     ms = int((time.monotonic() - t0) * 1000)

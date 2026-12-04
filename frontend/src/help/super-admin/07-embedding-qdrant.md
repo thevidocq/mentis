@@ -43,7 +43,7 @@ The page shows the model the index was built with, the number of collections and
 
 Two numbers used by every customer's search (before 0.9.9 only in `.env`):
 
-- **Passages read per answer** (3–50, default 8): how many passages the AI reads for a customer that sets none in its **Settings**, and in every "All customers" chat. A passage is about half a page.
+- **Default passages read per answer** (3–50, default 8): how many passages the AI reads for a customer that sets none (customers can override it in their **Settings**), and always in "All customers" chats. A passage is about half a page.
 - **Reranker candidates** (10–200, default 30): how many of the best passages of each question the reranker reads and reorders before the passages are chosen.
 
 **Keep the reranker candidates at least as high as the passages read per answer**, here and in each customer's Settings (a customer can set up to 50). Mentis makes the reranker read at least as many passages as an answer keeps, so nothing reaches an answer without being reranked; a higher value lets it choose among more. Each candidate costs reranker time on every question: it runs on the host's CPU (`MENTIS_RERANKER_CPUS`), gives up after `MENTIS_RERANKER_TIMEOUT_SECONDS` (60) and then the search order is used. Raise it a little at a time and watch the answer times (`chat.retrieved`, `reranker.ms`). The page warns when the candidates are fewer than the passages.

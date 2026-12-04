@@ -3,13 +3,15 @@ import { api, errorText } from "../../api/client";
 import type { LlmKind } from "../../api/types";
 import { Icon } from "../../components/Icon";
 
-interface ModelOption { id: string; label: string }
+/** A model and, when the provider says them, its limits (0.9.10). */
+export interface ModelOption { id: string; label: string; context_window?: number | null; max_output?: number | null }
 
 const OTHER = "__other__";
 
 /** Model of an AI provider: picked from the list the provider returns, or typed when it has none. */
-export function ModelPicker({ kind, baseUrl, apiKey, providerId, value, onChange }: {
+export function ModelPicker({ kind, baseUrl, apiKey, providerId, value, onChange, onLimits }: {
   kind: LlmKind; baseUrl: string; apiKey: string; providerId?: string; value: string; onChange: (v: string) => void;
+  onLimits?: (m: ModelOption | null) => void; // the chosen model as listed (with its limits), null when not in the list
 }) {
   const [models, setModels] = useState<ModelOption[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,6 +41,11 @@ export function ModelPicker({ kind, baseUrl, apiKey, providerId, value, onChange
   useEffect(() => {
     if (providerId && baseUrl) void load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The chosen model's limits, as the provider lists them.
+  useEffect(() => {
+    if (models) onLimits?.(models.find((m) => m.id === value) ?? null);
+  }, [models, value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A different provider type or address means a different list.
   useEffect(() => { setModels(null); setError(null); }, [kind, baseUrl]);

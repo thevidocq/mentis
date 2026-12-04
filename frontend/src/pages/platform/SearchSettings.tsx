@@ -36,9 +36,9 @@ export function SearchSettings() {
       <div className="card-head"><h2>Search</h2></div>
       <div className="card-body stack">
         <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-          <label className="field" style={{ maxWidth: 260 }}>Passages read per answer
+          <label className="field" style={{ maxWidth: 300 }}>Default passages read per answer
             <input className="input" type="number" min={s.chat_passages_range[0]} max={s.chat_passages_range[1]} value={passages} onChange={(e) => setPassages(e.target.value)} />
-            <span className="muted small">Platform default ({s.chat_passages_range[0]}–{s.chat_passages_range[1]}): customers that set none, and "All customers" chats.</span>
+            <span className="muted small">{s.chat_passages_range[0]}–{s.chat_passages_range[1]}. Customers can override it in their Settings; always used in "All customers" chats.</span>
           </label>
           <label className="field" style={{ maxWidth: 260 }}>Reranker candidates
             <input className="input" type="number" min={s.reranker_range[0]} max={s.reranker_range[1]} value={candidates} onChange={(e) => setCandidates(e.target.value)} />
