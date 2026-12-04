@@ -44,7 +44,7 @@ def test_the_reranker_reads_at_least_the_passages_kept(super_admin):
 def test_config_export_carries_the_search_settings(super_admin):
     super_admin.put("/api/platform/search", json={"chat_passages": 12, "reranker_candidates": 40})
     export = super_admin.get("/api/platform/config/export").json()
-    assert export["platform"]["search"] == {"chat_passages": 12, "reranker_candidates": 40}
+    assert export["platform"]["search"] == {"chat_passages": 12, "reranker_candidates": 40, "planner_mode": "automatic"}  # planner_mode since 0.9.19
 
 
 def test_an_edit_never_changes_what_a_model_is_used_for(super_admin, fake_llm):  # noqa: F811

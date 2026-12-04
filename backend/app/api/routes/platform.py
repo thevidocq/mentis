@@ -34,6 +34,7 @@ class EmbeddingIn(BaseModel):
 class SearchIn(BaseModel):
     chat_passages: int
     reranker_candidates: int
+    planner_mode: str | None = Field(default=None, pattern="^(automatic|always|off)$")  # None = unchanged
 
 
 class SmtpTest(BaseModel):
@@ -200,14 +201,14 @@ def get_search(db: Session = Depends(get_db), _: User = Depends(super_admin)) ->
     from app.models.tenant import CHAT_PASSAGES_RANGE
 
     return {**search_settings.get(db), "chat_passages_range": list(CHAT_PASSAGES_RANGE),
-            "reranker_range": list(search_settings.RERANKER_RANGE)}
+            "reranker_range": list(search_settings.RERANKER_RANGE), "planner_modes": list(search_settings.PLANNER_MODES)}
 
 
 @router.put("/search")
 def put_search(body: SearchIn, request: Request, db: Session = Depends(get_db), admin: User = Depends(super_admin)) -> dict:
     before = search_settings.get(db)
     try:
-        out = search_settings.save(db, body.chat_passages, body.reranker_candidates)
+        out = search_settings.save(db, body.chat_passages, body.reranker_candidates, body.planner_mode)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
     log_event(db, "platform.search_updated", actor=admin, ip=client_ip(request), detail={"before": before, "after": out})

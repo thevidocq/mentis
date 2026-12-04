@@ -6,6 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.20] - 2026-12-04
+
+### Fixed
+- **No made-up links on hosts in answers from documentation.** The rule that tells the model to link live records (tickets, devices, users of ServiceNow, Jira, Defender, Entra or any plugin) is sent only when the answer has live records; without them rule 5 says every passage is documentation and no address is attached to a host or a person. In the 290-question test Haiku added the customer's ServiceNow address (from a FAQ) after host names in about 1 asset answer in 6 (the check removed it).
+- DESIGN.md; tests in `test_release_0_9_20.py`; release notes in `docs/releases/v0.9.20.md`.
+
+## [0.9.19] - 2026-12-04
+
+### Added
+- **Search planning: Automatic, Always or Off.** The Super Admin sets the platform mode in Embedding › Search; each customer's LLM page can choose its own (the Tenant Admin only when allowed to choose the models: it changes the cost like them). *Automatic* (default) runs the search planner only when the first search is not conclusive: the reranker rates no passage 0.8 or more, or the reranker is off. Simple questions skip it; it was about 40% of the input tokens of a question in the 290-question test. `chat.retrieved` writes `planner` (mode, best score, run).
+
+### Changed
+- **The planner reads less of each passage**: its first line and the lines that share words with the question, up to 600 characters, 12 passages at most (1,500 characters and 16 passages before; `search_plan.excerpt`).
+- Help (AI providers, Embedding, LLM, Settings, Log reference), DESIGN.md; tests in `test_release_0_9_19.py`; release notes in `docs/releases/v0.9.19.md`.
+
 ## [0.9.18] - 2026-12-04
 
 ### Changed

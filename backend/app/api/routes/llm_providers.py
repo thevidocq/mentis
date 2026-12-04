@@ -13,7 +13,7 @@ from app.api.schemas import name_type
 from app.core import crypto
 from app.core.db import get_db
 from app.models import LlmProvider, Role, Tenant, User
-from app.services import access, llm, llm_config
+from app.services import access, llm, llm_config, search_settings
 from app.services.logs import log_event
 
 router = APIRouter(tags=["llm"])
@@ -63,6 +63,8 @@ class TenantLlmIn(BaseModel):
     fallback_id: uuid.UUID | None = None
     checker_id: uuid.UUID | None = None   # None = platform default checker (or the customer's own LLM)
     planner_id: uuid.UUID | None = None   # None = platform default planner (or the customer's own LLM); changed only when sent
+    # When the planner runs (0.9.19); None = the platform's mode. Changed only when sent.
+    planner_mode: str | None = Field(default=None, pattern="^(automatic|always|off)$")
     answer_check: str | None = Field(default=None, pattern="^(warn|hide|off)$")  # None = unchanged
     # Token limit of each level-2 check call; null = default. Changed only when sent.
     check_max_tokens: int | None = Field(default=None, ge=500, le=16000)
@@ -71,7 +73,7 @@ class TenantLlmIn(BaseModel):
 
 
 _LLM_KEYS = ("llm_provider_id", "llm_fallback_id", "checker_provider_id", "planner_provider_id", "answer_check",
-             "check_max_tokens", "admin_can_set_llm")
+             "check_max_tokens", "admin_can_set_llm", "planner_mode")
 
 
 def _llm_version(s: dict) -> str:
@@ -331,6 +333,7 @@ def get_tenant_llm(tenant_id: uuid.UUID, db: Session = Depends(get_db), user: Us
             "checker_id": s.get("checker_provider_id"), "planner_id": s.get("planner_provider_id"),
             "answer_check": answer_check.mode_of(s),
             "check_max_tokens": s.get("check_max_tokens"), "check_max_tokens_default": judge.DEFAULT_MAX_TOKENS,
+            "planner_mode": s.get("planner_mode"), "planner_mode_default": search_settings.get(db)["planner_mode"],
             "version": _llm_version(s)}
 
 
@@ -342,9 +345,12 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
     if body.version is not None and body.version != _llm_version(s):
         raise HTTPException(409, "Someone else changed these settings meanwhile: reload the page and choose again.")
     planner = (str(body.planner_id) if body.planner_id else None) if "planner_id" in body.model_fields_set else s.get("planner_provider_id")
+    mode = body.planner_mode if "planner_mode" in body.model_fields_set else s.get("planner_mode")
+    # The planning mode changes the cost like the models do: locked with them.
     same_models = (str(body.provider_id) if body.provider_id else None, str(body.fallback_id) if body.fallback_id else None,
-                   str(body.checker_id) if body.checker_id else None, planner) == (
-        s.get("llm_provider_id"), s.get("llm_fallback_id"), s.get("checker_provider_id"), s.get("planner_provider_id"))
+                   str(body.checker_id) if body.checker_id else None, planner, mode) == (
+        s.get("llm_provider_id"), s.get("llm_fallback_id"), s.get("checker_provider_id"), s.get("planner_provider_id"),
+        s.get("planner_mode"))
     # When the Super Admin chooses the models, the Tenant Admin can still set what the answer check does.
     if not _editable(user, t) and not same_models:
         raise HTTPException(403, "The Super Admin chooses the LLM of this customer.")
@@ -360,7 +366,8 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
             raise HTTPException(422, f"{p.name} is not a model for {what}.")
     t.settings = {**(t.settings or {}), "llm_provider_id": str(body.provider_id) if body.provider_id else None,
                   "llm_fallback_id": str(body.fallback_id) if body.fallback_id else None,
-                  "checker_provider_id": str(body.checker_id) if body.checker_id else None, "planner_provider_id": planner}
+                  "checker_provider_id": str(body.checker_id) if body.checker_id else None, "planner_provider_id": planner,
+                  "planner_mode": mode}
     if body.answer_check is not None:
         t.settings = {**t.settings, "answer_check": body.answer_check}
     if "check_max_tokens" in body.model_fields_set:  # like the mode: the Tenant Admin may always set it
@@ -369,6 +376,6 @@ def put_tenant_llm(tenant_id: uuid.UUID, body: TenantLlmIn, request: Request, db
     log_event(db, "tenant.llm_updated", actor=user, tenant_id=t.id, target=t.name, ip=client_ip(request),
               detail={"provider_id": t.settings["llm_provider_id"], "fallback_id": t.settings["llm_fallback_id"],
                       "checker_id": t.settings["checker_provider_id"], "planner_id": t.settings["planner_provider_id"],
-                      "answer_check": t.settings.get("answer_check", "warn"),
+                      "answer_check": t.settings.get("answer_check", "warn"), "planner_mode": mode,
                       "check_max_tokens": t.settings.get("check_max_tokens")})
     return get_tenant_llm(tenant_id, db, user)

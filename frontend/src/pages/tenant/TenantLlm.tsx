@@ -8,15 +8,24 @@ import { UsageTable, useUsage } from "../platform/Usage";
 import { TenantPassages } from "../../components/PassagesField";
 
 type CheckMode = "warn" | "hide" | "off";
+export type PlannerMode = "automatic" | "always" | "off";
+/** Search planning (0.9.19): when the planner runs. */
+export const PLANNER_MODES: [PlannerMode, string, string][] = [
+  ["automatic", "Automatic", "Runs further searches only when the first search is not conclusive."],
+  ["always", "Always", "Runs further searches for every question (higher cost)."],
+  ["off", "Off", "Answers from the first search only (lowest cost; questions joining two documents may not be answered)."],
+];
+const modeName = (m?: PlannerMode | null) => PLANNER_MODES.find(([k]) => k === m)?.[1] ?? "Automatic";
 interface Choice {
   provider_id: string | null; fallback_id: string | null; checker_id: string | null; planner_id: string | null; answer_check: CheckMode;
   editable?: boolean; admin_can_set_llm?: boolean;
   check_max_tokens?: number | null; check_max_tokens_default?: number;
+  planner_mode?: PlannerMode | null; planner_mode_default?: PlannerMode;
   version?: string; // sent back on save: a 409 when someone else saved meanwhile
 }
 
 const MODES: [CheckMode, string, string][] = [
-  ["warn", "Show a warning", "The User sees the answer with what may not match the sources underlined and a small warning sign after it."],
+  ["warn", "Show a warning", "The User sees the answer with what may not match the sources underlined; pointing at it shows why."],
   ["hide", "Hide the answer", "An answer that does not match the sources is written again once, then replaced by \"Not found\"."],
   ["off", "Don't check with a model", "Only level 1 runs: contacts, times and codes are still compared with the sources."],
 ];
@@ -47,7 +56,7 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
       if (!choice) return;
       setChoice(await api<Choice>(`/tenants/${tenantId}/llm`, { method: "PUT", body: {
         provider_id: choice.provider_id, fallback_id: choice.fallback_id, checker_id: choice.checker_id, planner_id: choice.planner_id ?? null, answer_check: choice.answer_check,
-        check_max_tokens: choice.check_max_tokens ?? null, version: choice.version } }));
+        check_max_tokens: choice.check_max_tokens ?? null, planner_mode: choice.planner_mode ?? null, version: choice.version } }));
       setMsg({ ok: true, text: "Saved." });
       onSaved?.();
     } catch (e) {
@@ -113,6 +122,8 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
           ?? (choice.provider_id ? `The LLM for answers (${name(choice.provider_id)})`
             : defPlanner ? `Platform default (${label(defPlanner)})`
             : `None set: the model that writes the answer plans them${def ? ` (${label(def)})` : ""}`)}</strong></div>
+        <div><span className="muted small">Search planning</span><br /><strong>{choice.planner_mode ? modeName(choice.planner_mode)
+          : `Platform default (${modeName(choice.planner_mode_default)})`}</strong></div>
         {checkChoice}
         <div className="row">
           <button className="btn btn-primary" onClick={save}>Save</button>
@@ -153,6 +164,13 @@ export function TenantLlmForm({ tenantId, onSaved }: { tenantId: string; onSaved
           {planners.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
         </select>
         <span className="muted small">After the first search it reads the passages found and searches again for what is missing, so an answer can join two documents.</span>
+      </label>
+      <label className="field">Search planning
+        <select className="input" value={choice.planner_mode ?? ""} onChange={(e) => setChoice({ ...choice, planner_mode: (e.target.value || null) as PlannerMode | null })}>
+          <option value="">Platform default ({modeName(choice.planner_mode_default)})</option>
+          {PLANNER_MODES.map(([m, name]) => <option key={m} value={m}>{name}</option>)}
+        </select>
+        <span className="muted small">{PLANNER_MODES.find(([m]) => m === (choice.planner_mode ?? choice.planner_mode_default ?? "automatic"))?.[2]}</span>
       </label>
       {isSuper && <TenantPassages tenantId={tenantId} />}
       <span className="muted small">

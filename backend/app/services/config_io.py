@@ -30,7 +30,7 @@ _PROVIDER_FIELDS = ("kind", "base_url", "model", "options", "is_default", "role"
 _PLATFORM_KEYS = {
     "smtp": ("host", "port", "security", "username", "from_address"),
     "embedding": ("url", "model"),
-    "search": ("chat_passages", "reranker_candidates"),
+    "search": ("chat_passages", "reranker_candidates", "planner_mode"),
     "syslog": tuple(syslog.DEFAULTS),
 }
 # Provider roles: what a default is called, and what a model of that role is for.
@@ -56,6 +56,7 @@ _VALID = {
     "search": {
         "chat_passages": lambda v: _int_in(v, *CHAT_PASSAGES_RANGE),
         "reranker_candidates": lambda v: _int_in(v, *search_settings.RERANKER_RANGE),
+        "planner_mode": lambda v: v in search_settings.PLANNER_MODES,
     },
     "embedding": {
         "url": lambda v: _str_max(v, 500) and v.startswith(("http://", "https://")),
