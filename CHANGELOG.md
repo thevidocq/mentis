@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.16] - 2026-12-04
+
+### Fixed
+- **Answer check, level 1**: a full stop followed by a space ends a phone number; "cellulare 6946992939. 25 euro" in a passage no longer reads as one number "6946992939. 25", so the answer's 6946992939 matches.
+- **Answer check, level 2**: a statement saying a value is not given ("tel. non specificato") is supported when its cited passages do not give it (a new rule for the checker).
+- **The checker's reason is shown whole**: it was cut at 200 characters, often mid-word; the checker's token limit already bounds it.
+- DESIGN.md; tests in `test_release_0_9_16.py`; release notes in `docs/releases/v0.9.16.md`.
+
 ## [0.9.15] - 2026-12-04
 
 ### Changed
