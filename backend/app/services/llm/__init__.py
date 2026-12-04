@@ -7,9 +7,10 @@ from app.services.llm.registry import (
     call_provider,
     call_with_failover,
     list_models,
+    model_limits,
     ping,
     provider_config,
     set_transport,
 )
 
-__all__ = ["KINDS", "LLMError", "LLMReply", "PRESETS", "Turn", "call_provider", "call_with_failover", "list_models", "ping", "provider_config", "set_transport"]
+__all__ = ["KINDS", "LLMError", "LLMReply", "PRESETS", "Turn", "call_provider", "call_with_failover", "list_models", "model_limits", "ping", "provider_config", "set_transport"]

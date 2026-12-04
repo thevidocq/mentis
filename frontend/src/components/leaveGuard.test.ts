@@ -43,6 +43,6 @@ describe("customer selector", () => {
   it("guards the whole move, customer and page", async () => {
     const { readFileSync } = await import("node:fs");
     const app = readFileSync(`${process.cwd()}/src/App.tsx`, "utf8");  // jsdom file: no file:// import.meta.url
-    expect(app).toMatch(/onSelect=\{\(id\) => guardLeave\(\(\) => \{ select\(id\); navigate\(/);
+    expect(app).toMatch(/onSelect=\{\(id\) => guardLeave\(\(\) => \{\s*select\(id\);[\s\S]{0,400}?navigate\(/);
   });
 });

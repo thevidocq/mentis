@@ -91,3 +91,8 @@ export const TENANT_NAV: NavItem[] = [
   { to: "/tenant/settings", label: "Settings", icon: "sliders" },
   { to: "/chat", label: "Chat", icon: "chat" },
 ];
+
+/** The tenant menu for one customer: the General Knowledge Base has no integrations (0.9.11). */
+export function tenantNav(current: { is_general?: boolean } | null | undefined): NavItem[] {
+  return current?.is_general ? TENANT_NAV.filter((n) => n.to !== "/tenant/integrations") : TENANT_NAV;
+}

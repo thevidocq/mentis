@@ -54,24 +54,26 @@
 @media (prefers-reduced-motion: reduce) { .to-bottom, .to-bottom-fade { transition: none; } }
 /* Questions and answers are as wide as the question box below (--chat-col): the thread's side padding
    is added to the column, the box's sits outside it (.chat-bottom), so both are 860 px wide (0.8.5). */
-.chat-shell { --chat-col: 860px; }
+.chat-shell { --chat-col: 910px; } /* 860 px before 0.9.11 */
 .chat-thread { max-width: calc(var(--chat-col) + 64px); margin: 0 auto; padding: 24px 32px 12px; display: flex; flex-direction: column; gap: 18px; }
 .chat-empty { margin: 8vh auto 0; max-width: 560px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .chat-empty p { margin: 0; }
 
 .msg-user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.msg-user-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
-.msg-user:hover .msg-user-actions, .msg-user-actions:focus-within { opacity: 1; }
-.msg-user-actions .icon-btn { width: 28px; height: 28px; border: 0; color: var(--muted); }
-@media (hover: none) { .msg-user-actions { opacity: 1; } }
+.msg-user-meta { display: flex; align-items: center; gap: 2px; min-height: 30px; margin-right: -6px; }
+.msg-time { font-size: 12px; color: var(--muted); white-space: nowrap; } /* when it was written (0.9.13) */
+.answer-foot .msg-time { margin-left: 8px; }
+.msg-user-meta .msg-time { margin-left: 6px; margin-right: 6px; }
+.msg-user-actions { display: flex; gap: 2px; } /* always shown, like the answer's (0.9.13; on hover before) */
+.msg-user-actions .icon-btn { width: 30px; height: 30px; border: 0; color: var(--muted); } /* as the answer's */
 /* A question: the same frame as an answer (corners, teal hairline and trail at the top-left) on its own
    raised tone, so a question and its answer read apart (as up to 0.7.14; same tone as the answer 0.7.15-0.8.6). */
-.msg-user .bubble { position: relative; max-width: 75%; background: var(--raised); border-radius: 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+.msg-user .bubble { position: relative; max-width: calc(75% + 50px); /* 50 px wider (0.9.11) */ background: var(--raised); border-radius: 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
   box-shadow: -8px -6px 22px -14px color-mix(in srgb, var(--accent-text) 26%, transparent), 0 8px 20px -12px rgba(0, 0, 0, 0.45); }
 .msg-assistant { display: flex; flex-direction: column; gap: 10px; }
 /* An answer: a light frame, a hairline that is faintly teal at the top-left corner and fades out,
    a soft teal trail along that corner and a very light shadow below. */
-.answer-card { position: relative; border-radius: 12px; padding: 16px 20px 10px; background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+.answer-card { position: relative; border-radius: 12px; padding: 16px 20px 16px; background: color-mix(in srgb, var(--surface-2) 88%, transparent);
   box-shadow: -8px -6px 22px -14px color-mix(in srgb, var(--accent-text) 26%, transparent), 0 8px 20px -12px rgba(0, 0, 0, 0.45); }
 .answer-card::before, .msg-user .bubble::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 16%, transparent), color-mix(in srgb, var(--muted) 9%, transparent) 35%,
@@ -116,7 +118,8 @@
 .followup { display: inline-flex; align-items: center; gap: 6px; text-align: left; border: 1px solid var(--border-soft); background: transparent; color: var(--text); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .followup:hover { border-color: var(--accent); color: var(--accent-text); }
 .followup:disabled { opacity: 0.5; cursor: not-allowed; }
-.answer-foot { display: flex; align-items: center; gap: 2px; margin: -2px -6px 0; }
+.answer-wrap { display: flex; flex-direction: column; gap: 2px; }
+.answer-foot { display: flex; align-items: center; gap: 2px; min-height: 30px; margin: 0 0 0 -6px; } /* under the card, outside it (0.9.11) */
 .answer-foot .icon-btn { width: 30px; height: 30px; color: var(--muted); }
 .answer-foot .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
 /* "Not helpful" chosen: red, not the accent (0.8.5). */
@@ -134,7 +137,7 @@
 .chat-bottom { padding: 8px calc(32px + var(--gutter, 0px)) 14px 32px; background: var(--chat-bg); } /* one color with the conversation above; --gutter: the conversation's scrollbar width, measured in ChatPage (0.8.7) */
 .chat-disclaimer { max-width: var(--chat-col); margin: 6px auto 0; text-align: center; }
 .composer-wrap { position: relative; max-width: var(--chat-col); margin: 0 auto; }
-.composer { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+.composer { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 12px 18px; /* chips and Send 10 px higher (0.9.11) */ display: flex; flex-direction: column; gap: 8px; }
 .composer:focus-within { border-color: var(--accent); }
 .composer textarea { border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; min-height: 44px; } /* 20 px more room to write than before 0.8.5 (0.8.7) */
 .composer-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

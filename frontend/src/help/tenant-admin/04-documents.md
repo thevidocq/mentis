@@ -4,7 +4,7 @@ Upload your customer's procedures, escalation matrices, runbooks and playbooks. 
 
 ## The page
 
-**Documents** is one page under one bar: the bar has the page title with the number of documents, **All** (download) and **Add document** (upload, link, or write one in Mentis).
+**Documents** is one page under one bar: the bar has the page title with the number of documents and, on the right, two square buttons: **Download all** (download icon) and **Add document** (the green **+**: upload, link, or write one in Mentis). Point at a button to see its name.
 
 - **Overview**, at the top: documents in use, pages read (and how many with OCR), passages searchable, questions asked in chats on this customer in the last 30 days and how many found nothing.
 - **The documents**, as a table: name, category, state, version, size and date of the last upload. Search by name, and filter **All**, **In use** or **To review**; when documents have a category, a second filter shows one category (or those without one). Documents being written and not published yet are at the top under *Drafts*; then documents that need you (**Failed**, **To approve**, **Processing**) under *Needs attention*; then *In use*, then *Not in use*. A document written in Mentis has a pencil icon and is listed by its title. The table keeps its place while documents are processed: rows under *Needs attention* keep room for their checkbox, so nothing moves under the pointer when a status changes. Open a **Failed** document to see why it failed and **Retry** it.
@@ -84,7 +84,7 @@ Warnings about how the file was read (for example *only the first 5,000 rows wer
 
 ## Download all
 
-**All** (download icon) in the bar downloads a ZIP with every document **in use** of the customer, in the format you pick: originals, Markdown or JSON. A `manifest.json` in the ZIP lists the files, their versions and how many documents were left out (waiting for approval, not read yet, or failed). Each ZIP is limited to 300 MB of content in every format (set by the administrator), and one ZIP is prepared at a time: if another one is being prepared, try again in a minute. Every download is in the audit log.
+**Download all** (the download icon in the bar) downloads a ZIP with every document **in use** of the customer, in the format you pick: originals, Markdown or JSON. A `manifest.json` in the ZIP lists the files, their versions and how many documents were left out (waiting for approval, not read yet, or failed). Each ZIP is limited to 300 MB of content in every format (set by the administrator), and one ZIP is prepared at a time: if another one is being prepared, try again in a minute. Every download is in the audit log.
 
 ## Versions
 

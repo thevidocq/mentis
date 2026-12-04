@@ -6,6 +6,39 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.14] - 2026-12-04
+
+### Changed
+- **Documents bar**: *All* and *Add document* become two square icon buttons of one size (36 px), named on hover: **Download all** (outlined) and **Add document** (the green +), with the same menus. The empty page keeps the labelled Add document button.
+- Help (Documents), DESIGN.md; screenshots `documents-overview.png`, `documents-add-menu.png` and `general-documentation.png` retaken; release notes in `docs/releases/v0.9.14.md`.
+
+## [0.9.13] - 2026-12-04
+
+### Added
+- **Message times in the chat**: under each question and each answer, "17:43" today, "3 Dec, 17:43" on another day (the year in another year), in the browser's language (`MessageView.timeText`); the full date and time on hover. Shared chats too.
+
+### Changed
+- **Copy and Edit under a question are always shown**, like feedback and Copy under an answer (on hover before); the two rows have the same height (30 px) and buttons (30 px).
+- Help (Chat), DESIGN.md; release notes in `docs/releases/v0.9.13.md`.
+
+## [0.9.12] - 2026-12-04
+
+### Added
+- **Ollama's context window**: when the model list gives no limits, the form asks `POST /api/llm/model-limits`, which reads Ollama's `/api/show` (`num_ctx` set on the model; else the model's maximum `*.context_length`, flagged: Ollama may serve it with less, `OLLAMA_CONTEXT_LENGTH`).
+- **"The provider does not say it: set it by hand"** under Context window when no provider says it (OpenAI's API, for instance); "Set by hand" once typed.
+- **A request too long for the model's window says so**: provider errors about the context (`base.CONTEXT_FULL`: context length, prompt is too long, max_model_len...) read "the request does not fit the model's context window: check Context window in AI providers".
+- Help (AI providers), DESIGN.md; release notes in `docs/releases/v0.9.12.md`.
+
+## [0.9.11] - 2026-12-04
+
+### Changed
+- **General Knowledge Base menu without Integrations** (it has none): `tenantNav`; switching to it from Integrations opens its Documents, and its Integrations address redirects there.
+- **Chat 50 px wider** (`--chat-col` 910 px, was 860), the question's bubble up to 75% + 50 px.
+- **Thumbs, copy and the model line under the answer card**, outside it, like Copy and Edit under a question (`.answer-wrap`).
+- **Question box:** the scope chips and Send 10 px higher (bottom padding 18 px, was 8).
+- **Sidebar scrollbar** a little wider (13 px, was 10; elsewhere unchanged).
+- Help (General Knowledge Base), DESIGN.md; release notes in `docs/releases/v0.9.11.md`.
+
 ## [0.9.10] - 2026-12-04
 
 ### Added

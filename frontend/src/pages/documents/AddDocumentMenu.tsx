@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "../../components/Icon";
 
-/** One "Add document" button with its ways in: upload, link, write (0.9.0). */
-export function AddDocumentMenu({ onUpload, onLink, onWrite }: { onUpload: () => void; onLink: () => void; onWrite: () => void }) {
+/** One "Add document" button with its ways in: upload, link, write (0.9.0). `icon`: a square "+" only, named on hover (the page bar, 0.9.14). */
+export function AddDocumentMenu({ onUpload, onLink, onWrite, icon = false }: { onUpload: () => void; onLink: () => void; onWrite: () => void; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -20,9 +20,10 @@ export function AddDocumentMenu({ onUpload, onLink, onWrite }: { onUpload: () =>
   );
   return (
     <div className="menu-wrap add-doc">
-      <button type="button" className="btn btn-primary" aria-haspopup="menu" aria-expanded={open}
+      <button type="button" className={icon ? "icon-btn add-doc-icon" : "btn btn-primary"} aria-haspopup="menu" aria-expanded={open}
+        aria-label={icon ? "Add document" : undefined} title={icon ? "Add document" : undefined}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
-        <Icon name="plus" />Add document<Icon name="chevronDown" size={14} />
+        {icon ? <Icon name="plus" size={18} /> : <><Icon name="plus" />Add document<Icon name="chevronDown" size={14} /></>}
       </button>
       {open && (
         <div className="menu menu-left" role="menu" onClick={(e) => e.stopPropagation()}>

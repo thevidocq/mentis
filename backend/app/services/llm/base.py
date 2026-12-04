@@ -33,9 +33,18 @@ def redact(text: str, secret: str | None) -> str:
     return text.replace(secret, "[redacted]") if secret and len(secret) >= 4 else text
 
 
+import re as _re
+
+# How providers say that a request is longer than the model can read (Anthropic, OpenAI, vLLM, Ollama...).
+CONTEXT_FULL = _re.compile(r"context[ _-]?(length|window)|maximum context|prompt is too long|too many tokens|max_model_len|"
+                           r"input (is )?too long|exceeds? the (model'?s? )?(maximum|context)", _re.I)
+
+
 def status_error(provider: str, status: int, body: str, secret: str | None = None) -> LLMError:
     # 400/401/403/404: our configuration is wrong; a fallback provider might still work, but say clearly why.
     body = redact(body, secret)  # before cutting, so no part of the key survives
     hint = {401: "invalid API key", 403: "access denied", 404: "wrong URL or model", 429: "rate limited"}.get(status, "")
+    if CONTEXT_FULL.search(body):  # 0.9.12: say what to check, whatever the provider's wording
+        hint = "the request does not fit the model's context window: check Context window in AI providers"
     msg = f"{provider} answered {status}{f' ({hint})' if hint else ''}: {body[:200]}"
     return LLMError(msg, retryable=True)

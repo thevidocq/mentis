@@ -14,11 +14,12 @@ function recordUrls(citations: Citation[]): Set<string> | undefined {
 
 /** A question: Copy puts it on the clipboard, Edit puts it in the box below to change and ask again
  * (the answer above stays). Both absent while it is being answered or in a shared chat. */
-export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content">; onEdit?: (text: string) => void }) {
+export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content"> & { created_at?: string }; onEdit?: (text: string) => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="msg-user">
       <div className="bubble">{m.content}</div>
+      <div className="msg-user-meta">
       {onEdit && (
         <div className="msg-user-actions">
           <button type="button" className="icon-btn" aria-label="Copy question" title="Copy"
@@ -30,8 +31,18 @@ export function UserMessage({ m, onEdit }: { m: Pick<ChatMessage, "content">; on
           </button>
         </div>
       )}
+      {m.created_at && <time className="msg-time" dateTime={m.created_at} title={new Date(m.created_at).toLocaleString()}>{timeText(m.created_at)}</time>}
+      </div>
     </div>
   );
+}
+
+/** When a message was written: "17:43" today, "3 Dec, 17:43" otherwise (0.9.13). */
+export function timeText(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const hm = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === now.toDateString() ? hm
+    : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) })}, ${hm}`;
 }
 
 interface Props {
@@ -84,6 +95,8 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
     issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={issues[k].wrong_source && issues[k].cites ? issues[k].cites : cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
 
   return (
+    // Feedback, copy and the model line sit under the card, outside it, as Copy and Edit under a question (0.9.11).
+    <div className="answer-wrap">
     <div className="msg-assistant answer-card">
       <div className="answer-meta">
         {m.tenants.map((t, i) => (
@@ -113,6 +126,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           </div>
         </div>
       )}
+    </div>
       <div className="answer-foot">
         {onFeedback && <>
           <button className={`icon-btn${m.feedback === 1 ? " on" : ""}`} style={{ border: 0 }} aria-label="Helpful" aria-pressed={m.feedback === 1}
@@ -124,6 +138,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           onClick={() => { navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); }}>
           <Icon name={copied ? "check" : "copy"} size={15} />
         </button>
+        <time className="msg-time" dateTime={m.created_at} title={new Date(m.created_at).toLocaleString()}>{timeText(m.created_at)}</time>
         {m.provider_name && (
           <span className="muted small answer-model" title={m.model ?? ""}>
             {m.provider_name}

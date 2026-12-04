@@ -67,6 +67,7 @@ export function AiProviders() {
   const [saving, setSaving] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [limits, setLimits] = useState<ModelOption | null>(null); // the chosen model as the provider lists it (0.9.10)
+  const [limitSource, setLimitSource] = useState<"provider" | "ollama_max" | null>(null); // where the window came from (0.9.12)
 
   const load = () => api<LlmProvider[]>("/llm/providers").then(setItems).catch((e) => setMsg({ ok: false, text: errorText(e) }));
   useEffect(() => {
@@ -138,7 +139,7 @@ export function AiProviders() {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => form && setForm({ ...form, [k]: v });
   // The first model of a role is its default; adding another never changes the default by itself.
   const firstOfRole = (role: Role, id?: string) => !(items ?? []).some((i) => (i.role ?? "answers") === role && i.id !== id);
-  const open = (f: Form) => { setForm(f); setFormError(null); setAdvanced(!!f.id); setLimits(null); }; // new: a preset fills the address
+  const open = (f: Form) => { setForm(f); setFormError(null); setAdvanced(!!f.id); setLimits(null); setLimitSource(null); }; // new: a preset fills the address
 
   return (
     <>
@@ -241,13 +242,27 @@ export function AiProviders() {
           <ModelPicker kind={form.kind} baseUrl={form.base_url} apiKey={form.api_key} providerId={form.id} value={form.model} onChange={(v) => set("model", v)}
             onLimits={(m) => {
               setLimits(m);
+              setLimitSource(m?.context_window ? "provider" : null);
               // The window the provider gives fills the field (a value typed by hand stays until another model is chosen).
-              if (m?.context_window) setForm((f) => (f ? { ...f, context_window: String(m.context_window) } : f));
+              if (m?.context_window) { setForm((f) => (f ? { ...f, context_window: String(m.context_window) } : f)); return; }
+              // Not in the list: Ollama says it in /api/show (0.9.12).
+              if (m && form.kind !== "anthropic") {
+                api<{ context_window?: number; source?: string }>("/llm/model-limits", { method: "POST",
+                  body: { kind: form.kind, base_url: form.base_url.trim(), api_key: form.api_key || undefined, provider_id: form.id, model: m.id } })
+                  .then((r) => {
+                    if (!r.context_window) return;
+                    setLimitSource(r.source === "ollama_max" ? "ollama_max" : "provider");
+                    setForm((f) => (f ? { ...f, context_window: String(r.context_window) } : f));
+                  }).catch(() => undefined);
+              }
             }} />
           <div className="row" style={{ alignItems: "flex-end" }}>
             <label className="field" style={{ flex: 1 }}>Context window (tokens)
               <input className="input" type="number" min={1000} max={2000000} value={form.context_window} placeholder="unknown" onChange={(e) => set("context_window", e.target.value)} />
-              <span className="muted small">{limits?.context_window ? "Read from the provider." : "The provider does not say: type it if you know it."}</span>
+              {limitSource === "provider" ? <span className="muted small">Read from the provider.</span>
+                : limitSource === "ollama_max" ? <span className="notice notice-warn small">The model's maximum, read from Ollama. Ollama may serve it with a smaller context (OLLAMA_CONTEXT_LENGTH or the model's num_ctx): set the value Ollama uses.</span>
+                : form.context_window ? <span className="muted small">Set by hand (the provider does not say it).</span>
+                : <span className="notice notice-warn small">The provider does not say it: set it by hand.</span>}
             </label>
             <label className="field" style={{ flex: 1 }}>Max answer tokens
               <input className="input" type="number" min={100} max={limits?.max_output ?? 128000} value={form.max_tokens} placeholder="16000 (default)" onChange={(e) => set("max_tokens", e.target.value)} />

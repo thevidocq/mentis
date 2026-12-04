@@ -7,6 +7,13 @@
 .docs-bar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .docs-bar .menu { min-width: 260px; }
 .docs-bar .menu.menu-left { left: auto; right: 0; } /* Add document sits at the right edge */
+.docs-bar-actions { gap: 6px; }
+.docs-bar-actions .menu { left: auto; right: 0; }
+/* Download and Add document: two square icons of one size (0.9.14); Add is the filled accent one. */
+.docs-bar-actions .icon-btn { width: 36px; height: 36px; }
+.docs-bar-actions .icon-btn svg { width: 18px; height: 18px; }
+.docs-bar-actions .icon-btn.add-doc-icon { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.docs-bar-actions .icon-btn.add-doc-icon:hover { background: var(--accent); filter: brightness(1.08); }
 .docs-crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
 .docs-crumb-home { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 4px 6px 4px 0; background: transparent; color: var(--accent-text); font: inherit; cursor: pointer; white-space: nowrap; }
 .docs-crumb-home:hover { text-decoration: underline; }
