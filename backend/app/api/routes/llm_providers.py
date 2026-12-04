@@ -54,6 +54,8 @@ class ModelsIn(BaseModel):
 class ModelOption(BaseModel):
     id: str
     label: str
+    context_window: int | None = None  # as the provider says it (0.9.10), else None
+    max_output: int | None = None
 
 
 class TenantLlmIn(BaseModel):

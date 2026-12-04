@@ -119,11 +119,30 @@ def list_models(cfg: dict, timeout: float = 15) -> list[dict]:
             continue
         seen.add(mid)
         label = m.get("display_name") if isinstance(m.get("display_name"), str) else None
-        out.append({"id": mid, "label": f"{label} ({mid})" if label and label != mid else mid, "created": m.get("created_at") or m.get("created")})
+        out.append({"id": mid, "label": f"{label} ({mid})" if label and label != mid else mid, "created": m.get("created_at") or m.get("created"),
+                    **_limits(m)})
     # Newest first when dates are given (Anthropic, OpenAI), otherwise alphabetical.
     out.sort(key=lambda m: m["id"])
     out.sort(key=lambda m: str(m["created"] or ""), reverse=True)
-    return [{"id": m["id"], "label": m["label"]} for m in out]
+    return [{k: m[k] for k in ("id", "label", "context_window", "max_output") if k in m} for m in out]
+
+
+def _int(v) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+
+
+def _limits(m: dict) -> dict:
+    """What the provider says of a model's limits (0.9.10), when it says it:
+    Anthropic: max_input_tokens (the context window) and max_tokens (the most it writes);
+    vLLM and SGLang: max_model_len (one window for reading and writing); some servers: context_length."""
+    out = {}
+    cw = _int(m.get("max_input_tokens")) or _int(m.get("max_model_len")) or _int(m.get("context_length"))
+    if cw:
+        out["context_window"] = cw
+    mo = _int(m.get("max_tokens"))
+    if mo:
+        out["max_output"] = mo
+    return out
 
 
 def ping(cfg: dict, timeout: float = 5) -> tuple[bool, str]:

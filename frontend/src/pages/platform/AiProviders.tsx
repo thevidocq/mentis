@@ -4,7 +4,7 @@ import type { LlmKind, LlmPreset, LlmProvider } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { Modal } from "../../components/Modal";
 import { PageHead } from "../../layouts/AdminShell";
-import { ModelPicker } from "./ModelPicker";
+import { ModelPicker, type ModelOption } from "./ModelPicker";
 
 interface Form {
   id?: string;
@@ -17,6 +17,7 @@ interface Form {
   saved_url?: string; // address the stored key belongs to
   reasoning_effort: string;
   max_tokens: string;
+  context_window: string;
   price_in: string;
   price_out: string;
   is_default: boolean;
@@ -36,7 +37,7 @@ const ROLE: Record<Role, { card: string; does: string; badge: string; defaultNam
     test: "Gives a sample question that needs a second search" },
 };
 
-const EMPTY: Form = { name: "", kind: "anthropic", base_url: "", model: "", api_key: "", api_key_set: false, reasoning_effort: "", max_tokens: "", price_in: "", price_out: "", is_default: false, role: "answers" };
+const EMPTY: Form = { name: "", kind: "anthropic", base_url: "", model: "", api_key: "", api_key_set: false, reasoning_effort: "", max_tokens: "", context_window: "", price_in: "", price_out: "", is_default: false, role: "answers" };
 
 const SECTIONS: { role: Role; title: string; text: string; empty: string }[] = [
   { role: "answers", title: "Answers", text: "The default answers for every customer unless the tenant chooses another one; a tenant can also set a fallback used when its LLM fails.",
@@ -50,6 +51,7 @@ const SECTIONS: { role: Role; title: string; text: string; empty: string }[] = [
 function toForm(p: LlmProvider): Form {
   return { id: p.id, name: p.name, kind: p.kind, base_url: p.base_url, saved_url: p.base_url, model: p.model, api_key: "", api_key_set: p.api_key_set,
     reasoning_effort: p.options.reasoning_effort ?? "", max_tokens: p.options.max_tokens ? String(p.options.max_tokens) : "",
+    context_window: p.options.context_window ? String(p.options.context_window) : "",
     price_in: p.options.price_in != null ? String(p.options.price_in) : "", price_out: p.options.price_out != null ? String(p.options.price_out) : "", is_default: p.is_default, role: p.role ?? "answers" };
 }
 
@@ -64,6 +66,7 @@ export function AiProviders() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  const [limits, setLimits] = useState<ModelOption | null>(null); // the chosen model as the provider lists it (0.9.10)
 
   const load = () => api<LlmProvider[]>("/llm/providers").then(setItems).catch((e) => setMsg({ ok: false, text: errorText(e) }));
   useEffect(() => {
@@ -77,6 +80,7 @@ export function AiProviders() {
     const options: Record<string, unknown> = {};
     if (form.reasoning_effort) options.reasoning_effort = form.reasoning_effort;
     if (form.max_tokens) options.max_tokens = Number(form.max_tokens);
+    if (form.context_window) options.context_window = Number(form.context_window);
     if (form.price_in !== "") options.price_in = Number(form.price_in);
     if (form.price_out !== "") options.price_out = Number(form.price_out);
     const body: Record<string, unknown> = { name: form.name.trim(), kind: form.kind, base_url: form.base_url.trim(), model: form.model.trim(), options,
@@ -134,7 +138,7 @@ export function AiProviders() {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => form && setForm({ ...form, [k]: v });
   // The first model of a role is its default; adding another never changes the default by itself.
   const firstOfRole = (role: Role, id?: string) => !(items ?? []).some((i) => (i.role ?? "answers") === role && i.id !== id);
-  const open = (f: Form) => { setForm(f); setFormError(null); setAdvanced(!!f.id); }; // new: a preset fills the address
+  const open = (f: Form) => { setForm(f); setFormError(null); setAdvanced(!!f.id); setLimits(null); }; // new: a preset fills the address
 
   return (
     <>
@@ -234,7 +238,23 @@ export function AiProviders() {
               <span className="error small">The URL changed: enter the API key again. A stored key is never sent to a new address.</span>
             )}
           </label>
-          <ModelPicker kind={form.kind} baseUrl={form.base_url} apiKey={form.api_key} providerId={form.id} value={form.model} onChange={(v) => set("model", v)} />
+          <ModelPicker kind={form.kind} baseUrl={form.base_url} apiKey={form.api_key} providerId={form.id} value={form.model} onChange={(v) => set("model", v)}
+            onLimits={(m) => {
+              setLimits(m);
+              // The window the provider gives fills the field (a value typed by hand stays until another model is chosen).
+              if (m?.context_window) setForm((f) => (f ? { ...f, context_window: String(m.context_window) } : f));
+            }} />
+          <div className="row" style={{ alignItems: "flex-end" }}>
+            <label className="field" style={{ flex: 1 }}>Context window (tokens)
+              <input className="input" type="number" min={1000} max={2000000} value={form.context_window} placeholder="unknown" onChange={(e) => set("context_window", e.target.value)} />
+              <span className="muted small">{limits?.context_window ? "Read from the provider." : "The provider does not say: type it if you know it."}</span>
+            </label>
+            <label className="field" style={{ flex: 1 }}>Max answer tokens
+              <input className="input" type="number" min={100} max={limits?.max_output ?? 128000} value={form.max_tokens} placeholder="16000 (default)" onChange={(e) => set("max_tokens", e.target.value)} />
+              <span className="muted small">{limits?.max_output ? `This model writes up to ${limits.max_output.toLocaleString()}.` : "Empty: 16,000."}</span>
+            </label>
+          </div>
+          <span className="muted small">When a model reads and writes in one window (gpt-oss on vLLM), Mentis lowers the answer tokens of a call so the prompt still fits.</span>
           {form.role === "checker" && (
             <span className="muted small">A small, fast model is enough. Fact-checking models such as Bespoke-MiniCheck (on Ollama) are recognised by name and used sentence by sentence.</span>
           )}
@@ -247,7 +267,7 @@ export function AiProviders() {
                 onChange={(e) => set("is_default", e.target.checked)} />{ROLE[form.role].useDefault}
                 <span className="muted small"> (replaces the current one)</span></label>}
           <button type="button" className="advanced-toggle" aria-expanded={advanced || !form.base_url.trim()} onClick={() => setAdvanced(!advanced)}>
-            <Icon name={advanced || !form.base_url.trim() ? "chevronDown" : "chevronRight"} size={14} />Advanced: API type, address, tokens and prices
+            <Icon name={advanced || !form.base_url.trim() ? "chevronDown" : "chevronRight"} size={14} />Advanced: API type, address, reasoning and prices
           </button>
           {(advanced || !form.base_url.trim()) && <>
           <label className="field">API type
@@ -262,7 +282,6 @@ export function AiProviders() {
                 <option value="">Model default</option><option value="minimal">Minimal</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
               </select>
             </label>
-            <label className="field" style={{ flex: 1 }}>Max answer tokens<input className="input" type="number" min={100} max={16000} value={form.max_tokens} placeholder="4000" onChange={(e) => set("max_tokens", e.target.value)} /></label>
           </div>
           <span className="muted small">Reasoning effort applies to the OpenAI Responses API.</span>
           <div className="row" style={{ alignItems: "flex-end" }}>

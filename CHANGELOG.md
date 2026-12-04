@@ -8,8 +8,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [0.9.10] - 2026-12-04
 
+### Added
+- **Model limits in AI providers**: *Context window* and *Max answer tokens* under the model. Loading the models reads what the provider says of each one (Anthropic `max_input_tokens`/`max_tokens`; vLLM/SGLang `max_model_len`) and fills the window ("Read from the provider"); otherwise the field says the provider does not say. Stored as `options.context_window`.
+- With a known window, a call's answer tokens are lowered so the prompt still fits (`adapters.fit_max_tokens`): models that read and write in one window (gpt-oss on vLLM) no longer refuse a long prompt with a large Max answer tokens.
+
 ### Changed
-- Embedding › Search: the platform field is now **Default passages read per answer**, with "Customers can override it in their Settings; always used in "All customers" chats", so it is not mistaken for the customer's own setting of the same name. Help and DESIGN.md; release notes in `docs/releases/v0.9.10.md`.
+- **Every statement of an answer is checked** (level 2), the groups of 10 at the same time (up to 6 calls at once): a long answer is checked whole in about the time of one group. Before, the first 24 statements only, one group after the other ("33 statements were not checked").
+- **Max answer tokens up to 128,000** (was 16,000); empty now means **16,000** (was 4,000).
+- Embedding › Search: the platform field is **Default passages read per answer**, with "Customers can override it in their Settings; always used in "All customers" chats" (it was named like the customer's own setting).
+- Help (AI providers, Embedding › Search), DESIGN.md; release notes in `docs/releases/v0.9.10.md`.
 
 ## [0.9.9] - 2026-12-04
 

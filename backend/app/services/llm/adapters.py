@@ -10,13 +10,27 @@ import re
 from app.services.llm.base import LLMError, LLMReply, Turn
 
 ANTHROPIC_VERSION = "2023-06-01"
-DEFAULT_MAX_TOKENS = 4000  # a long procedure in Italian with citations needs ~2,000; reasoning models count their thinking too
+DEFAULT_MAX_TOKENS = 16000  # when the provider sets none (4000 before 0.9.10): a recap of many documents needs room; reasoning models count their thinking too
+CONTEXT_MARGIN = 512        # tokens kept free in the context window besides the prompt and the answer
+
+
+def fit_max_tokens(max_tokens: int, context_window: int | None, system: str, turns: list[Turn]) -> int:
+    """Max answer tokens that still fit the model's context window with this prompt (0.9.10).
+
+    Some models share one window between what they read and what they write (gpt-oss on vLLM: 131,072
+    in all); asking for more than is left is refused. The prompt is estimated at 3 characters per token,
+    on the safe side for Italian and English. Unknown window: unchanged."""
+    if not context_window:
+        return max_tokens
+    prompt = (len(system) + sum(len(t.content) for t in turns)) // 3
+    room = context_window - prompt - CONTEXT_MARGIN
+    return max(min(max_tokens, room), 1000) if room < max_tokens else max_tokens
 
 
 def build(kind: str, base_url: str, model: str, api_key: str | None, options: dict, system: str, turns: list[Turn]) -> tuple[str, dict, dict]:
     """Returns (url, headers, json body)."""
     base = base_url.rstrip("/")
-    max_tokens = int(options.get("max_tokens") or DEFAULT_MAX_TOKENS)
+    max_tokens = fit_max_tokens(int(options.get("max_tokens") or DEFAULT_MAX_TOKENS), options.get("context_window"), system, turns)
     msgs = [{"role": t.role, "content": t.content} for t in turns]
     # Grounded answers and checks want determinism: temperature 0 unless the provider sets another
     # value; None = not sent (models that refuse the parameter, see call_provider).

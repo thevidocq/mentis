@@ -333,7 +333,7 @@ export interface LlmProvider {
   base_url: string;
   model: string;
   api_key_set: boolean;
-  options: { reasoning_effort?: string; max_tokens?: number; price_in?: number; price_out?: number };
+  options: { reasoning_effort?: string; max_tokens?: number; context_window?: number; price_in?: number; price_out?: number };
   is_default: boolean;
   role: "answers" | "checker" | "planner"; // writes the answers, checks them, or plans the searches (one default per role)
   // Tenant Admins receive only id, name, model, is_default and role.
