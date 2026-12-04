@@ -87,7 +87,8 @@
   background: color-mix(in srgb, var(--accent-text) 14%, transparent); color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
 .answer-scope-sep { color: var(--muted); }
 .answer-flag { color: var(--warn); }
-.answer-model { margin-left: auto !important; font-style: italic; }
+.answer-model-line { display: flex; justify-content: flex-end; margin-top: 12px; } /* inside the card, bottom right (0.9.15) */
+.answer-model { font-style: italic; text-align: right; }
 .answer .prose { max-width: none; }
 .answer .prose > :last-child { margin-bottom: 0; }
 .answer.not-found { border-left: 3px solid var(--warn); padding-left: 12px; }

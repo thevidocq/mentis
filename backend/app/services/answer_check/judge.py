@@ -67,6 +67,8 @@ is primary or backup and any negation.
 QUESTION, when present, is what the user asked. A value or name the statement takes from the question
 ("with 8 hosts" for "a P2 on 8 hosts") is the user's premise and needs no passage; what the statement
 concludes from it (the rule, the threshold, the result) must be in the passages.
+A statement that says a value is not given ("phone not specified", "no price given") is supported when
+its cited passages do not give that value; the rest of the statement is judged as usual.
 CUSTOMER CONTEXT, when present, gives for a name the cited passages lack the line of the same
 customer's documentation that writes it (not cited): use it only to know what the name refers to (the
 customer's own company name, a person and the role written there). The statement's other facts must
@@ -312,7 +314,7 @@ def _judge_group(cfg: dict, group: list, units: list[Unit], passages: dict[int, 
         reason = item.get("reason") if isinstance(item, dict) and isinstance(item.get("reason"), str) else ""
         for k in nums:
             if 1 <= k <= len(group):
-                out.append({"unit": group[k - 1][0], "reason": reason[:200]})
+                out.append({"unit": group[k - 1][0], "reason": reason.strip()})  # whole (cut at 200 before 0.9.16); the checker's output limit bounds it
     return out, tin, tout
 
 

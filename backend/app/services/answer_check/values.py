@@ -91,7 +91,7 @@ PATTERNS = [
     ("event", re.compile(r"\b(?:event\s*id|eventid|event\s*code|id\s+evento|evento)\s*[:#]?\s*(\d{1,6})\b", re.I)),
     ("port", re.compile(r"\b(?:port[ae]?|tcp|udp)\s*[:/#]?\s*(\d{1,5})\b", re.I)),
     ("extension", re.compile(r"\b(?:ext\.?|extension|interno|int\.)\s*[:#]?\s*(\d{2,6})\b", re.I)),
-    ("phone", re.compile(r"(?<![\w.])(?:\+|00)?\d[\d ()\-.]{5,}\d(?![\w])")),
+    ("phone", re.compile(r"(?<![\w.])(?:\+|00)?\d(?:[\d ()\-]|\.(?!\s)){5,}\d(?![\w])")),  # ". " ends it: "6946992939. 25 euro" (0.9.16)
     # Any other number (a count, a threshold, a step): it must be in the passages too.
     ("number", re.compile(r"(?<![\w.,:\\-])\d{1,3}(?:,\d{3})+(?![\w:\\]|[.,]\d)|(?<![\w.,:\\-])\d+(?:[.,]\d+)?(?![\w:\\]|[.,]\d)")),
 ]
