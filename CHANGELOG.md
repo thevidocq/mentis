@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.15] - 2026-12-04
+
+### Changed
+- **Answer card**: the model line (model, time to answer, checker) is back inside the card, bottom right; under the card only feedback, Copy and the time remain.
+- Help (Chat), DESIGN.md; release notes in `docs/releases/v0.9.15.md`.
+
 ## [0.9.14] - 2026-12-04
 
 ### Changed

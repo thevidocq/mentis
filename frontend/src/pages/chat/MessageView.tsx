@@ -95,7 +95,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
     issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={issues[k].wrong_source && issues[k].cites ? issues[k].cites : cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
 
   return (
-    // Feedback, copy and the model line sit under the card, outside it, as Copy and Edit under a question (0.9.11).
+    // Feedback, copy and the time sit under the card, as Copy and Edit under a question (0.9.11); the model line is inside it, bottom right (0.9.15).
     <div className="answer-wrap">
     <div className="msg-assistant answer-card">
       <div className="answer-meta">
@@ -126,6 +126,17 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           </div>
         </div>
       )}
+      {m.provider_name && (
+        <div className="answer-model-line">
+          <span className="muted small answer-model" title={m.model ?? ""}>
+            {m.provider_name}
+            {m.latency_ms != null && <span title="Time to answer: search, reading and writing"> · {seconds(m.latency_ms)}</span>}
+            {m.check?.checker && m.check.level2 !== "off" ? (m.check.checker.name === m.provider_name
+              ? <span title="No separate model checks the answers: the model that wrote this answer re-read it against its sources."> · self-checked by {m.check.checker.name}</span>
+              : ` · checked by ${m.check.checker.name}`) : ""}
+          </span>
+        </div>
+      )}
     </div>
       <div className="answer-foot">
         {onFeedback && <>
@@ -139,15 +150,6 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           <Icon name={copied ? "check" : "copy"} size={15} />
         </button>
         <time className="msg-time" dateTime={m.created_at} title={new Date(m.created_at).toLocaleString()}>{timeText(m.created_at)}</time>
-        {m.provider_name && (
-          <span className="muted small answer-model" title={m.model ?? ""}>
-            {m.provider_name}
-            {m.latency_ms != null && <span title="Time to answer: search, reading and writing"> · {seconds(m.latency_ms)}</span>}
-            {m.check?.checker && m.check.level2 !== "off" ? (m.check.checker.name === m.provider_name
-              ? <span title="No separate model checks the answers: the model that wrote this answer re-read it against its sources."> · self-checked by {m.check.checker.name}</span>
-              : ` · checked by ${m.check.checker.name}`) : ""}
-          </span>
-        )}
       </div>
     </div>
   );
