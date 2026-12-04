@@ -64,14 +64,14 @@ The answer cites the records like documents: their numbers open the **Sources** 
 
 ## The answer check
 
-A second check compares each answer with its sources. Every statement of an answer comes with its own source number, so the check knows exactly which passage each sentence comes from. A statement that may not match is **underlined in yellow** in the answer, with a small **⚠** after its source number. Point at the ⚠ (or tap it) to see what the check found:
+A second check compares each answer with its sources. Every statement of an answer comes with its own source number, so the check knows exactly which passage each sentence comes from. A value or statement that may not match is **underlined in yellow** in the answer. Point at the underlined text (or tap it on a phone, or reach it with Tab and press Enter) to see what the check found about it; each underline has its own box:
 
 - **Value not in the sources** (Level 1): a contact, time, code or other value is not in the passage that statement cites (a value found only in another passage, for example a ticket, does not count); when the source leaves no doubt it shows the right value ("the source says 30 minutes").
 - **Value of another fact** (Level 1 + 2): the value is in the sources, but for something else (the P1 time given for P2, the lockout threshold given as the number of attempts); the right value is shown.
 - **Value of another row** (Level 1 + 2): a cell or a name belongs to another row of the source table (the backup given as primary, the status of the other ticket); the source's value is shown.
 - **Command not as in the sources** (Level 1): a command line is not written as in the source: a flag or argument added, dropped or moved, or a command the source says not to run.
 - **Name not in the sources** (Level 1): a person's name that no document of the customer gives (another customer's contact, for example).
-- **Name not in the cited passage** (Level 1 + 2): the name is in the customer's documentation, but not in the passage the statement cites, and the model did not accept the statement: check that the name belongs there. The model is shown where the customer's documentation writes the name, so the customer's own company name is accepted and nothing is shown.
+- **Name from another document** (Level 1 + 2, a grey dotted underline, not a warning): the name is in another document of the customer, but not in the passage the statement cites, and the model did not accept the statement: check that the name belongs there. A line under the answer counts these names. The model is shown where the customer's documentation writes the name, so the customer's own company name, or a person named for the role the passage gives (the CISO), is accepted and nothing is shown.
 - **Address not in the sources** (Level 1): the answer gave an address no source has; it was removed (*[link removed]*).
 - **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason: for example the statement says the opposite of its passage (*allowed* where it says *forbidden*), drops an *only*, or gives another time. Also (Level 1) a statement from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
@@ -87,7 +87,7 @@ What needs reading rather than matching (a time written another way, a value tha
 Under the answer, one line sums it up:
 
 - **✓ Matches the sources**: everything shown was checked (text, headings, code blocks and table rows), every statement cites a source, and every value and statement was found in the passages it cites.
-- **⚠ N statements may not match the sources: check the marked ones.**
+- **⚠ N statements may not match the sources: check the marked ones.** (names from another document are counted on a line of their own)
 - **Unverified answer**: it cites no source at all (a second line may add *Check not available*: there was nothing to check it against).
 - **A first draft did not match the sources and was written again.** (some customers): the answer shown is the second draft, which passed the check.
 - **Checking against the sources…**: the check is running (a second or two); the answer is already readable.
