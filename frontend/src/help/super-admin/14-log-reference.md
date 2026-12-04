@@ -66,6 +66,7 @@ How Mentis found the passages of one answer, step by step. All times are millise
 | `reranker.read`, `reranker.ms`, `reranker.best` | Passages the reranker read, its time, its three best scores (0-1) |
 | `chosen_by` | `rank` (the best ones) or `mmr` (relevant and different from each other, *variety*) |
 | `chosen` | Passages chosen |
+| `planner` | Whether the search planner ran (since 0.9.19): `mode` (automatic, always, off), `best` (the reranker's best score, null without it), `run` |
 | `more` | The search planner: `rounds`, `searches`, `added` passages, `catalog`, `documents` (pointed at), `ms`, `planner_ms`, `planner` and `model`; `error` when it failed |
 | `completed` | Passages added to give a short document whole |
 | `live` | Records read from integrations, numbered before the documents |

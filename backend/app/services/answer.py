@@ -260,7 +260,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
                                     limit=tset.get("chat_passages") or search_settings.get(db)["chat_passages"], min_score=s.chat_min_score,
                                     variety=variety, trace=trace, on_stage=report) if tenants else []
     greeting = bool(_GREETING.fullmatch(question.strip()))
-    if docs and not greeting:
+    if docs and not greeting and (more is not None or _plan_needed(db, tset, trace)):
         added = more if more is not None else _search_more(db, chat, question, history, docs, tenants, scope_tenant,
                                                            primary, fallback, tset, s, trace, report, variety)
         if added:
@@ -462,6 +462,23 @@ def _missing_links(text: str, citations: list[dict]) -> list[tuple[str, str]]:
         if c.get("kind") == "integration" and c.get("url") and c["url"] not in text and (c["document"], c["url"]) not in out:
             out.append((c["document"], c["url"]))
     return out
+
+# The reranker's best score from which the first search is conclusive (0.9.19): a passage it reads as
+# answering the question. Below it, or without the reranker, "automatic" runs the planner.
+CONCLUSIVE = 0.8
+
+
+def _plan_needed(db: Session, tset: dict, trace: dict) -> bool:
+    """Whether the search planner runs, by the customer's (else the platform's) mode: "always", "off",
+    or "automatic": only when the first search is not conclusive (its reasons go to the trace)."""
+    mode = search_settings.planner_mode(db, tset)
+    rr = (trace or {}).get("reranker") or {}
+    best = (rr.get("best") or [None])[0] if rr.get("state") == "ok" else None
+    run = mode == "always" or (mode == "automatic" and (best is None or best < CONCLUSIVE))
+    if trace is not None:
+        trace["planner"] = {"mode": mode, "best": best, "run": run}
+    return run
+
 
 def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants, scope_tenant, primary, fallback,
                  tset: dict, s, trace: dict, report, variety: str) -> list:

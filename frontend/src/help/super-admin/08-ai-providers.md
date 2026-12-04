@@ -51,7 +51,14 @@ Answers and checks are sent with temperature 0 (repeatable); models that refuse 
 
 ## Search planning
 
-Many questions need two documents that never share their words: *Which EDR does NTR-DC01 have?* needs the asset inventory (NTR-DC01 is a Windows Server 2022) and the FAQ (every Windows server runs Microsoft Defender), which never names the host. After the first search, a model reads the question and the passages found and either says they are enough or writes up to 2 short searches for what is missing; they run like the first search (by meaning and by words, fused by RRF) in the chat's own customers, the new passages are added, and the model reads again, up to **3 rounds** and **8 added passages**.
+Many questions need two documents that never share their words: *Which EDR does NTR-DC01 have?* needs the asset inventory (NTR-DC01 is a Windows Server 2022) and the FAQ (every Windows server runs Microsoft Defender), which never names the host. After the first search, a model reads the question and the passages found and either says they are enough or writes up to 2 short searches for what is missing; they run like the first search (by meaning and by words, fused by RRF) in the chat's own customers, the new passages are added, and the model reads again, up to **3 rounds** and **8 added passages**. The planner reads the start of each passage and the lines that share words with the question (about 600 characters each, 12 passages at most), enough to see what is missing.
+
+**When it runs** (**Search planning**, Super Admin in **Embedding › Search** for the platform; each customer's **LLM** page can choose its own, the Tenant Admin only when allowed to choose the models):
+- **Automatic** (default): only when the first search is not conclusive, that is when the reranker does not rate any passage as answering the question (a score of 0.8 or more), or the reranker is off. Simple questions ("IP of VLX-DC02?") skip it: the planner costs about as much as the answer.
+- **Always**: for every question, as before 0.9.19 (higher cost).
+- **Off**: never; answers from the first search only. Questions that join two documents may then not be answered.
+
+`chat.retrieved` writes the mode, the reranker's best score and whether the planner ran (`planner`).
 
 Two standard techniques keep these searches on target when many documents share their words (test use cases that all mention "Windows" and "EDR", say):
 - **Metadata routing** (called *self-query* or *auto-retrieval* in LangChain and LlamaIndex): the planner also reads the **catalog** of the documents in use (names and section headings, never their text) and may point a search at one document ("EDR Windows server" *in* the SOC FAQ). That search then reads only that document. Clear file names and headings help it choose.
