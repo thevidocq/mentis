@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-
 import type { Role } from "./api/types";
 import { homePath, useAuth } from "./auth/AuthContext";
 import { useCurrentTenant } from "./auth/currentTenant";
-import { AdminShell, PLATFORM_NAV, TENANT_NAV } from "./layouts/AdminShell";
+import { AdminShell, PLATFORM_NAV, tenantNav } from "./layouts/AdminShell";
 import { CustomerSelect } from "./components/CustomerSelect";
 import { guardLeave } from "./components/leaveGuard";
 import { Account } from "./pages/Account";
@@ -67,16 +67,22 @@ function TenantArea() {
     <CustomerSelect tenants={tenants} current={current} recent={recent}
       // Stay in the same section (Users stays Users); only a document or page of the other customer is left.
       // The whole move (customer and page) waits while unsaved work asks first (components/leaveGuard, 0.9.1).
-      onSelect={(id) => guardLeave(() => { select(id); navigate(location.pathname.split("/").slice(0, 3).join("/") || "/tenant/documents"); })} />
+      onSelect={(id) => guardLeave(() => {
+        select(id);
+        const section = location.pathname.split("/").slice(0, 3).join("/") || "/tenant/documents";
+        // The General Knowledge Base has no Integrations page (0.9.11): its Documents instead.
+        const general = tenants.find((t) => t.id === id)?.is_general;
+        navigate(general && section === "/tenant/integrations" ? "/tenant/documents" : section);
+      })} />
   ) : undefined;
   return (
-    <AdminShell eyebrow={tenants.length > 1 ? `Tenant · ${tenants.length}` : "Tenant"} title={current?.name ?? "My customer"} titleControl={switcher} nav={TENANT_NAV}>
+    <AdminShell eyebrow={tenants.length > 1 ? `Tenant · ${tenants.length}` : "Tenant"} title={current?.name ?? "My customer"} titleControl={switcher} nav={tenantNav(current)}>
       <Routes key={current?.id}>
         <Route path="users" element={<Users />} />
         <Route path="settings" element={<TenantSettings />} />
         <Route path="documents" element={<TenantDocuments />} />
         <Route path="documents/preview/:versionId" element={<TenantPreview />} />
-        <Route path="integrations" element={<TenantIntegrations />} />
+        <Route path="integrations" element={current?.is_general ? <Navigate to="../documents" replace /> : <TenantIntegrations />} />
         <Route path="llm" element={<TenantLlm />} />
         <Route path="*" element={<Navigate to="documents" replace />} />
       </Routes>

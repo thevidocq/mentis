@@ -62,7 +62,7 @@ describe("feedback", () => {
 describe("column", () => {
   const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
   it("answers and the question box share one width", () => {
-    expect(css).toMatch(/\.chat-shell \{ --chat-col: 860px; \}/);
+    expect(css).toMatch(/\.chat-shell \{ --chat-col: 910px; \}/); // 860 px before 0.9.11
     expect(css).toMatch(/\.chat-thread \{ max-width: calc\(var\(--chat-col\) \+ 64px\);[^}]*padding: 24px 32px 12px/);
     expect(css).toMatch(/\.composer-wrap \{[^}]*max-width: var\(--chat-col\)/);
     expect(css).toMatch(/\.chat-bottom \{ padding: 8px calc\(32px \+ var\(--gutter, 0px\)\) 14px 32px;/);

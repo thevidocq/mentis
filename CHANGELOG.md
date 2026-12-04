@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.11] - 2026-12-04
+
+### Changed
+- **General Knowledge Base menu without Integrations** (it has none): `tenantNav`; switching to it from Integrations opens its Documents, and its Integrations address redirects there.
+- **Chat 50 px wider** (`--chat-col` 910 px, was 860), the question's bubble up to 75% + 50 px.
+- **Thumbs, copy and the model line under the answer card**, outside it, like Copy and Edit under a question (`.answer-wrap`).
+- **Question box:** the scope chips and Send 10 px higher (bottom padding 18 px, was 8).
+- **Sidebar scrollbar** a little wider (13 px, was 10; elsewhere unchanged).
+- Help (General Knowledge Base), DESIGN.md; release notes in `docs/releases/v0.9.11.md`.
+
 ## [0.9.10] - 2026-12-04
 
 ### Added

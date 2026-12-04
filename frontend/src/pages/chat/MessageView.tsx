@@ -84,6 +84,8 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
     issues[k] ? <CheckFlag key={key} issue={issues[k]} cites={issues[k].wrong_source && issues[k].cites ? issues[k].cites : cites.length ? cites : issues[k].cites ?? []} onPassage={(n) => toggle(n)} /> : null;
 
   return (
+    // Feedback, copy and the model line sit under the card, outside it, as Copy and Edit under a question (0.9.11).
+    <div className="answer-wrap">
     <div className="msg-assistant answer-card">
       <div className="answer-meta">
         {m.tenants.map((t, i) => (
@@ -113,6 +115,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           </div>
         </div>
       )}
+    </div>
       <div className="answer-foot">
         {onFeedback && <>
           <button className={`icon-btn${m.feedback === 1 ? " on" : ""}`} style={{ border: 0 }} aria-label="Helpful" aria-pressed={m.feedback === 1}
