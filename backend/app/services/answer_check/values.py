@@ -115,6 +115,10 @@ _DEFANG = [(re.compile(r"\[\.\]|\(\.\)|\{\.\}|\[dot\]", re.I), "."), (re.compile
            (re.compile(r"\bhxxp", re.I), "http"), (re.compile(r"\[@\]|\[at\]", re.I), "@")]
 
 
+_GLUED_LABEL = re.compile(r"(?i)\b(tel\.?|telefono:?|phone:?|fax\.?|cell\.?|cellulare:?|mob\.?|mobile:?)(?=\+?\d)")
+_GLUED_UNIT = re.compile(r"(?i)(?<=\d)(km|cm|mm|kg|mq|kb|mb|gb|tb)\b")
+
+
 def normalize(text: str) -> str:
     """The text as the model read it (NFKC), with Unicode spaces and dashes made plain and soft
     hyphens or zero-width characters removed, so "085 111 2233" with no-break spaces is a phone."""
@@ -124,7 +128,10 @@ def normalize(text: str) -> str:
     text = _INVISIBLE.sub("", _DASHES.sub("-", _SPACES.sub(" ", text)))
     for rx, plain in _DEFANG:  # defanged indicators ("10[.]0[.]0[.]1", "hxxps://") are the same value
         text = rx.sub(plain, text)
-    return text
+    # A value glued to its label or unit in a document ("Tel.2241022741", "Tel0030-22410 22469",
+    # "3km") is the same value as "Tel. 2241022741" or "3 km" (0.9.17).
+    text = _GLUED_LABEL.sub(r"\1 ", text)
+    return _GLUED_UNIT.sub(r" \1", text)
 
 
 def _not_phone(raw: str) -> bool:

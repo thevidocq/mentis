@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.17] - 2026-12-04
+
+### Fixed
+- **Answer check, level 1**: a value glued to its label or unit in a document is read like the spaced one: "Tel.2241022741", "tel.2241 0 27126", "Tel0030-22410 22469" (tel, fax, cell, mobile, phone, telefono) and "3km", "512GB" (km, cm, mm, kg, mq, KB, MB, GB, TB). Before, the answer's correct value was marked "Value not in the sources".
+- DESIGN.md; tests in `test_release_0_9_17.py`; release notes in `docs/releases/v0.9.17.md`.
+
 ## [0.9.16] - 2026-12-04
 
 ### Fixed
