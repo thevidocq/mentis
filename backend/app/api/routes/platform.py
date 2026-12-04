@@ -114,10 +114,14 @@ def platform_status(db: Session = Depends(get_db), _: User = Depends(super_admin
     rr = reranker.info(search_settings.get(db)["reranker_candidates"])
     if rr.get("enabled"):
         # Optional: when it does not answer, answers keep the hybrid order (slower to be right, never down).
-        services.append({"name": "Reranker", "category": "AI", "state": "ok" if rr.get("reachable") else "degraded",
+        failed, read = reranker.failures(db)
+        detail = (f"{rr.get('model')} · {rr.get('candidates')} passages" if rr.get("reachable")
+                  else "not reachable: answers use the hybrid search order")
+        if failed:  # it answers its health check but refused or timed out on real questions (0.9.21)
+            detail = f"failed on {failed} of {read} questions in the last hour: answers use the hybrid search order (see the api log)"
+        services.append({"name": "Reranker", "category": "AI", "state": "ok" if rr.get("reachable") and not failed else "degraded",
                          "latency_ms": round((time.perf_counter() - rr_t0) * 1000) if rr.get("reachable") else None,
-                         "detail": f"{rr.get('model')} · {rr.get('candidates')} passages" if rr.get("reachable")
-                         else "not reachable: answers use the hybrid search order"})
+                         "detail": detail})
     services.extend(_llm_status(db))
     services.extend(_integration_status(db))
     from app.services import syslog

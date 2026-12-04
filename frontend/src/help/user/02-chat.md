@@ -22,7 +22,7 @@ Mentis does not read every document for every question. It finds the passages th
 
 4. **Looking for what is missing**: an AI model reads the passages found and, when something needed is not there, searches again with the words the passages give, up to 3 times. *Which EDR does NTR-DC01 have?* finds the host in the asset inventory (a Windows Server 2022), then the FAQ that says every Windows server runs Microsoft Defender, which never names NTR-DC01. *Is the customer portal reachable from the internet?* finds the portal (NTR-WEB01, 172.16.30.5), then the firewall rule for 172.16.30.5, which never says "portal". The answer then joins the two and cites both: "NTR-DC01 runs Microsoft Defender, as a Windows server [1, 2]". It can also point a search at the document that should hold the answer, from the list of your customer's documents (names and section headings), and takes one passage per document so different documents are read. The model only chooses what to search, in your customer's documents only; the answer is still written and checked against the sources as usual.
 
-The best passages, 8 unless your Tenant Admin changed it, go to the AI model, which answers only from them, **in the language of your question**. A very short question ("SLA P1?") takes the language of your earlier questions in the chat.
+The best passages, 8 unless your Tenant Admin changed it, go to the AI model, which answers only from them, **in the language of your question**. A very short question ("SLA P1?") takes the language of your earlier questions in the chat; the first question of a new chat ("KRBTGT?"), the language of your questions in your other chats.
 
 Tips:
 

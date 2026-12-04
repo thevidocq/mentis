@@ -73,6 +73,13 @@ def of_question(question: str, earlier: list[str] | None = None) -> str | None:
     return None
 
 
+def of_texts(texts: list[str]) -> str | None:
+    """The language most of these texts are written in, when clear: the user's questions in other
+    chats, else the passages found, for a first question too short to tell ("KRBTGT?", 0.9.21)."""
+    found = detect("\n".join(t for t in texts if t)[:4000]) if any(texts) else None
+    return found[0] if found and found[1] >= QUESTION_CONFIDENCE else None
+
+
 def of_answer(text: str) -> str | None:
     """The answer's language, only when clear (enough words of its own, high probability)."""
     if len(plain(text).split()) < ANSWER_MIN_WORDS:

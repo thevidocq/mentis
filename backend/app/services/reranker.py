@@ -14,6 +14,7 @@ when the service fails or is too slow, the hybrid order is used and the answer g
 
 import logging
 import math
+import time
 from collections.abc import Callable
 
 import httpx
@@ -25,6 +26,10 @@ _log = logging.getLogger("mentis.reranker")
 Reranker = Callable[[str, list[str]], list[float]]
 _override: Reranker | None = None
 MAX_RESPONSE = 1_000_000
+# Sent in batches (0.9.21): Text Embeddings Inference refuses a request with more than 32 texts or a
+# body over 2 MB (413 Payload Too Large) by default, and then every question used the hybrid order.
+BATCH = 32
+TEXT_CHARS = 2000  # the cross-encoder reads ~512 tokens of a passage: more is only a bigger request
 
 
 def set_reranker(fn: Reranker | None) -> None:
@@ -45,22 +50,29 @@ def rerank(question: str, texts: list[str]) -> list[float] | None:
     if _override is not None:
         return list(_override(question, texts))
     s = get_settings()
+    scores: list[float | None] = [None] * len(texts)
+    deadline = time.monotonic() + s.reranker_timeout_seconds  # for all the batches of a question
     try:
         with httpx.Client(timeout=s.reranker_timeout_seconds) as client:
-            r = client.post(f"{s.reranker_url.rstrip('/')}/rerank",
-                            json={"query": question, "texts": texts, "truncate": True, "raw_scores": False})
-        if r.status_code != 200 or len(r.content) > MAX_RESPONSE:
-            _log.warning("reranker answered %s: the hybrid order is used", r.status_code)
-            return None
-        scores = [None] * len(texts)
-        for item in r.json():
-            i, score = int(item["index"]), float(item["score"])
-            if 0 <= i < len(texts) and math.isfinite(score):
-                scores[i] = score
+            for start in range(0, len(texts), BATCH):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    _log.warning("reranker too slow (%s s): the hybrid order is used", s.reranker_timeout_seconds)
+                    return None
+                part = [t[:TEXT_CHARS] for t in texts[start:start + BATCH]]
+                r = client.post(f"{s.reranker_url.rstrip('/')}/rerank", timeout=left,
+                                json={"query": question[:TEXT_CHARS], "texts": part, "truncate": True, "raw_scores": False})
+                if r.status_code != 200 or len(r.content) > MAX_RESPONSE:
+                    _log.warning("reranker answered %s: the hybrid order is used", r.status_code)
+                    return None
+                for item in r.json():
+                    i, score = int(item["index"]), float(item["score"])
+                    if 0 <= i < len(part) and math.isfinite(score):
+                        scores[start + i] = score
         if any(v is None for v in scores):
             _log.warning("reranker returned an incomplete answer: the hybrid order is used")
             return None
-        return scores
+        return scores  # type: ignore[return-value]
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
         _log.warning("reranker not usable (%s): the hybrid order is used", e.__class__.__name__)
         return None
@@ -82,3 +94,20 @@ def info(candidates: int | None = None) -> dict:
                 "candidates": candidates}
     except (httpx.HTTPError, ValueError):
         return {"enabled": True, "reachable": False, "model": None, "candidates": candidates}
+
+
+def failures(db, hours: int = 1) -> tuple[int, int]:
+    """(questions whose reranking failed, questions searched) in the last `hours`, from the
+    chat.retrieved log: a reranker that answers /info but refuses /rerank shows on Service status."""
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from app.models.base import utcnow
+    from app.models import AuditEvent
+
+    rows = db.scalars(select(AuditEvent.detail).where(AuditEvent.action == "chat.retrieved",
+                                                      AuditEvent.ts >= utcnow() - timedelta(hours=hours))
+                      .order_by(AuditEvent.ts.desc()).limit(500)).all()
+    states = [((d or {}).get("reranker") or {}).get("state") for d in rows]
+    return sum(1 for x in states if x == "failed"), sum(1 for x in states if x in ("ok", "failed"))

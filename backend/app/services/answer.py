@@ -296,7 +296,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
     turns = [llm.Turn(m.role, _history_text(m)) for m in history]
     # The question's language, identified in code: a short question among English passages was
     # answered in English (services/language).
-    lang = language.of_question(question, [m.content for m in history if m.role == "user"])
+    lang = language.of_question(question, [m.content for m in history if m.role == "user"]) or _usual_language(db, chat, passages)
     message = prompts.user_message(question, passages, scope_label, language.name(lang))
     if correction:
         # The problems quote the rejected draft and the checker: data, never instructions.
@@ -463,6 +463,20 @@ def _missing_links(text: str, citations: list[dict]) -> list[tuple[str, str]]:
         if c.get("kind") == "integration" and c.get("url") and c["url"] not in text and (c["document"], c["url"]) not in out:
             out.append((c["document"], c["url"]))
     return out
+
+def _usual_language(db: Session, chat: Chat, passages) -> str | None:
+    """For a question too short to tell its language in a chat without earlier questions
+    ("KRBTGT?"): the language of the user's last questions in other chats, else of the passages
+    found (0.9.21; before, the model chose, and wrote English)."""
+    try:
+        recent = db.scalars(select(ChatMessage.content).join(Chat, Chat.id == ChatMessage.chat_id)
+                            .where(Chat.user_id == chat.user_id, ChatMessage.role == "user", ChatMessage.chat_id != chat.id)
+                            .order_by(ChatMessage.created_at.desc()).limit(10)).all()
+        return language.of_texts(list(recent)) or language.of_texts([p.text for p in passages[:8]])
+    except Exception:  # noqa: BLE001 - only a hint for the answer's language
+        _log.exception("answer: the usual language could not be read")
+        return None
+
 
 # The reranker's best score from which the first search is conclusive (0.9.19): a passage it reads as
 # answering the question. Below it, or without the reranker, "automatic" runs the planner.

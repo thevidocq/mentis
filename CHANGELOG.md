@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.21] - 2026-12-04
+
+### Fixed
+- **The reranker works with many passages again.** Its texts go in batches of 32, each cut to 2,000 characters, within one timeout for the question. Text Embeddings Inference refuses more than 32 texts or a 2 MB body (413 Payload Too Large): with 50 passages per answer every question fell back to the search order, and *Automatic* search planning, having no score, ran the planner on every question.
+- **Service status shows a reranker that fails on questions** (Degraded, "failed on N of M questions in the last hour"), not only one that does not answer its health check.
+- **A one-word first question ("KRBTGT?") is answered in the user's language**: the language of the user's questions in other chats, else of the passages found (before, the model chose and wrote English).
+- Help (Service status, Chat), DESIGN.md; tests in `test_release_0_9_21.py`; release notes in `docs/releases/v0.9.21.md`.
+
 ## [0.9.20] - 2026-12-04
 
 ### Fixed
