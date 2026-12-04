@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.9.14] - 2026-12-04
+
+### Changed
+- **Documents bar**: *All* and *Add document* become two square icon buttons of one size (36 px), named on hover: **Download all** (outlined) and **Add document** (the green +), with the same menus. The empty page keeps the labelled Add document button.
+- Help (Documents), DESIGN.md; screenshots `documents-overview.png`, `documents-add-menu.png` and `general-documentation.png` retaken; release notes in `docs/releases/v0.9.14.md`.
+
 ## [0.9.13] - 2026-12-04
 
 ### Added

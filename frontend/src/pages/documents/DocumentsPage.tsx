@@ -197,11 +197,11 @@ export function DocumentsPage({ tenantId, title, scopeName = "this customer", ge
             <h1>{title} {docs && <span className="muted">{docs.length}</span>}</h1>
             <div className="docs-bar-actions">
               {!!docs?.length && (
-                <DownloadMenu label="All" compact title="Download every document in use (ZIP)" onError={(m) => setExportError(m)}
+                <DownloadMenu title="Download all documents in use (ZIP)" onError={(m) => setExportError(m)}
                   paths={{ original: `${base}/export?format=original`, md: `${base}/export?format=md`, json: `${base}/export?format=json` }} />
               )}
               <AddDocumentMenu onUpload={() => guardLeave(() => input.current?.click())} onLink={() => guardLeave(() => setAdding(true))}
-                onWrite={() => guardLeave(() => setPicking(true))} />
+                onWrite={() => guardLeave(() => setPicking(true))} icon />
             </div>
           </>
         )}
