@@ -246,7 +246,7 @@ def _start(db: Session, user: User, chat: Chat, question: str, first: bool, requ
 def _finish(db: Session, user: User, chat: Chat, q: ChatMessage, a: ChatMessage, question: str, first: bool,
             ip: str | None, progress=None):
     """Writes the answer `a` to the question `q`. `progress(stage)` records each step as it starts.
-    Returns (result, run level 2 of the check later?)."""
+    Returns the result."""
     try:
         result = answering.answer(db, chat, question, first, progress=progress)
     except (LLMError, EmbeddingError, VectorIndexError) as e:
@@ -255,18 +255,18 @@ def _finish(db: Session, user: User, chat: Chat, q: ChatMessage, a: ChatMessage,
         log_event(db, "chat.error", kind="system", level="error", actor=user, tenant_id=chat.scope_tenant_id,
                   target=str(chat.id), detail={"error": str(e)[:300]}, commit=False)
 
-    # Answer check: level 1 now; level 2 now ("hide") or after the response ("warn").
+    # Answer check, before the answer is saved and shown (level 2 too since 0.10.2: an answer never changes after).
     try:
-        result, check, later = check_runner.before_save(
+        result, check = check_runner.before_save(
             db, chat, question, first, result,
             lambda problems: answering.answer(db, chat, question, first, correction=problems, live=result.live,
                                              more=result.more),
             progress=progress)
     except (LLMError, EmbeddingError, VectorIndexError):
-        check, later = {"level2": "unavailable", "issues": [], "checker": None}, False
+        check = {"level2": "unavailable", "issues": [], "checker": None}
     except Exception:  # noqa: BLE001 - a broken check must never lose the answer
         _log.exception("answer check failed")
-        check, later = {"level2": "unavailable", "issues": [], "checker": None}, False
+        check = {"level2": "unavailable", "issues": [], "checker": None}
 
     if check is not None and result.status == "ok" and result.blocks:
         # The statements with their sources, for replaying the check after a change (never sent to the browser).
@@ -312,7 +312,7 @@ def _finish(db: Session, user: User, chat: Chat, q: ChatMessage, a: ChatMessage,
     if failed:  # the answer came from the fallback: the first model's failure is an LLM error to see
         log_event(db, "chat.llm_failover", kind="system", level="warning", tenant_id=chat.scope_tenant_id,
                   target=str(chat.id), detail={"answered_by": result.provider_name, "errors": [str(e)[:200] for e in failed]})
-    return result, later
+    return result
 
 
 def _since(t: datetime) -> int:
@@ -340,15 +340,13 @@ def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, reques
         background.add_task(_answer_in_background, user.id, chat.id, q.id, a.id, question, first, ip)
         return Exchange(chat=_summary(db, chat), question=_msg(q), answer=_msg(a))
     try:
-        result, later = _finish(db, user, chat, q, a, question, first, ip)
+        _finish(db, user, chat, q, a, question, first, ip)
     except Exception:
         _log.exception("answer failed")
         _failed(db, user, chat.id, a.id, chat.scope_tenant_id)
         raise
     db.refresh(q)
     db.refresh(a)
-    if later:
-        background.add_task(check_runner.after_save, a.id, chat.id, result)
     return Exchange(chat=_summary(db, chat), question=_msg(q), answer=_msg(a))
 
 
@@ -362,15 +360,13 @@ def _answer_in_background(user_id: uuid.UUID, chat_id: uuid.UUID, q_id: uuid.UUI
         if None in (user, chat, q, a) or a.status != "pending":
             return  # the chat was deleted meanwhile
         try:
-            result, later = _finish(db, user, chat, q, a, question, first, ip, progress=answer_progress.reporter(a_id))
+            _finish(db, user, chat, q, a, question, first, ip, progress=answer_progress.reporter(a_id))
         except Exception:  # noqa: BLE001 - never a pending answer for ever
             _log.exception("answer failed")
             _failed(db, user, chat_id, a_id, chat.scope_tenant_id)
             return
     finally:
         db.close()
-    if later:
-        check_runner.after_save(a_id, chat_id, result)
 
 
 # --- Routes --------------------------------------------------------------------

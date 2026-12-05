@@ -39,8 +39,8 @@ def test_a_documented_name_is_settled_by_level_2(super_admin, fake_llm):
     fake_llm.reply_override = _blocks("For Nordica Trasporti escalate brute force attacks to Mario Rossi, phone 111.")
     ex, msg = _ask(an, t["id"])
     first = ex["answer"]["check"]
-    # While level 2 reads, a soft issue is not shown; level 2 accepted the statement: no issue.
-    assert first["level2"] == "pending" and first["issues"] == []
+    # Level 2 accepted the statement: no issue (checked before the answer is shown since 0.10.2).
+    assert first["level2"] == "ok" and first["issues"] == []
     assert msg["check"]["level2"] == "ok" and msg["check"]["issues"] == [], msg["check"]
     # Level 2 rejects it: the issue stays, marked as a documented name.
     fake_llm.unsupported = [1]
