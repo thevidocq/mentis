@@ -70,6 +70,9 @@ class Answer:
     question: str | None = None  # for the answer check: values the user gives are premises, not facts to find
     retrieval: dict | None = None  # how the passages were found (retrieval.search_tenants trace): the chat.retrieved log
     more: list | None = None  # passages the search planner added (not stored): a rewrite reuses them
+    # Every passage the model read as a Sources entry (not stored): a statement that cites the wrong
+    # passage gets the right one added to its Sources, also when the answer cited it nowhere (0.10.1).
+    all_citations: dict[int, dict] = field(default_factory=dict)
 
 
 GUIDE_START = "I answer questions about"  # the reply to a greeting (shown as a guide, not as "not found")
@@ -159,25 +162,25 @@ def _cited(answer_text: str, passages) -> tuple[str, list[dict]]:
     answer_text = re.sub(r"\[(\d{1,3}(?:\s*,\s*\d{1,3})+)\](?!\()",
                          lambda m: "".join(f"[{n.strip()}]" for n in m.group(1).split(",")), answer_text)
     text = re.sub(r"\[(\d{1,3})\](?!\()", keep, answer_text)
-    citations = []
-    for n in order:
-        p = passages[n - 1]
-        if getattr(p, "source", "document") == "integration":
-            citations.append({
-                "n": n, "kind": "integration", "tenant": p.tenant_name, "tenant_id": str(p.tenant_id), "is_general": False,
-                "document": p.document_name, "version": None, "page": p.page_label, "heading": None,
-                "integration": p.integration_name, "product": p.product, "record": p.record_id, "record_kind": p.record_kind,
-                "url": p.url, "links": dict(p.links or {}), "text": _shown(p.text),
-            })
-            continue
-        citations.append({
-            "n": n, "tenant": GENERAL_NAME if p.is_general else p.tenant_name, "tenant_id": str(p.tenant_id), "is_general": p.is_general,
-            "document": p.document_name, "version": p.version, "page": p.page_label, "heading": p.heading,
-            "document_id": str(p.document_id) if getattr(p, "document_id", None) else None,
-            "version_id": str(p.version_id) if getattr(p, "version_id", None) else None,
-            "text": _shown(p.text),
-        })
-    return text, citations
+    return text, [citation(n, passages[n - 1]) for n in order]
+
+
+def citation(n: int, p) -> dict:
+    """Passage n as the answer's Sources show it."""
+    if getattr(p, "source", "document") == "integration":
+        return {
+            "n": n, "kind": "integration", "tenant": p.tenant_name, "tenant_id": str(p.tenant_id), "is_general": False,
+            "document": p.document_name, "version": None, "page": p.page_label, "heading": None,
+            "integration": p.integration_name, "product": p.product, "record": p.record_id, "record_kind": p.record_kind,
+            "url": p.url, "links": dict(p.links or {}), "text": _shown(p.text),
+        }
+    return {
+        "n": n, "tenant": GENERAL_NAME if p.is_general else p.tenant_name, "tenant_id": str(p.tenant_id), "is_general": p.is_general,
+        "document": p.document_name, "version": p.version, "page": p.page_label, "heading": p.heading,
+        "document_id": str(p.document_id) if getattr(p, "document_id", None) else None,
+        "version_id": str(p.version_id) if getattr(p, "version_id", None) else None,
+        "text": _shown(p.text),
+    }
 
 
 def checked_text(text: str, document: str | None, heading: str | None, version: int | None = None) -> str:
@@ -360,6 +363,7 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         passage_texts={i: checked_text(p.text, getattr(p, "document_name", None), getattr(p, "heading", None),
                                         getattr(p, "version", None)) for i, p in enumerate(passages, start=1)}, used=used,
         general_passages={i for i, p in enumerate(passages, start=1) if getattr(p, "is_general", False)},
+        all_citations={i: citation(i, p) for i, p in enumerate(passages, start=1)},
         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
         passages=len(passages), searched=[str(t) for t in dict.fromkeys(p.tenant_id for p in passages)],
         read_documents=[str(d) for d in dict.fromkeys(getattr(p, "document_id", None) for p in passages) if d],

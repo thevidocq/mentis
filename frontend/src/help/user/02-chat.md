@@ -76,7 +76,7 @@ A second check compares each answer with its sources. Every statement of an answ
 - **Not supported by the sources**: a model re-read the answer and the passage (Level 2), with its reason: for example the statement says the opposite of its passage (*allowed* where it says *forbidden*), drops an *only*, or gives another time. Also (Level 1) a statement from the General Knowledge Base while the customer's own documentation covers the same thing (check the customer's procedure: it wins).
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
 - **Written in another language** (Level 1, a line under the answer): the answer is not in the language of your question. It says nothing about the facts; ask again, or ask for the answer in your language.
-- **Wrong source cited** (Level 1 + 2): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it.
+- **Wrong source cited** (Level 1, 2 or both): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it (added to the Sources when the answer did not cite it).
 
 Customer names and the *General Knowledge Base* show in *italics* in answers: they say where a fact comes from and are never checked as values.
 

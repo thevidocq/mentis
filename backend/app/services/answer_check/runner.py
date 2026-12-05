@@ -72,6 +72,14 @@ def _run_level2(cfg: dict | None, result) -> tuple[list[dict], str, object]:
         return [], "unavailable", None
 
 
+def add_sources(citations: list[dict], issues: list[dict], every: dict[int, dict]) -> list[dict]:
+    """The passages a wrong citation points to that the answer cited nowhere (0.10.1): added to its
+    Sources, so "Open passage" opens the passage that states it."""
+    have = {int(c["n"]) for c in citations if isinstance(c, dict) and c.get("n") is not None}
+    want = sorted({n for i in issues if i.get("wrong_source") for n in i.get("cites") or [] if n not in have and n in every})
+    return [every[n] for n in want]
+
+
 def _unchecked(verdict) -> dict:
     """Statements of a very long answer the checker never saw: shown, never reported as matching."""
     n = getattr(verdict, "unchecked", 0)
@@ -335,6 +343,9 @@ def after_save(message_id: uuid.UUID, chat_id: uuid.UUID, result) -> None:
                  "issues": answer_check.merge(answer_check.settle(msg.check.get("issues") or [], l2, verdict), l2),
                  **_unchecked(verdict)}
         msg.check = check
+        added = add_sources(msg.citations or [], check["issues"], getattr(result, "all_citations", None) or {})
+        if added:
+            msg.citations = [*(msg.citations or []), *added]
         db.commit()
         _log_check(db, chat, check, cfg, verdict, "warn")
     except Exception:  # noqa: BLE001 - a failed check must never break the chat
