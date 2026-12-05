@@ -52,7 +52,7 @@ def test_not_found_is_the_models_own_sentence(super_admin, fake_llm):
 
 def test_not_found_with_a_value_or_too_long_falls_back_to_the_standard_text():
     assert answer_mod._own_not_found("x" * (answer_mod.NOT_FOUND_CHARS + 1)) == ""
-    assert answer_mod._own_not_found("First line.\nSecond line.") == ""
+    assert answer_mod._own_not_found("One.\nTwo.\nThree.\nFour.") == ""  # 3 lines at most since 0.10.6
     assert answer_mod._own_not_found("  ") == ""
     assert answer_mod._own_not_found(" The documentation does not say. ") == "The documentation does not say."
 
