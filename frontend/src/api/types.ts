@@ -194,7 +194,7 @@ export interface ChatMessage {
 }
 
 /** The steps of an answer being written, in order (backend: services/answer_progress). */
-export type Progress = "queued" | "integrations" | "search" | "rerank" | "more" | "write" | "check" | "rewrite";
+export type Progress = "queued" | "integrations" | "search" | "rerank" | "more" | "write" | "gaps" | "check" | "rewrite";
 
 /** Answer check: level 1 (values in the sources) and level 2 (a model checks each statement). */
 export interface CheckIssue {

@@ -172,6 +172,7 @@ export function progressText(progress: Progress | null | undefined, scope: strin
     case "rerank": return "Reading the best passages…";
     case "more": return "Looking for what is missing…";
     case "write": return "Writing the answer…";
+    case "gaps": return "Searching for what the answer says is missing…";
     case "check": return "Checking the answer against the sources…";
     case "rewrite": return "Writing the answer again…";
     default: return `Searching the documentation of ${scope}…`;

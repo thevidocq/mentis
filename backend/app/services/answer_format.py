@@ -500,6 +500,12 @@ def recite(blocks: list[Block], at: str, cite: list[int]) -> list[int] | None:
     return None
 
 
+def missing(blocks: list[Block]) -> list[str]:
+    """The sentences saying what the documentation does not cover ("missing"), in answer order."""
+    return [s.text for b in blocks if b.type in ("paragraph", "heading", "item") for s in b.sentences
+            if s.missing and s.text.strip()]
+
+
 def cited_order(text: str) -> list[int]:
     """The passage numbers a rendered answer cites, in order of first use (as its Sources list them)."""
     return list(dict.fromkeys(int(n) for n in _CITE.findall(text or "")))
