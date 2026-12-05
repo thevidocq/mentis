@@ -12,8 +12,6 @@ import { ShareDialog } from "./ShareDialog";
 import { SourcesPanel } from "./Sources";
 import "./chat.css";
 
-// Polling of a pending answer check: 90 x 1.5 s outlasts the 120 s after which the server reports it unavailable.
-const MAX_TRIES = 90;
 // Polling of an answer being written: every 1.5 s for up to 16 min (the server ends an answer still
 // pending after 15 min as interrupted).
 const ANSWER_TRIES = 640;
@@ -103,34 +101,6 @@ export function ChatPage() {
   }, [chatId]);
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); onScroll(); }, [chat?.messages.length, pending, onScroll]);
-
-  // An answer whose check (level 2) is still running: ask again until it is done (about 1-3 s).
-  const checking = !!chat?.messages.some((m) => m.check?.level2 === "pending");
-  useEffect(() => {
-    if (!checking || !chat) return;
-    const id = chat.id;
-    let tries = 0;
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      timer = setTimeout(() => {
-        chatApi.get(id).then((fresh) => {
-          if (stop || shown.current !== id) return;
-          const now = new Map(fresh.messages.map((m) => [m.id, m]));
-          // The check, and the text and Sources when it corrected a source (0.10.1).
-          setChat((c) => (c && c.id === id ? { ...c, messages: c.messages.map((m) => {
-            const f = now.get(m.id);
-            if (!f) return m;
-            return f.check?.recited?.length ? { ...m, check: f.check, content: f.content, citations: f.citations } : { ...m, check: f.check };
-          }) } : c));
-          if (fresh.messages.some((m) => m.check?.level2 === "pending") && ++tries < MAX_TRIES) tick();
-        }).catch(() => { if (!stop && ++tries < MAX_TRIES) tick(); });
-      }, 1500);
-    };
-    tick();
-    return () => { stop = true; clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checking, chat?.id]);
 
   // An answer being written in the background: ask for it until it is done, showing each step.
   const writing = chat?.messages.find((m) => m.status === "pending")?.id;

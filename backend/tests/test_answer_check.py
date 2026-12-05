@@ -114,12 +114,13 @@ def _mode(sa, tenant_id, mode, checker=None):
     assert r.status_code == 200, r.text
 
 
-def test_warn_mode_shows_the_answer_then_adds_the_check(super_admin, fake_llm):
+def test_warn_mode_shows_the_answer_with_its_check(super_admin, fake_llm):
+    # 0.10.2: checked before it is shown (it was shown first, "pending", and the check added later).
     _provider(super_admin)
     alfa, _ = _setup(super_admin)
     an = _analyst(super_admin)
     ex, msg = _ask(an, alfa["id"])
-    assert ex["answer"]["check"]["level2"] == "pending" and ex["answer"]["check"]["issues"] == []
+    assert ex["answer"]["check"]["level2"] == "ok" and ex["answer"]["check"]["issues"] == []
     assert msg["check"]["level2"] == "ok" and msg["check"]["issues"] == []
     assert msg["check"]["checker"] == {"name": "Claude", "model": "claude-haiku-5-5"}  # no checker: the answering model
     req = fake_llm.check_requests[-1]["body"]

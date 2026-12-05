@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { ChatMessage, Citation, Progress } from "../../api/types";
 import { Icon } from "../../components/Icon";
+import { modelName } from "../../components/modelName";
 import { useCurrentTenant } from "../../auth/currentTenant";
 import { Markdown, placedMarks } from "../../components/Markdown";
 import { CheckMark, CheckNotes, checkMarks, markedIssues } from "./CheckNotes";
@@ -137,11 +138,11 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
       {m.provider_name && (
         <div className="answer-model-line">
           <span className="muted small answer-model" title={m.model ?? ""}>
-            {m.provider_name}
+            {modelName(m.model, m.provider_name)}
             {m.latency_ms != null && <span title="Time to answer: search, reading and writing"> · {seconds(m.latency_ms)}</span>}
-            {m.check?.checker && m.check.level2 !== "off" ? (m.check.checker.name === m.provider_name
-              ? <span title="No separate model checks the answers: the model that wrote this answer re-read it against its sources."> · self-checked by {m.check.checker.name}</span>
-              : ` · checked by ${m.check.checker.name}`) : ""}
+            {m.check?.checker && m.check.level2 !== "off" ? (m.check.checker.model === m.model
+              ? <span title="No separate model checks the answers: the model that wrote this answer re-read it against its sources."> · self-checked by {modelName(m.check.checker.model, m.check.checker.name)}</span>
+              : ` · checked by ${modelName(m.check.checker.model, m.check.checker.name)}`) : ""}
           </span>
         </div>
       )}

@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-05
+
+### Changed
+- **An answer is shown only when its check is done, also in "warn" mode.** Level 2 ran after the answer was shown, so a source it corrected (0.10.1) or a warning it added changed an answer a User may already have copied or shared. It now runs before the answer is saved, like in "hide" mode but without rewriting or hiding: the wait shows *Checking the answer against the sources…*, and the answer appears with its sources and warnings final (`runner.before_save`). The check after the response (`runner.after_save`) and the chat's polling for it are removed.
+- **The chat names the model that wrote and checked an answer**, read from the model id ("claude-sonnet-5-5" → "Claude Sonnet 5.5", `components/modelName.ts`), not the AI provider entry's name, a label that may not match its model: an entry named "Claude Haiku" set to Sonnet 5.5 showed "Claude Haiku". "Self-checked" now compares the models, not the names.
+- Help (Chat, LLM, AI providers), DESIGN.md; tests in `modelName.test.ts`, `test_answer_check.py`; release notes in `docs/releases/v0.10.2.md`.
+
 ## [0.10.1] - 2026-12-05
 
 ### Fixed

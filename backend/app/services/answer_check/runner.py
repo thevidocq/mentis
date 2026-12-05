@@ -3,13 +3,11 @@ mode) and after it (level 2 in "warn" mode, as a background task)."""
 
 import logging
 import re
-import uuid
 from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
-from app.models import Chat, ChatMessage, Tenant
+from app.models import Chat, Tenant
 from app.services import all_customers, answer_check, answer_format, llm
 from app.services.answer_check import values
 from app.services.llm_config import checker_for
@@ -281,11 +279,11 @@ def _with_documents(names: list[str], result) -> list[str]:
 
 def before_save(db: Session, chat: Chat, question: str, first: bool, result, regenerate: Callable[[str], object],
                 progress=None):
-    """Returns (result to save, check, run level 2 later?). Only answers with status ok are checked.
+    """Returns (result to save, check). Only answers with status ok are checked.
     `progress(stage)`: records "check" and "rewrite" as they start (services/answer_progress)."""
     report = progress or (lambda _stage: None)
     if result.status != "ok":
-        return result, None, False
+        return result, None
     # Every customer's name is a label wherever it appears ("la documentazione di Customer #2 non..."),
     # also in an answer that cites only the General Knowledge Base: never a value to check.
     names = _customer_names(db)
@@ -298,9 +296,18 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     if mode == "off":
         check = {"level2": "off", "issues": l1, "checker": None}
         _log_check(db, chat, check, None, None, mode, commit=False)
-        return result, check, False
+        return result, check
     if mode == "warn":
-        return result, {"level2": "pending", "issues": l1, "checker": _checker_ref(cfg)}, True
+        # Checked before it is shown (0.10.2): the answer a User reads, copies or shares never changes
+        # afterwards (a source corrected, a warning added). The User waits for the check meanwhile.
+        l2, state, verdict = _run_level2(cfg, result)
+        l1, l2, recited = recite(db, chat, result, l1, l2)
+        issues = answer_check.merge(answer_check.settle(l1, l2, verdict), l2)
+        result.citations = [*result.citations, *add_sources(result.citations, issues, getattr(result, "all_citations", None) or {})]
+        check = {"level2": state, "issues": issues, "checker": _checker_ref(cfg), **_unchecked(verdict),
+                 **({"recited": recited} if recited else {})}
+        _log_check(db, chat, check, cfg, verdict, mode, commit=False)
+        return result, check
 
     # "hide": check now; a failing answer is written again once, then hidden. Statements the checker
     # could not read (a very long answer) count as a failure, and so does a checker that is not
@@ -309,7 +316,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     l1, l2, recited = recite(db, chat, result, l1, l2)
     if state == "unavailable" and not l1:
         # Nothing wrong found, but nothing verified either: hidden as unchecked (never fails open).
-        return (*_hide(db, chat, tenant, result, l1, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
+        return _hide(db, chat, tenant, result, l1, cfg, verdict, mode, state, UNCHECKED_TEXT)
     # Level 1 found problems (no citations, a wrong value): written again with them, whatever the checker.
     issues = answer_check.merge(answer_check.settle(l1, l2, verdict), l2) + _too_long(verdict)
     if issues:
@@ -328,20 +335,20 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
             l1b, l2b, recited = recite(db, chat, second, l1b, l2b)
             if state == "unavailable":
                 text = HIDDEN_TEXT if l1b else UNCHECKED_TEXT
-                return (*_hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, text), False)
+                return _hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, text)
             issues_b = answer_check.merge(answer_check.settle(l1b, l2b, verdict), l2b) + _too_long(verdict)
             if not issues_b:
                 check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), "rewritten": True, **_unchecked(verdict),
                          **({"recited": recited} if recited else {})}
                 _log_check(db, chat, check, cfg, verdict, mode, commit=False)
-                return second, check, False
+                return second, check
             issues = issues_b
             result = second
-        return (*_hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, HIDDEN_TEXT), False)
+        return _hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, HIDDEN_TEXT)
     check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), **_unchecked(verdict),
              **({"recited": recited} if recited else {})}
     _log_check(db, chat, check, cfg, verdict, mode, commit=False)
-    return result, check, False
+    return result, check
 
 
 def _hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, text):
@@ -355,50 +362,3 @@ def _hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, text):
              "checker": _checker_ref(cfg), "hidden": True, "hidden_answer": hidden}
     _log_check(db, chat, check, cfg, verdict, mode, commit=False)
     return result, check
-
-
-def after_save(message_id: uuid.UUID, chat_id: uuid.UUID, result) -> None:
-    """Level 2 of an answer already shown ("warn"): runs after the response, in its own session."""
-    db = next(get_db())
-    try:
-        msg, chat = db.get(ChatMessage, message_id), db.get(Chat, chat_id)
-        if msg is None or chat is None or not msg.check:
-            return
-        cfg = _checker(db, _tenant(db, chat), result.used, chat)
-        content = msg.content
-        db.rollback()  # no transaction is held while the checker runs (it may take minutes)
-        l2, state, verdict = _run_level2(cfg, result)
-        # Read the message again, locked: it may have been removed meanwhile (a source deleted). Its
-        # current check is the base; a removed answer keeps no issue quoting its old text.
-        msg = db.get(ChatMessage, message_id, with_for_update=True, populate_existing=True)
-        if msg is None or not msg.check or msg.check.get("redacted") or msg.content != content:
-            db.rollback()
-            return
-        l1 = msg.check.get("issues") or []
-        rendered = result.content
-        recited = []
-        if msg.content.startswith(rendered):
-            # The answer as stored = its blocks rendered + what was added after the check (live links, notes).
-            l1, l2, recited = recite(db, chat, result, l1, l2)
-        check = {**msg.check, "level2": state,
-                 "issues": answer_check.merge(answer_check.settle(l1, l2, verdict), l2),
-                 **_unchecked(verdict)}
-        if recited:
-            msg.content = result.content + msg.content[len(rendered):]
-            msg.citations = result.citations
-            check = {**check, "recited": recited, "blocks": answer_format.dump(result.blocks)}
-        msg.check = check
-        added = add_sources(msg.citations or [], check["issues"], getattr(result, "all_citations", None) or {})
-        if added:
-            msg.citations = [*(msg.citations or []), *added]
-        db.commit()
-        _log_check(db, chat, check, cfg, verdict, "warn")
-    except Exception:  # noqa: BLE001 - a failed check must never break the chat
-        _log.exception("answer check failed")
-        db.rollback()
-        msg = db.get(ChatMessage, message_id, with_for_update=True, populate_existing=True)
-        if msg is not None and msg.check and not msg.check.get("redacted"):
-            msg.check = {**msg.check, "level2": "unavailable"}
-            db.commit()
-    finally:
-        db.close()
