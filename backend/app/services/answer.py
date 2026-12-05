@@ -313,19 +313,32 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         return reply, used, latency, answer_format.parse(reply.text)
 
     reply, used, latency, reply_data = draft(passages)
-    # What the draft says the documentation does not cover is searched for once more before it is
-    # shown (0.10.3): the first search may have missed the passage that has it (a procedure names
-    # "the infrastructure on-call", the contacts document names who). New passages: written again.
-    gaps = [] if correction or reply_data is None or reply_data.blocks is None else answer_format.missing(reply_data.blocks)
-    found = _search_gaps(db, tenants, gaps, passages, s, variety, trace, report) if gaps and tenants and not greeting else []
-    if found:
+    # What a draft says the documentation does not cover is searched for before the answer is shown
+    # (0.10.3): the first search may have missed the passage that has it (a procedure names "the
+    # infrastructure on-call", the contacts document names who). New passages: written again. Since
+    # 0.10.4 at most two rounds (a draft written again may name a new gap; a gap searched once is never
+    # searched again), and none when the Search planning mode is "off" (no search beyond the first).
+    gap_search = (not correction and bool(tenants) and not greeting
+                  and search_settings.planner_mode(db, tset) != "off")
+    searched: set[str] = set()
+    tokens_in, tokens_out, took = 0, 0, 0
+    for _ in range(GAP_ROUNDS if gap_search else 0):
+        gaps = [] if reply_data is None or reply_data.blocks is None else [
+            g for g in answer_format.missing(reply_data.blocks) if _gap_key(g) not in searched]
+        if not gaps:
+            break
+        searched |= {_gap_key(g) for g in gaps[:GAP_SEARCHES]}
+        found = _search_gaps(db, tenants, gaps, passages, s, variety, trace, report)
+        if not found:
+            break
         passages = [*passages, *found]
         added = [*added, *found]  # a rewrite of the check (hide mode) reads them too
-        first_tokens = (reply.input_tokens or 0, reply.output_tokens or 0, latency)
+        tokens_in, tokens_out, took = tokens_in + (reply.input_tokens or 0), tokens_out + (reply.output_tokens or 0), took + latency
         reply, used, latency, reply_data = draft(passages)
-        reply.input_tokens = (reply.input_tokens or 0) + first_tokens[0]
-        reply.output_tokens = (reply.output_tokens or 0) + first_tokens[1]
-        latency += first_tokens[2]
+    if took:  # every draft is paid for and waited for: counted on the answer
+        reply.input_tokens = (reply.input_tokens or 0) + tokens_in
+        reply.output_tokens = (reply.output_tokens or 0) + tokens_out
+        latency += took
     allowed = _allowed_links(live.passages)
     sources = [p.text for p in passages]
 
@@ -553,7 +566,8 @@ def _search_more(db: Session, chat: Chat, question: str, history, docs, tenants,
     return plan.added
 
 
-GAP_SEARCHES = 3      # sentences on what is not documented searched for, per answer
+GAP_ROUNDS = 2        # rounds of gap search (search, then write again), per answer
+GAP_SEARCHES = 3      # sentences on what is not documented searched for, per round
 GAP_PER_SEARCH = 3    # new passages kept per search, from different documents
 GAP_MAX_ADDED = 6     # new passages in all
 
@@ -577,11 +591,16 @@ def _search_gaps(db: Session, tenants, gaps: list[str], passages: list, s, varie
             have.add(p.chunk_id)
             docs_taken.add(p.version_id)
             found.append(p)
-    if trace is not None:
-        trace["gaps"] = {"searches": min(len(gaps), GAP_SEARCHES), "added": len(found),
-                         "ms": int((time.monotonic() - started) * 1000)}
+    if trace is not None:  # one entry per round
+        trace.setdefault("gaps", []).append({"searches": min(len(gaps), GAP_SEARCHES), "added": len(found),
+                                             "ms": int((time.monotonic() - started) * 1000)})
     _log.info("gap search: %d sentence(s) on what is missing, %d passage(s) added", min(len(gaps), GAP_SEARCHES), len(found))
     return found
+
+
+def _gap_key(sentence: str) -> str:
+    """A gap as searched: case and spacing do not make it a new one."""
+    return " ".join(sentence.lower().split())
 
 
 def _context_text(history: list[ChatMessage]) -> str:
