@@ -179,7 +179,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  status: "ok" | "not_found" | "error" | "pending"; // pending: being written (see progress)
+  status: "ok" | "not_found" | "declined" | "error" | "pending"; // pending: being written (see progress); declined: the model refused (0.10.5)
   citations: Citation[];
   followups: string[];
   tenants: string[];

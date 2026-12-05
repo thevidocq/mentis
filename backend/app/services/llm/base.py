@@ -13,6 +13,14 @@ class LLMError(RuntimeError):
         self.public = public
 
 
+class LLMRefusal(LLMError):
+    """The model declined to answer (the provider says so: Anthropic "refusal", OpenAI "content_filter").
+    Not a failure of the provider: no other model is tried, and the User is told it was declined (0.10.5)."""
+
+    def __init__(self, message: str):
+        super().__init__(message, retryable=False, public=False)
+
+
 @dataclass
 class Turn:
     role: str  # user | assistant

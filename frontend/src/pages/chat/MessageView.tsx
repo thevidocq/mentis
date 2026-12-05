@@ -115,8 +115,9 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
           </Fragment>
         ))}
         {m.status === "not_found" && !m.guide && <span className="answer-flag">Not found</span>}
+        {m.status === "declined" && <span className="answer-flag">Declined</span>}
       </div>
-      <div className={m.status === "not_found" && !m.guide ? "answer not-found" : "answer"}>
+      <div className={(m.status === "not_found" && !m.guide) || m.status === "declined" ? "answer not-found" : "answer"}>
         <Markdown source={m.content} cite={cite} marks={marks} flag={flag} mark={mark} links={recordUrls(m.citations)} names={names} />
       </div>
       {m.citations.length > 0 && (

@@ -9,7 +9,7 @@ import httpx
 from app.core import crypto
 from app.models import LlmProvider
 from app.services.llm import adapters
-from app.services.llm.base import LLMError, LLMReply, Turn, status_error
+from app.services.llm.base import LLMError, LLMRefusal, LLMReply, Turn, status_error
 
 _log = logging.getLogger("mentis.llm")
 
@@ -67,6 +67,10 @@ def call_provider(cfg: dict, system: str, turns: list[Turn], timeout: float = 12
     except ValueError:
         raise LLMError(f"{cfg['name']} returned non-JSON") from None
     reply = adapters.parse(cfg["kind"], data)
+    if reply.stop in adapters.REFUSED:
+        # Declined, with or without a start of text: the model's choice, not a failure (0.10.5).
+        _log.warning("%s (%s) declined to answer (stop: %s)", cfg["name"], cfg["model"], reply.stop)
+        raise LLMRefusal(f"{cfg['name']} declined to answer (stop: {reply.stop})")
     if not reply.text.strip():
         # Say why: a token limit used up before any text (reasoning models), a refusal, or nothing.
         why = f"stop: {reply.stop}" if reply.stop else "no stop reason"
@@ -200,6 +204,8 @@ def call_with_failover(primary: dict | None, fallback: dict | None, system: str,
             reply = call_provider(cfg, system, turns)
             # The models that failed before this one, for the logs (the answer still came).
             return reply, {**cfg, "_failed": [f for f in errors]} if errors else cfg, round((time.perf_counter() - t0) * 1000)
+        except LLMRefusal:
+            raise  # the model's choice: another model is not asked, and the caller says it was declined
         except LLMError as e:
             _log.warning("LLM %s failed: %s", cfg["name"], e)
             errors.append(str(e))

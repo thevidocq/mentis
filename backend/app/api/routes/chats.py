@@ -42,7 +42,7 @@ from app.services import (
 from app.services import answer as answering
 from app.services.answer_check import runner as check_runner
 from app.services.embeddings import EmbeddingError
-from app.services.llm import LLMError
+from app.services.llm import LLMError, LLMRefusal
 from app.services.logs import log_event
 from app.services.public_errors import public_message
 from app.services.vector_index import VectorIndexError
@@ -243,12 +243,22 @@ def _start(db: Session, user: User, chat: Chat, question: str, first: bool, requ
     return q, a, question
 
 
+DECLINED = ("The AI model declined to answer this request. Ask about the documentation in your own words; "
+            "requests to bypass its rules or to obtain credentials are declined.")
+
+
 def _finish(db: Session, user: User, chat: Chat, q: ChatMessage, a: ChatMessage, question: str, first: bool,
             ip: str | None, progress=None):
     """Writes the answer `a` to the question `q`. `progress(stage)` records each step as it starts.
     Returns the result."""
     try:
         result = answering.answer(db, chat, question, first, progress=progress)
+    except LLMRefusal as e:
+        # The model declined (a request to get round its rules, for credentials...): said as such, not as
+        # a broken provider; a security event, so admins see who tried (0.10.5).
+        result = answering.Answer(status="declined", content=DECLINED)
+        log_event(db, "chat.declined", kind="audit", level="warning", actor=user, tenant_id=chat.scope_tenant_id,
+                  target=str(chat.id), detail={"reason": str(e)[:200]}, commit=False)
     except (LLMError, EmbeddingError, VectorIndexError) as e:
         # The user gets a plain message; the details (addresses, provider replies) go to the logs only.
         result = answering.Answer(status="error", content=f"The answer could not be generated: {public_message(e)}")
