@@ -221,6 +221,8 @@ export interface AnswerCheck {
   checker: { name: string; model: string } | null;
   hidden?: boolean;
   rewritten?: boolean;     // hide mode: a first draft failed the check and was written again
+  // Sources the check corrected (0.10.1): the statement was right, its citation wrong or missing.
+  recited?: { at: string; text: string; was: number[]; now: number[] }[];
 }
 
 export interface ChatSummary {

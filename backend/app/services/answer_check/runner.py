@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import Chat, ChatMessage, Tenant
-from app.services import all_customers, answer_check, llm
+from app.services import all_customers, answer_check, answer_format, llm
 from app.services.answer_check import values
 from app.services.llm_config import checker_for
 from app.services.logs import log_event
@@ -70,6 +70,36 @@ def _run_level2(cfg: dict | None, result) -> tuple[list[dict], str, object]:
     except Exception:  # noqa: BLE001 - a broken check must never break the chat
         _log.exception("answer check (level 2) failed")
         return [], "unavailable", None
+
+
+def recite(db: Session, chat: Chat, result, l1: list[dict], l2: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """Statements level 2 found in another passage of the answer (answer_check.level2, `moved`) get
+    those sources: the answer's blocks, text, Sources and statements are rebuilt, level 1 runs again on
+    them (a value now in its cited passage is no longer flagged) and those level-2 issues are dropped.
+    Returns level 1's issues, the remaining level-2 issues, and what changed ({at, text, was, now}),
+    kept with the check and shown under the answer: a source corrected is said, never silent (0.10.1).
+    An answer without blocks cannot be rebuilt: its issues stay ("Wrong source cited")."""
+    blocks = getattr(result, "blocks", None)
+    moved = [i for i in l2 if i.get("moved")]
+    if not moved or not blocks:
+        return l1, l2, []
+    done = []
+    for i in moved:
+        was = answer_format.recite(blocks, i.get("at", ""), i["cites"])
+        if was is not None:
+            done.append((i, was))
+    if not done:
+        return l1, l2, []
+    result.content = answer_format.render(blocks)
+    have = {int(c["n"]): c for c in result.citations or [] if isinstance(c, dict) and c.get("n") is not None}
+    every = getattr(result, "all_citations", None) or {}
+    result.citations = [have.get(n) or every[n] for n in answer_format.cited_order(result.content) if n in have or n in every]
+    result.units = answer_check.units.from_blocks(blocks)
+    l1 = documented_names(db, chat, result, question_values(result, _run_level1(result)))
+    gone = {id(i) for i, _ in done}
+    recited = [{"at": i["at"], "text": (i.get("statement") or i["text"])[:300], "was": was, "now": i["cites"]} for i, was in done]
+    _log.info("answer check: %d source(s) corrected by level 2", len(recited))
+    return l1, [i for i in l2 if id(i) not in gone], recited
 
 
 def add_sources(citations: list[dict], issues: list[dict], every: dict[int, dict]) -> list[dict]:
@@ -140,6 +170,7 @@ def _log_check(db: Session, chat: Chat, check: dict, cfg: dict | None, verdict, 
                       "soft": sum(1 for i in check["issues"] if i.get("soft")),
                       "documented_names": sum(1 for i in check["issues"] if i.get("documented")),
                       "from_question": sum(1 for i in check["issues"] if i.get("from_question")),
+                      "recited": check.get("recited", []),
                       "rewritten": bool(check.get("rewritten")), "unchecked": check.get("unchecked", 0),
                       "hidden": check.get("hidden", False), "provider": cfg["name"] if cfg and verdict else None,
                       "provider_id": cfg.get("id") if cfg and verdict else None,
@@ -275,6 +306,7 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
     # could not read (a very long answer) count as a failure, and so does a checker that is not
     # available: hide mode shows only checked answers, it never fails open.
     l2, state, verdict = _run_level2(cfg, result)
+    l1, l2, recited = recite(db, chat, result, l1, l2)
     if state == "unavailable" and not l1:
         # Nothing wrong found, but nothing verified either: hidden as unchecked (never fails open).
         return (*_hide(db, chat, tenant, result, l1, cfg, verdict, mode, state, UNCHECKED_TEXT), False)
@@ -293,18 +325,21 @@ def before_save(db: Session, chat: Chat, question: str, first: bool, result, reg
         if second is not None and second.status == "ok":
             l1b = documented_names(db, chat, second, question_values(second, _run_level1(second)))
             l2b, state, verdict = _run_level2(cfg, second)
+            l1b, l2b, recited = recite(db, chat, second, l1b, l2b)
             if state == "unavailable":
                 text = HIDDEN_TEXT if l1b else UNCHECKED_TEXT
                 return (*_hide(db, chat, tenant, second, l1b, cfg, verdict, mode, state, text), False)
             issues_b = answer_check.merge(answer_check.settle(l1b, l2b, verdict), l2b) + _too_long(verdict)
             if not issues_b:
-                check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), "rewritten": True, **_unchecked(verdict)}
+                check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), "rewritten": True, **_unchecked(verdict),
+                         **({"recited": recited} if recited else {})}
                 _log_check(db, chat, check, cfg, verdict, mode, commit=False)
                 return second, check, False
             issues = issues_b
             result = second
         return (*_hide(db, chat, tenant, result, issues, cfg, verdict, mode, state, HIDDEN_TEXT), False)
-    check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), **_unchecked(verdict)}
+    check = {"level2": state, "issues": [], "checker": _checker_ref(cfg), **_unchecked(verdict),
+             **({"recited": recited} if recited else {})}
     _log_check(db, chat, check, cfg, verdict, mode, commit=False)
     return result, check, False
 
@@ -339,9 +374,19 @@ def after_save(message_id: uuid.UUID, chat_id: uuid.UUID, result) -> None:
         if msg is None or not msg.check or msg.check.get("redacted") or msg.content != content:
             db.rollback()
             return
+        l1 = msg.check.get("issues") or []
+        rendered = result.content
+        recited = []
+        if msg.content.startswith(rendered):
+            # The answer as stored = its blocks rendered + what was added after the check (live links, notes).
+            l1, l2, recited = recite(db, chat, result, l1, l2)
         check = {**msg.check, "level2": state,
-                 "issues": answer_check.merge(answer_check.settle(msg.check.get("issues") or [], l2, verdict), l2),
+                 "issues": answer_check.merge(answer_check.settle(l1, l2, verdict), l2),
                  **_unchecked(verdict)}
+        if recited:
+            msg.content = result.content + msg.content[len(rendered):]
+            msg.citations = result.citations
+            check = {**check, "recited": recited, "blocks": answer_format.dump(result.blocks)}
         msg.check = check
         added = add_sources(msg.citations or [], check["issues"], getattr(result, "all_citations", None) or {})
         if added:

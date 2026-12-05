@@ -77,6 +77,7 @@ A second check compares each answer with its sources. Every statement of an answ
 - **No source cited** (Level 1): the statement cites no passage, so nothing could verify it.
 - **Written in another language** (Level 1, a line under the answer): the answer is not in the language of your question. It says nothing about the facts; ask again, or ask for the answer in your language.
 - **Wrong source cited** (Level 1, 2 or both): the statement is right, but its number points to the wrong passage; **Open passage** opens the one that has it (added to the Sources when the answer did not cite it).
+- **Source corrected by the check** (a grey line under the answer): a statement was right but cited the wrong passage, or none; the check found the passage that states it and the answer now cites it. The line says which statement and what it cited before. While the check runs, the number may change on its own.
 
 Customer names and the *General Knowledge Base* show in *italics* in answers: they say where a fact comes from and are never checked as values.
 

@@ -319,12 +319,12 @@ def settle(l1: list[dict], l2: list[dict], verdict) -> list[dict]:
 def _level2_issue(u, reason, moved: list[int] | None = None) -> dict:
     at = {"at": u.at} if u.at else {}
     if moved:
-        # Its facts are in another passage the answer was written from: a wrong citation, not an
-        # invented fact; `cites` is where they are (runner.add_sources puts it in the Sources).
+        # Its facts are in another passage the answer was written from: a wrong or missing citation,
+        # not an invented fact. `moved`: the runner gives the statement those sources (runner.recite)
+        # and drops the issue; where it cannot (an answer without blocks), it shows as a wrong source.
         where = ", ".join(map(str, moved))
-        at = {**at, "wrong_source": True, "cites": moved,
-              "reason": f"the cited source does not say this; passage {where} of this answer does"}
-        reason = at.pop("reason")
+        at = {**at, "wrong_source": True, "moved": True, "cites": moved, "was": list(u.cites)}
+        reason = f"the cited source does not say this; passage {where} of this answer does"
     if u.block == "row":
         # Without a place (an answer in Markdown), a row is marked on its first cell, inside the row the
         # User sees ("Role: ..." is not in the text); with one, the whole row (0.10.0).
