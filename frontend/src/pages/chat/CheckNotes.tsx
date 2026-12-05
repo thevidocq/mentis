@@ -92,7 +92,10 @@ export function CheckMark({ issue, cites, children, onPassage }: { issue: CheckI
       {open && pos && createPortal(
         <span className="check-pop" ref={pop} role="dialog" aria-label={title(issue)}
           style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width, right: "auto" }}
-          onMouseEnter={enter} onMouseLeave={leave}>
+          onMouseEnter={enter} onMouseLeave={leave}
+          // Drawn over the page but still inside the mark for React: its clicks and keys must not reach
+          // the mark, which would open it again ("Open passage" left the box over the passage).
+          onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <span className="check-pop-title">{levelText(issue.level)} · {title(issue)}</span>
           <span>{detail(issue)}</span>
           {n.length > 0 && onPassage && (

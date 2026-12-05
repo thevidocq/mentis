@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Fixed
 - **A right statement under the wrong citation is no longer reported as invented.** Level 2 judged a statement only against the passage it cites: "VLX-FS02 is a Tier 2 file server in Piacenza" citing the data-breach policy was "not supported by the sources", although the asset inventory, given to the model with the other passages, states it. A statement level 2 rejects is now read once more against every other passage of the answer (`judge.relocate`); when they state it, the issue is **Wrong source cited** with the right passage (`wrong_source`, `cites`), and that passage is added to the answer's Sources when the answer cited it nowhere (`runner.add_sources`). One more checker call, only for answers with rejected statements; when it fails, the first verdict stands.
+- **"Open passage" in a finding's box left the box open over the passage** (0.10.0: the box is drawn over the page, but its click still reached the underline, which opened it again). Test in `checkmark.test.tsx`.
 - Help (Chat, AI providers), DESIGN.md; tests in `test_release_0_10_1.py`; release notes in `docs/releases/v0.10.1.md`.
 
 ## [0.10.0] - 2026-12-05
