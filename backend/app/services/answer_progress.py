@@ -22,7 +22,7 @@ from app.models import ChatMessage
 _log = logging.getLogger("mentis.answer")
 
 # The steps, in order. Shown to the User (frontend: chat/MessageView PROGRESS).
-STAGES = ("queued", "integrations", "search", "rerank", "more", "write", "check", "rewrite")
+STAGES = ("queued", "integrations", "search", "rerank", "more", "write", "gaps", "check", "rewrite")
 STALE = timedelta(minutes=15)  # an answer still pending after this was interrupted (a restart)
 INTERRUPTED = "The answer was interrupted (Mentis was restarted). Ask the question again."
 

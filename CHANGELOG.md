@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-05
+
+### Added
+- **Gap search: what a draft says is not documented is searched for before the answer is shown.** In the test of 0.10.2 the answer to "who do I warn if VLX-FS01 is encrypted" said 3 times out of 3 (Sonnet 5.5) that the documentation does not name the infrastructure on-call, or who approves isolating a Tier 2 server: both are documented (contacts, escalation matrix), but the first search found only the ransomware procedure, scored high, and the *automatic* planner did not run. The draft's sentences marked "missing" are now searched once each, as written, in the chat's customers (`answer._search_gaps`, `answer_format.missing`: up to 3 searches, 6 new passages, no model call); when new passages come, the answer is written again once with them; otherwise the draft stands and its "not documented" is true. New step in the chat: *Searching for what the answer says is missing…* (`progress` "gaps"); `chat.retrieved` writes `gaps`. It catches gaps the model declares, not steps it omits silently.
+- Help (Chat, Log reference), DESIGN.md; tests in `test_release_0_10_3.py`; release notes in `docs/releases/v0.10.3.md`.
+
 ## [0.10.2] - 2026-12-05
 
 ### Changed
