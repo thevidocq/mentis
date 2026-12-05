@@ -9,11 +9,11 @@ import { TenantPassages } from "../../components/PassagesField";
 
 type CheckMode = "warn" | "hide" | "off";
 export type PlannerMode = "automatic" | "always" | "off";
-/** Search planning (0.9.19): when the planner runs. */
+/** Search planning (0.9.19): when the planner runs; since 0.10.4 "off" also turns off the gap search. */
 export const PLANNER_MODES: [PlannerMode, string, string][] = [
-  ["automatic", "Automatic", "Runs further searches only when the first search is not conclusive."],
-  ["always", "Always", "Runs further searches for every question (higher cost)."],
-  ["off", "Off", "Answers from the first search only (lowest cost; questions joining two documents may not be answered)."],
+  ["automatic", "Automatic", "Runs further searches only when the first search is not conclusive, and searches for what a draft says is not documented."],
+  ["always", "Always", "Runs further searches for every question (higher cost), and searches for what a draft says is not documented."],
+  ["off", "Off", "Answers from the first search only (lowest cost; questions joining two documents may not be answered, and \"not documented\" is not searched for)."],
 ];
 const modeName = (m?: PlannerMode | null) => PLANNER_MODES.find(([k]) => k === m)?.[1] ?? "Automatic";
 interface Choice {

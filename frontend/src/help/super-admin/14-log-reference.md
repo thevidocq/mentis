@@ -68,7 +68,7 @@ How Mentis found the passages of one answer, step by step. All times are millise
 | `chosen` | Passages chosen |
 | `planner` | Whether the search planner ran (since 0.9.19): `mode` (automatic, always, off), `best` (the reranker's best score, null without it), `run` |
 | `more` | The search planner: `rounds`, `searches`, `added` passages, `catalog`, `documents` (pointed at), `ms`, `planner_ms`, `planner` and `model`; `error` when it failed |
-| `gaps` | The gap search (since 0.10.3): the draft said the documentation lacks something; `searches` (one per such sentence, at most 3), `added` passages (the answer was written again when more than 0), `ms` |
+| `gaps` | The gap search (since 0.10.3): the draft said the documentation lacks something. One entry per round (at most 2 since 0.10.4): `searches` (one per such sentence not searched before, at most 3), `added` passages (the answer was written again when more than 0), `ms` |
 | `completed` | Passages added to give a short document whole |
 | `live` | Records read from integrations, numbered before the documents |
 | `passages` | Passages given to the model |

@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-05
+
+### Changed
+- **Gap search: a second round, and off with Search planning "off".** In the stress test of 0.10.3 the first gap search found the on-call (Andrea Lombardi), but the answer written again said who approves isolating a Tier 2 server is not documented, and the gap search ran only once. Now a draft written again that names a new gap gets a second round (`answer.GAP_ROUNDS` = 2); a gap already searched is never searched again (case and spacing ignored); a round that finds nothing ends them. With **Search planning** set to *Off* no gap search runs: that mode means no search beyond the first (it ran before). `chat.retrieved.gaps` is now one entry per round. The Search planning choices say so.
+- **Sidebar scrollbars are a little narrower** (11 px instead of 13 px in Chrome, Edge and Safari), the same in every sidebar (menu, chat list); Firefox keeps its own width.
+- Help (Chat, LLM, Embedding, Log reference), DESIGN.md; tests in `test_release_0_10_4.py`; release notes in `docs/releases/v0.10.4.md`.
+
 ## [0.10.3] - 2026-12-05
 
 ### Added
