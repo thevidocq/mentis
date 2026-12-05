@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-05
+
+### Fixed
+- **A right statement with a wrong or missing citation is corrected, not reported as invented.** Level 2 judged a statement only against the passages it cites: "VLX-FS02 is a Tier 2 file server in Piacenza", with no citation, was checked against the answer's only source (the data-breach policy) and reported as "not supported", although the asset inventory, read by the model, states it. A statement level 2 rejects is now read once more against every other passage the answer was written from (`judge.relocate`); when they state it, the answer itself is corrected (`runner.recite`, `answer_format.recite`): the statement cites them, the text and Sources are rebuilt, level 1 runs again, and the issue is dropped. The correction is never silent: a line under the answer says which statement now cites which passage and what it cited before, and it is kept with the check and in the log (`chat.checked`, `recited`). Answers without blocks cannot be rebuilt: there the issue shows as **Wrong source cited** with the right passage, added to the Sources (`runner.add_sources`). One more checker call, only for answers with rejected statements; when it fails, the first verdict stands. In "warn" mode the chat takes the corrected text and Sources when the check ends.
+- **A sentence saying what the documentation does not cover no longer carries facts.** It needs no citation (answer rule 4), so a fact written in it ("VLX-FS02 is a Tier 2 file server, but the documentation does not say which personal data it holds") lost its source. The answer prompt now puts the fact in a statement of its own, with its citation.
+- **"Open passage" in a finding's box left the box open over the passage** (0.10.0: the box is drawn over the page, but its click still reached the underline, which opened it again). Test in `checkmark.test.tsx`.
+- Help (Chat, AI providers), DESIGN.md; tests in `test_release_0_10_1.py`, `checkmark.test.tsx`; release notes in `docs/releases/v0.10.1.md`.
+
 ## [0.10.0] - 2026-12-05
 
 ### Changed

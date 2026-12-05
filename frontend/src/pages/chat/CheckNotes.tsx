@@ -11,6 +11,8 @@ const levelText = (lv: number[]) => (lv.length > 1 ? "Level 1 + 2" : `Level ${lv
 /** The checker's reason as a sentence: "not in the passage" -> "Not in the passage." */
 const reasonText = (r: string) => { const t = r.trim(); return t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? "" : ".") : ""; };
 
+const nums = (ns: number[]) => ns.map((n) => `[${n}]`).join(" ");
+
 function title(i: CheckIssue): string {
   if (i.kind === "value") {
     if (i.elsewhere) return "Value of another fact";
@@ -92,7 +94,10 @@ export function CheckMark({ issue, cites, children, onPassage }: { issue: CheckI
       {open && pos && createPortal(
         <span className="check-pop" ref={pop} role="dialog" aria-label={title(issue)}
           style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width, right: "auto" }}
-          onMouseEnter={enter} onMouseLeave={leave}>
+          onMouseEnter={enter} onMouseLeave={leave}
+          // Drawn over the page but still inside the mark for React: its clicks and keys must not reach
+          // the mark, which would open it again ("Open passage" left the box over the passage).
+          onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <span className="check-pop-title">{levelText(issue.level)} · {title(issue)}</span>
           <span>{detail(issue)}</span>
           {n.length > 0 && onPassage && (
@@ -148,6 +153,10 @@ export function CheckNotes({ check, placed }: { check?: AnswerCheck | null; plac
       )}
       {loose.map((i, k) => (
         <Line key={k} level={levelText(i.level)}>{title(i)}: “{i.text.length > 90 ? `${i.text.slice(0, 88)}…` : i.text}”. {detail(i)}</Line>
+      ))}
+      {(check.recited ?? []).map((r, k) => (
+        <div key={`r${k}`} className="check-line muted"><Icon name="refresh" size={13} />
+          <span>Source corrected by the check: “{r.text.length > 70 ? `${r.text.slice(0, 68)}…` : r.text}” now cites {nums(r.now)} (was {r.was.length ? nums(r.was) : "no source"}).</span></div>
       ))}
       {check.rewritten && (
         <div className="check-line muted"><Icon name="refresh" size={13} /><span>A first draft did not match the sources and was written again.</span></div>

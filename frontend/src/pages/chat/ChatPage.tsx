@@ -116,8 +116,13 @@ export function ChatPage() {
       timer = setTimeout(() => {
         chatApi.get(id).then((fresh) => {
           if (stop || shown.current !== id) return;
-          const checks = new Map(fresh.messages.map((m) => [m.id, m.check]));
-          setChat((c) => (c && c.id === id ? { ...c, messages: c.messages.map((m) => (checks.has(m.id) ? { ...m, check: checks.get(m.id) } : m)) } : c));
+          const now = new Map(fresh.messages.map((m) => [m.id, m]));
+          // The check, and the text and Sources when it corrected a source (0.10.1).
+          setChat((c) => (c && c.id === id ? { ...c, messages: c.messages.map((m) => {
+            const f = now.get(m.id);
+            if (!f) return m;
+            return f.check?.recited?.length ? { ...m, check: f.check, content: f.content, citations: f.citations } : { ...m, check: f.check };
+          }) } : c));
           if (fresh.messages.some((m) => m.check?.level2 === "pending") && ++tries < MAX_TRIES) tick();
         }).catch(() => { if (!stop && ++tries < MAX_TRIES) tick(); });
       }, 1500);

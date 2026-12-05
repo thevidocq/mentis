@@ -22,11 +22,14 @@ Issues: {"level": [1] | [2] | [1, 2], "kind": "value" | "statement" | "uncited" 
 "level2" is "ok" only when the checker read at least one statement ("unavailable" otherwise).
 """
 
+import logging
 import re
 
 from app.services.answer_check import judge as judge_mod
 from app.services.answer_check import structure, values
 from app.services.answer_check import units as units_mod
+
+_log = logging.getLogger("mentis.answer_check")
 
 MODES = ("warn", "hide", "off")
 DEFAULT_MODE = "warn"
@@ -287,7 +290,18 @@ def level2(cfg: dict, content: str, passages: dict[int, str], names: list[str] |
     units = units if units is not None else units_mod.split(content)
     verdict = judge_mod.judge(cfg, units, passages, blank=names_blank([], names), context=context, question=question)
     verdict.statements = {units[i].text or units[i].raw for i in verdict.judged}
-    return [_level2_issue(units[v["unit"]], v["reason"]) for v in verdict.unsupported], verdict
+    moved: dict[int, list[int]] = {}
+    if verdict.unsupported:
+        # Right, under the wrong number (0.10.1)? Read against the answer's other passages; a checker
+        # that fails here leaves the statements "not supported", as level 2 found them.
+        try:
+            moved, tin, tout = judge_mod.relocate(cfg, units, [v["unit"] for v in verdict.unsupported], passages,
+                                                  context=context, question=question)
+            verdict.input_tokens += tin
+            verdict.output_tokens += tout
+        except Exception:  # noqa: BLE001 - the first verdict stands
+            _log.warning("answer check: relocating rejected statements failed", exc_info=True)
+    return [_level2_issue(units[v["unit"]], v["reason"], moved.get(v["unit"])) for v in verdict.unsupported], verdict
 
 
 def settle(l1: list[dict], l2: list[dict], verdict) -> list[dict]:
@@ -302,8 +316,15 @@ def settle(l1: list[dict], l2: list[dict], verdict) -> list[dict]:
             or (i.get("statement") or i["text"]) not in read]
 
 
-def _level2_issue(u, reason) -> dict:
+def _level2_issue(u, reason, moved: list[int] | None = None) -> dict:
     at = {"at": u.at} if u.at else {}
+    if moved:
+        # Its facts are in another passage the answer was written from: a wrong or missing citation,
+        # not an invented fact. `moved`: the runner gives the statement those sources (runner.recite)
+        # and drops the issue; where it cannot (an answer without blocks), it shows as a wrong source.
+        where = ", ".join(map(str, moved))
+        at = {**at, "wrong_source": True, "moved": True, "cites": moved, "was": list(u.cites)}
+        reason = f"the cited source does not say this; passage {where} of this answer does"
     if u.block == "row":
         # Without a place (an answer in Markdown), a row is marked on its first cell, inside the row the
         # User sees ("Role: ..." is not in the text); with one, the whole row (0.10.0).

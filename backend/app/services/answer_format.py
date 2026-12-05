@@ -469,6 +469,42 @@ def render_spans(blocks: list[Block]) -> tuple[str, dict[str, tuple[int, int]]]:
     return text, {k: (a - lead, e - lead) for k, (a, e) in spans.items() if 0 <= a - lead <= e - lead <= len(text)}
 
 
+# --- A source corrected by the check (0.10.1) -------------------------------------------------
+
+_AT = re.compile(r"b(\d+)(?:s(\d+)|r(\d+))?")
+
+
+def recite(blocks: list[Block], at: str, cite: list[int]) -> list[int] | None:
+    """Gives the statement at `at` (answer_check Unit.at: "b3s1" a sentence, "b2r0" a table row, "b4"
+    a code block) the sources `cite`; its old ones, or None when `at` names no such statement (a
+    table header has no sources of its own). A sentence that said what is not documented and now
+    cites its fact is no longer marked "missing"."""
+    m = _AT.fullmatch(at or "")
+    if not m or not cite:
+        return None
+    k = int(m.group(1))
+    if k >= len(blocks):
+        return None
+    b = blocks[k]
+    if m.group(2) is not None and b.type in ("paragraph", "heading", "item") and int(m.group(2)) < len(b.sentences):
+        s = b.sentences[int(m.group(2))]
+        old, s.cite, s.missing = s.cite, list(cite), False
+        return old
+    if m.group(3) is not None and b.type == "table" and int(m.group(3)) < len(b.rows):
+        r = b.rows[int(m.group(3))]
+        old, r.cite = r.cite, list(cite)
+        return old
+    if m.group(2) is None and m.group(3) is None and b.type == "code":
+        old, b.cite = b.cite, list(cite)
+        return old
+    return None
+
+
+def cited_order(text: str) -> list[int]:
+    """The passage numbers a rendered answer cites, in order of first use (as its Sources list them)."""
+    return list(dict.fromkeys(int(n) for n in _CITE.findall(text or "")))
+
+
 # --- Kept with the answer's check, for replaying it later (answer_check.replay) -----------------
 
 def dump(blocks: list[Block]) -> list[dict]:
