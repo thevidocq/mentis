@@ -87,6 +87,8 @@ def _stop(value) -> str | None:
 
 # Stop reasons that mean the answer was cut by the token limit, per API family.
 CUT = {"max_tokens", "length", "max_output_tokens"}
+# Stop reasons that mean the model declined to answer (0.10.5).
+REFUSED = {"refusal", "content_filter"}
 
 
 def parse(kind: str, data: dict) -> LLMReply:

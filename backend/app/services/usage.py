@@ -55,7 +55,8 @@ def usage(db: Session, since: datetime, until: datetime, tenant_ids: set[uuid.UU
         r["questions"] += 1
         status = d.get("status")
         if not check:
-            r["answered" if status == "ok" else "not_found" if status == "not_found" else "errors"] += 1
+            # A declined question (0.10.5) was not answered, and no provider failed: counted with "not found".
+            r["answered" if status == "ok" else "not_found" if status in ("not_found", "declined") else "errors"] += 1
         r["input_tokens"] += d.get("input_tokens") or 0
         r["output_tokens"] += d.get("output_tokens") or 0
         if d.get("latency_ms"):

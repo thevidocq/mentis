@@ -24,6 +24,8 @@ class FakeLLM:
         # list per round, then for none.
         self.planner_requests: list[dict] = []
         self.planner_searches: list[list[str]] = []
+        # Answers declined by the model (0.10.5): the provider's refusal, in its own format.
+        self.refuse = False
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -88,6 +90,11 @@ class FakeLLM:
         self.requests.append(record)
         if request.url.host in self.fail:
             return httpx.Response(self.fail[request.url.host], text='{"error": "boom"}')
+        if self.refuse:
+            if request.url.path.endswith("/v1/messages"):
+                return httpx.Response(200, json={"content": [], "stop_reason": "refusal", "usage": {"input_tokens": 100, "output_tokens": 0}})
+            return httpx.Response(200, json={"choices": [{"message": {"content": ""}, "finish_reason": "content_filter"}],
+                                             "usage": {"prompt_tokens": 100, "completion_tokens": 0}})
         return self._reply(request, self.answer_for(body))
 
     def _reply(self, request: httpx.Request, text: str) -> httpx.Response:

@@ -220,6 +220,16 @@ _GREETING = re.compile(r"(?i)(?:hi|hello|hey|ciao|salve|buongiorno|buonasera|goo
                        r"thanks?|thank you|grazie|ok|okay)(?:[ ,]+(?:there|all|everyone|a tutti|mentis|again|buongiorno))?[ !.?]*")
 
 
+NOT_FOUND_CHARS = 400  # a model's "not found" statement longer than this is not shown as it is
+
+
+def _own_not_found(text: str) -> str:
+    """The model's "not found" statement, when it can be shown as it is (one short paragraph). Its values
+    and citations were already taken off upstream (`answer`): an empty text stays empty."""
+    t = text.strip()
+    return t if t and len(t) <= NOT_FOUND_CHARS and "\n" not in t else ""
+
+
 def not_found_text(scope_label: str) -> str:
     target = "the customers' documentation" if scope_label in ("All customers", "All my customers") else f"the documentation of {scope_label}"
     return f"Not found in {target}. No document in use covers this question."
@@ -380,9 +390,10 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         names.append(GENERAL_NAME)
     return Answer(
         status="not_found" if is_not_found else "ok",
-        # Not found: always the standard text naming the documentation searched (a model's own
-        # sentence would not say whose documentation, and could word it as a fact).
-        content=not_found_text(scope_label) if is_not_found else text,
+        # Not found: the model's own sentence, in the question's language (0.10.5; always the English
+        # standard text before), when it is one short statement with no value and no citation (a value
+        # would be unchecked); else the standard text. Whose documentation: the answer's customer label.
+        content=(_own_not_found(text) or not_found_text(scope_label)) if is_not_found else text,
         citations=[] if is_not_found else citations,
         followups=[] if is_not_found else followups,
         tenants=names or [scope_label],
