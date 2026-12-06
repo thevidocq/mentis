@@ -305,9 +305,8 @@ tr.clickable:hover td { background: var(--raised); }
 /* Scrollbars in the theme's colors, thin, everywhere (not the system's grey bar). Firefox reads
    scrollbar-width/-color; Chrome, Edge and Safari the ::-webkit-scrollbar rules. */
 * { scrollbar-width: thin; scrollbar-color: var(--muted) var(--raised); } /* thumb on a visible track (0.8.6) */
-.sidebar, .sidebar * { scrollbar-width: auto; } /* Firefox: the sidebars' bar a little wider than "thin" (0.9.11; Firefox has no width in pixels) */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-.sidebar::-webkit-scrollbar, .sidebar ::-webkit-scrollbar { width: 11px; } /* every sidebar's bar alike: a little wider than the rest, narrower than 13px of 0.9.11 (0.10.4) */
+.sidebar::-webkit-scrollbar, .sidebar ::-webkit-scrollbar { width: 9px; } /* every sidebar's bar alike: 9px (11px in 0.10.4, 13px in 0.9.11); Firefox uses "thin" as everywhere else (0.10.6) */
 ::-webkit-scrollbar-track { background: var(--raised); border-radius: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text); background-clip: padding-box; }
