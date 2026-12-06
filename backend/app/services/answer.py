@@ -13,6 +13,7 @@ from app.models import Chat, ChatMessage, Tenant, User
 from app.services import (
     access,
     all_customers,
+    api_keys,
     answer_check,
     answer_format,
     chat_visibility,
@@ -94,6 +95,9 @@ def scope_tenants(db: Session, chat: Chat) -> tuple[list[Tenant], str, Tenant | 
     if owner is None:
         return [], "Unknown customer", None
     visible = [t for t in access.tenants(db, owner) if t.status != "disabled"]
+    keyed = api_keys.chat_tenant_ids(db, chat)
+    if keyed is not None:  # asked through an API key: only the key's customers (since 0.11.0)
+        visible = [t for t in visible if t.id in keyed]
     general = next((t for t in visible if t.is_global), None)
     if chat.scope_tenant_id is None:
         customers = [t for t in visible if not t.is_global]
@@ -121,7 +125,7 @@ def _history(db: Session, chat: Chat) -> list[ChatMessage]:
                       .order_by(ChatMessage.created_at.desc(), ChatMessage.role).limit(HISTORY_TURNS * 2)).all()
     rows = list(reversed(rows))
     # Answers that used a customer no longer assigned to the user never go back to the LLM.
-    vis = chat_visibility.Visibility(db, db.get(User, chat.user_id))
+    vis = chat_visibility.Visibility(db, db.get(User, chat.user_id), only=api_keys.chat_tenant_ids(db, chat))
     turns: list[ChatMessage] = []
     for q, a in zip(rows, rows[1:], strict=False):
         if q.role == "user" and a.role == "assistant" and a.status not in ("error", "pending") and not vis.hidden(chat, a):

@@ -26,6 +26,7 @@ import { SmtpSettings } from "./pages/platform/SmtpSettings";
 import { Tenants } from "./pages/platform/Tenants";
 import { Users } from "./pages/Users";
 import { PlatformIntegrations } from "./pages/integrations/PlatformIntegrations";
+import { ApiKeys } from "./pages/apikeys/ApiKeys";
 import { TenantIntegrations } from "./pages/integrations/TenantIntegrations";
 import { TenantLlm } from "./pages/tenant/TenantLlm";
 import { TenantSettings } from "./pages/tenant/TenantSettings";
@@ -52,6 +53,7 @@ function PlatformArea() {
         <Route path="usage" element={<Usage />} />
         <Route path="retention" element={<RetentionSettings />} />
         <Route path="logs" element={<Logs />} />
+        <Route path="api-keys" element={<ApiKeys />} />
         <Route path="configuration" element={<Configuration />} />
         <Route path="*" element={<Navigate to="tenants" replace />} />
       </Routes>
@@ -84,6 +86,7 @@ function TenantArea() {
         <Route path="documents/preview/:versionId" element={<TenantPreview />} />
         <Route path="integrations" element={current?.is_general ? <Navigate to="../documents" replace /> : <TenantIntegrations />} />
         <Route path="llm" element={<TenantLlm />} />
+        <Route path="api-keys" element={<ApiKeys />} />
         <Route path="*" element={<Navigate to="documents" replace />} />
       </Routes>
     </AdminShell>

@@ -55,6 +55,9 @@ def _is_general(db: Session, tenant_id: uuid.UUID) -> bool:
     return gkb is not None and gkb.id == tenant_id
 
 
+is_general = _is_general  # public name, for services/api_keys
+
+
 def sees(db: Session, user: User, tenant_id: uuid.UUID | None) -> bool:
     """Read access: the user's customers, and the General Knowledge Base for everyone."""
     if tenant_id is None or user.role not in CONTENT_ROLES:

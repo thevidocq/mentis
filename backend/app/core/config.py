@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     chat_rate_per_minute: int = 30
     lookup_rate_per_minute: int = 20
     export_rate_per_minute: int = 10
+    api_rate_per_minute: int = 120  # calls per API key per minute (since 0.11.0)
 
     # Login lockout.
     max_failed_logins: int = 5

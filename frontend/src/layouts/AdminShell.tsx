@@ -80,6 +80,7 @@ export const PLATFORM_NAV: NavItem[] = [
   { to: "/admin/retention", label: "Retention", icon: "clock" },
   { to: "/admin/status", label: "Service status", icon: "pulse" },
   { to: "/admin/logs", label: "Logs", icon: "list" },
+  { to: "/admin/api-keys", label: "API keys", icon: "key" },
   { to: "/admin/configuration", label: "Backup and configuration", icon: "archive" },
 ];
 
@@ -89,6 +90,7 @@ export const TENANT_NAV: NavItem[] = [
   { to: "/tenant/llm", label: "LLM", icon: "brain" },
   { to: "/tenant/users", label: "Users", icon: "users" },
   { to: "/tenant/settings", label: "Settings", icon: "sliders" },
+  { to: "/tenant/api-keys", label: "API keys", icon: "key" },
   { to: "/chat", label: "Chat", icon: "chat" },
 ];
 

@@ -28,7 +28,8 @@ from app.api.deps import client_ip, require_roles
 from app.api.schemas import name_type
 from app.core.db import get_db
 from app.core.ratelimit import user_rate_limit
-from app.models import Chat, ChatMessage, ChatShare, Role, Tenant, User
+from app.core import via_key
+from app.models import ApiKey, Chat, ChatMessage, ChatShare, Role, Tenant, User
 from app.models.base import utcnow
 from app.services import (
     access,
@@ -191,7 +192,8 @@ def _msg(m: ChatMessage, hidden: bool | str | None = False) -> MessageOut:
 
 def _own_chat(db: Session, user: User, chat_id: uuid.UUID) -> Chat:
     chat = db.get(Chat, chat_id)
-    if chat is None or chat.user_id != user.id:
+    # A chat asked through an API key is read through the API only (since 0.11.0).
+    if chat is None or chat.user_id != user.id or chat.api_key_id is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Chat not found.")
     return chat
 
@@ -215,10 +217,12 @@ def _scope_usable(db: Session, chat: Chat, user: User) -> bool:
     return t is not None and t.status != "disabled" and access.sees(db, user, t.id)
 
 
-def _start(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request) -> tuple[ChatMessage, ChatMessage, str]:
+def _start(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request,
+           rate_id: str | None = None) -> tuple[ChatMessage, ChatMessage, str]:
     """Saves the question and an empty answer (status "pending") at once: the answer is then written
-    by _finish, in this request or in the background (see services/answer_progress)."""
-    user_rate_limit(request, user.id, "chat")
+    by _finish, in this request or in the background (see services/answer_progress).
+    `rate_id`: whose chat limit counts (an API key has its own, not its creator's)."""
+    user_rate_limit(request, rate_id or user.id, "chat")
     question = question.replace("\x00", "").strip()
     if not question:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Write a question.")
@@ -342,8 +346,8 @@ def _failed(db: Session, user: User, chat_id: uuid.UUID, message_id: uuid.UUID, 
 
 
 def _ask(db: Session, user: User, chat: Chat, question: str, first: bool, request: Request,
-         background: BackgroundTasks, respond_async: bool = False) -> Exchange:
-    q, a, question = _start(db, user, chat, question, first, request)
+         background: BackgroundTasks, respond_async: bool = False, rate_id: str | None = None) -> Exchange:
+    q, a, question = _start(db, user, chat, question, first, request, rate_id)
     ip = client_ip(request)
     if respond_async:
         # HTTP 202: the question and the pending answer now; the answer is written in the background.
@@ -369,6 +373,9 @@ def _answer_in_background(user_id: uuid.UUID, chat_id: uuid.UUID, q_id: uuid.UUI
         q, a = db.get(ChatMessage, q_id), db.get(ChatMessage, a_id)
         if None in (user, chat, q, a) or a.status != "pending":
             return  # the chat was deleted meanwhile
+        key = db.get(ApiKey, chat.api_key_id) if chat.api_key_id else None
+        if key is not None:  # the logs of this answer name the key it was asked with
+            via_key.current.set(via_key.tag(key))
         try:
             _finish(db, user, chat, q, a, question, first, ip, progress=answer_progress.reporter(a_id))
         except Exception:  # noqa: BLE001 - never a pending answer for ever
@@ -408,7 +415,7 @@ def chat_integrations(tenant_id: uuid.UUID, db: Session = Depends(get_db), user:
 @router.get("", response_model=list[ChatSummary])
 def list_chats(q: str | None = Query(None, max_length=200), limit: int = Query(100, ge=1, le=500),
                db: Session = Depends(get_db), user: User = Depends(readers)) -> list[ChatSummary]:
-    stmt = select(Chat).where(Chat.user_id == user.id)
+    stmt = select(Chat).where(Chat.user_id == user.id, Chat.api_key_id.is_(None))  # API chats: through the API only
     if q and q.strip():
         like = f"%{q.strip().lower()}%"
         # Questions are the user's own; answers are searched only in chats on a customer the user

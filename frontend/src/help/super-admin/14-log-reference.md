@@ -27,6 +27,16 @@ One question writes up to four events with the same **target** (the chat id), a 
 
 `chat.retrieved` and `chat.answered` share the same `message_id`.
 
+## API keys
+
+Since 0.11.0. Every event written while a request is made with an API key (or an answer to a question asked with one is written) has `api_key` in its details: the key's `id`, `name` and `prefix`. Its actor is the key's creator.
+
+| Action | Type, level | Meaning | Details |
+| --- | --- | --- | --- |
+| `api_key.created` | audit, info | A Tenant Admin or Super Admin made a key (the key itself is never logged) | `api_key`, `kind` (tenant or platform), `scopes`, `all_customers`, `customers`, `allowed_ips`, `expires_at` |
+| `api_key.revoked` | audit, info | A key was revoked | `api_key`, `kind` |
+| `api_key.denied` | audit, warning | A call with a known key was refused; the caller only got "Invalid API key." | `api_key`, `reason`: revoked, expired, suspended (its creator is disabled or changed role), address not allowed |
+
 ## Chat
 
 | Action | Type, level | When | Details |

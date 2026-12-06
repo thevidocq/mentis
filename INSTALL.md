@@ -180,7 +180,7 @@ Destinations: integrations reach only public HTTPS addresses unless a Super Admi
 sudo iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
 ```
 
-Per-user limits (per minute; `.env`, then `docker compose up -d api`): `MENTIS_CHAT_RATE_PER_MINUTE` (30), `MENTIS_LOOKUP_RATE_PER_MINUTE` (20, Test and Try a lookup), `MENTIS_EXPORT_RATE_PER_MINUTE` (10).
+Per-user limits (per minute; `.env`, then `docker compose up -d api`): `MENTIS_CHAT_RATE_PER_MINUTE` (30), `MENTIS_LOOKUP_RATE_PER_MINUTE` (20, Test and Try a lookup), `MENTIS_EXPORT_RATE_PER_MINUTE` (10). Per API key: `MENTIS_API_RATE_PER_MINUTE` (120 calls; questions also count against the key's own chat limit, `MENTIS_CHAT_RATE_PER_MINUTE`).
 
 ## Backup
 
