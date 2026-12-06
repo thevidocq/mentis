@@ -110,7 +110,7 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
       <div className="answer-meta">
         {m.tenants.map((t, i) => (
           <Fragment key={t}>
-            {i > 0 && <span className="answer-scope-sep" aria-hidden="true">–</span>}
+            {i > 0 && <span className="answer-scope-sep" aria-hidden="true" />}
             <span className="answer-scope">{t}</span>
           </Fragment>
         ))}

@@ -3,7 +3,7 @@
 ## Ask a question
 
 1. Click **+** (New chat), next to the search box. On a phone, the **+** at the top right does the same.
-2. Choose the customer: type `@` and pick it from the list (arrows and Enter work), or click the customer button under the box. When you have several customers, **All my customers** (or **All customers**) is the default.
+2. Choose the customer: type `@` and pick it from the list (arrows and Enter work), or click the customer button under the box: a small search field opens on top of the list, ready to type; part of a name is enough ("gar" finds Garda Logistica), the arrows and Enter choose, Esc closes. When you have several customers, **All my customers** (or **All customers**) is the default.
 3. Write the question and press **Enter**. **Shift+Enter** starts a new line.
 
 When you scroll up to read earlier answers, a round button with a down arrow appears at the bottom centre of the chat: click it to go back to the latest message.

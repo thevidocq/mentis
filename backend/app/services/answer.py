@@ -223,11 +223,27 @@ _GREETING = re.compile(r"(?i)(?:hi|hello|hey|ciao|salve|buongiorno|buonasera|goo
 NOT_FOUND_CHARS = 400  # a model's "not found" statement longer than this is not shown as it is
 
 
+NOT_FOUND_LINES = 3    # ... nor one of more lines (one per customer in an "All customers" chat: 0.10.6)
+
+
 def _own_not_found(text: str) -> str:
-    """The model's "not found" statement, when it can be shown as it is (one short paragraph). Its values
+    """The model's "not found" statement, when it can be shown as it is (short: a few lines). Its values
     and citations were already taken off upstream (`answer`): an empty text stays empty."""
     t = text.strip()
-    return t if t and len(t) <= NOT_FOUND_CHARS and "\n" not in t else ""
+    lines = [line for line in t.splitlines() if line.strip()]
+    return t if t and len(t) <= NOT_FOUND_CHARS and len(lines) <= NOT_FOUND_LINES else ""
+
+
+def _labels_blank(tenants, scope_label: str):
+    """The answer check's blanking of source labels (`answer_check.names_blank`), for this chat's customers."""
+    return answer_check.names_blank([], [getattr(t, "name", "") for t in tenants or []] + [scope_label])
+
+
+def _unchecked_values(text: str, question: str, tenants, scope_label: str) -> list:
+    """The values of a "not found" reply that neither label a source nor come from the question."""
+    blank = _labels_blank(tenants, scope_label)
+    asked = {v.text.lower() for v in answer_check.values.extract(blank(question or ""))}
+    return [v for v in answer_check.values.extract(blank(text)) if v.text.lower() not in asked]
 
 
 def not_found_text(scope_label: str) -> str:
@@ -374,8 +390,11 @@ def answer(db: Session, chat: Chat, question: str, first: bool, correction: str 
         # "Not found" with cited facts is a partial answer: shown and checked like any answer.
         _log.info("answer marked not_found but citing %s passages: treated as an answer", len(citations))
         is_not_found = False
-    elif is_not_found and answer_check.values.extract(text):
-        text = ""  # uncited values in a "not found" reply are never shown (nothing checks them)
+    elif is_not_found and _unchecked_values(text, question, tenants, scope_label):
+        # Uncited values in a "not found" reply are never shown (nothing checks them). Not values: the
+        # customers' names (labels, as in the answer check) and what the question itself says
+        # ("the contacts of Customer #2" asked in Customer #3's chat; 0.10.6).
+        text = ""
     raw_followups = reply_data.followups if reply_data is not None else []
     followups = [clean_text(f).strip() for f in raw_followups if isinstance(f, str) and f.strip()][:3] if want_followups else []
     title = clean_text(reply_data.title) if reply_data is not None and reply_data.title else None

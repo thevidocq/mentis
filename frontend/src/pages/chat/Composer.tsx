@@ -29,9 +29,14 @@ export function Composer({ scopes, scope, locked, disabled, disabledReason, onSc
   // Asking the knowledge base alone: no separate switch for it.
   const showGeneral = !!gkbScope && !!scope && scope.id !== gkbScope.id;
   const [text, setText] = useState("");
-  const [picker, setPicker] = useState<{ filter: string } | null>(null);
+  // search: opened with the customer button, filtered in its own small field (0.10.6); else by "@word" in the box.
+  const [picker, setPicker] = useState<{ filter: string; search?: boolean } | null>(null);
   const [hi, setHi] = useState(0);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const pickerBox = useRef<HTMLDivElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const searching = !!picker?.search && !locked;
 
   const options = picker ? scopes.filter((s) => s.name.toLowerCase().includes(picker.filter.toLowerCase())) : [];
   // # integrations: only in a chat on one customer that has some.
@@ -58,6 +63,30 @@ export function Composer({ scopes, scope, locked, disabled, disabledReason, onSc
   }, [text]);
 
   useEffect(() => { if (!disabled) ta.current?.focus(); }, [disabled]);
+
+  useEffect(() => { if (searching) searchBox.current?.focus(); }, [searching]);
+
+  // A list closes when the focus leaves for somewhere else; moving between the box, the button and the list keeps it.
+  function closeUnlessIn(el: HTMLElement | null, also: () => void = () => {}) {
+    setTimeout(() => {
+      if (el && el.contains(document.activeElement)) return;
+      setPicker(null);
+      also();
+    }, 120);
+  }
+
+  function pickerKey(e: KeyboardEvent<HTMLElement>, n: number): boolean {
+    if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => (h + 1) % n); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => (h - 1 + n) % n); return true; }
+    return false;
+  }
+
+  function searchKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") { e.preventDefault(); setPicker(null); ta.current?.focus(); return; }
+    if (!options.length) return;
+    if (pickerKey(e, options.length)) return;
+    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); choose(options[hi]); }
+  }
 
   useEffect(() => {
     if (!fill) return;
@@ -101,8 +130,7 @@ export function Composer({ scopes, scope, locked, disabled, disabledReason, onSc
 
   function key(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (picker && !locked && options.length) {
-      if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => (h + 1) % options.length); return; }
-      if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => (h - 1 + options.length) % options.length); return; }
+      if (pickerKey(e, options.length)) return;
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); choose(options[hi]); return; }
     }
     if (hashPicker && hashOptions.length) {
@@ -116,9 +144,20 @@ export function Composer({ scopes, scope, locked, disabled, disabledReason, onSc
   }
 
   return (
-    <div className="composer-wrap">
+    <div className="composer-wrap" ref={wrap}>
       {picker && (
-        <div className={`scope-picker${locked ? " locked" : ""}`} role="listbox" aria-label="Customers">
+        <div ref={pickerBox} className={`scope-picker${locked ? " locked" : ""}`} role="listbox" aria-label="Customers">
+          {searching && (
+            <div className="scope-search">
+              <label>
+                <Icon name="search" size={13} />
+                <input ref={searchBox} type="text" value={picker.filter} placeholder="Search customers…" aria-label="Search customers"
+                  autoComplete="off" spellCheck={false}
+                  onChange={(e) => { setPicker({ filter: e.target.value, search: true }); setHi(0); }}
+                  onKeyDown={searchKey} onBlur={() => closeUnlessIn(pickerBox.current)} />
+              </label>
+            </div>
+          )}
           {locked && (
             <div className="scope-picker-note"><Icon name="lock" size={14} />Customer locked for this chat. Start a new chat to ask about another customer.</div>
           )}
@@ -152,11 +191,15 @@ export function Composer({ scopes, scope, locked, disabled, disabledReason, onSc
           placeholder={disabledReason ?? (locked ? (chosen.length ? "Ask a follow-up… type # for integrations" : "Ask a follow-up…")
             : "Ask about a procedure… type @ to choose the customer")}
           disabled={disabled && !!disabledReason}
-          onChange={(e) => change(e.target.value)} onKeyDown={key} onBlur={() => setTimeout(() => { setPicker(null); setHashPicker(null); }, 120)} />
+          onChange={(e) => change(e.target.value)} onKeyDown={key} onBlur={() => closeUnlessIn(wrap.current, () => setHashPicker(null))} />
         <div className="composer-bar">
           <button type="button" className={`scope-chip${locked ? " locked" : ""}`} aria-label={locked ? `Customer: ${scope?.name}, locked` : "Choose customer"}
             title={locked ? "Customer locked for this chat" : "Choose the customer (or type @)"}
-            onClick={() => { if (!locked) { setPicker(picker ? null : { filter: "" }); ta.current?.focus(); } }}>
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (locked) return;
+              if (picker) { setPicker(null); ta.current?.focus(); } else { setPicker({ filter: "", search: true }); setHi(0); }
+            }}>
             <Icon name={locked ? "lock" : "at"} size={14} />{scope?.name ?? "Choose customer"}
           </button>
           {showGeneral && (
