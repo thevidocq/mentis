@@ -5,6 +5,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.core import via_key
 from app.models import AuditEvent, User
 from app.models.base import utcnow
 
@@ -46,6 +47,9 @@ def log_event(
     tenant_name: str | None = None,
 ) -> AuditEvent:
     tid = tenant_id if tenant_id is not None else _only_tenant(actor)
+    key = via_key.current.get()
+    if key is not None and "api_key" not in (detail or {}):
+        detail = {**(detail or {}), "api_key": key}  # done through an API key, not in the app
     event = AuditEvent(
         ts=utcnow(),
         kind=kind,

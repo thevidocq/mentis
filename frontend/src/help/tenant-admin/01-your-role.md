@@ -14,6 +14,7 @@ If you administer more than one customer, the **customer selector** at the top o
 - **LLM**: choose which AI model answers for your customer, and a fallback (when the Super Admin allows it).
 - **Integrations**: connect the customer's ticketing, EDR and identity tools (ServiceNow, Jira, CrowdStrike, Microsoft Defender, Trend Vision One, Microsoft Entra ID), read only; Users use them in the chat with `#`.
 - **General Knowledge Base**: if you can manage it, pick it in the customer selector to upload general knowledge (no customer context); every new version needs approval. Everyone reads it in the chat anyway.
+- **API keys**: let other products (SOAR, ticketing, document sync) ask questions and read or upload documents on your customers, with only the permissions you give (see *API keys and the API*).
 - **Chat**: test the answers Users get about your customers. `@` lists your customers; **All my customers** searches all of them.
 
 Users ask questions about your customer in the chat and get answers with citations from the documents in use. Keep them current: an outdated contact in a document is an outdated answer.

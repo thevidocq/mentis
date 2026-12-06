@@ -350,3 +350,42 @@ export interface LlmPreset {
   model: string;
   options: LlmProvider["options"];
 }
+
+// API keys (0.11.0): keys other products use on /api/v1.
+export type ApiKeyStatus = "active" | "expired" | "revoked" | "suspended";
+
+export interface ApiKeyScope {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface ApiKeyOptions {
+  kind: "tenant" | "platform";
+  scopes: ApiKeyScope[];
+  lifetimes: number[];
+  customers: TenantRef[];
+  all_customers: boolean;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  kind: "tenant" | "platform";
+  scopes: string[];
+  all_customers: boolean;
+  customers: TenantRef[];
+  allowed_ips: string[];
+  created_at: string;
+  created_by: string | null;
+  expires_at: string;
+  last_used_at: string | null;
+  last_used_ip: string | null;
+  status: ApiKeyStatus;
+}
+
+export interface ApiKeyCreated {
+  key: ApiKey;
+  token: string;
+}

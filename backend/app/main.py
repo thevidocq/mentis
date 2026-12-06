@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app import __version__
 from app.api import errors
 from app.api.routes import (
+    api_keys,
     auth,
     chat_shares,
     chats,
@@ -23,6 +24,7 @@ from app.api.routes import (
     setup,
     tenants,
     users,
+    v1,
 )
 from app.core import log_filter
 from app.core.config import get_settings
@@ -32,6 +34,7 @@ from app.core.ratelimit import RateLimiter
 # without a CORS preflight, which this API never allows, so it blocks CSRF.
 CSRF_HEADER = "x-mentis-request"
 _UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+API_V1 = "/api/v1/"
 
 
 def create_app() -> FastAPI:
@@ -44,12 +47,14 @@ def create_app() -> FastAPI:
     s = get_settings()
     app.state.auth_limiter = RateLimiter(s.auth_rate_per_minute)
     app.state.user_limits = {"chat": RateLimiter(s.chat_rate_per_minute), "lookup": RateLimiter(s.lookup_rate_per_minute),
-                             "export": RateLimiter(s.export_rate_per_minute)}
+                             "export": RateLimiter(s.export_rate_per_minute), "api": RateLimiter(s.api_rate_per_minute)}
     errors.install(app)
 
     @app.middleware("http")
     async def csrf_guard(request: Request, call_next):
-        if request.method in _UNSAFE_METHODS and request.url.path.startswith("/api/"):
+        # /api/v1 takes API keys only (Authorization: Bearer), never the session cookie: nothing to forge.
+        if request.method in _UNSAFE_METHODS and request.url.path.startswith("/api/") \
+                and not request.url.path.startswith(API_V1):
             if request.headers.get(CSRF_HEADER) != "1":
                 return JSONResponse(status_code=403, content={"detail": "Missing request header."})
         return await call_next(request)
@@ -64,7 +69,7 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Pragma", "no-cache")
         return response
 
-    for module in (health, setup, auth, password_reset, chat_shares, tenants, users, invitations, platform, documents, integrations, llm_providers, chats, logs, operations):
+    for module in (health, setup, auth, password_reset, chat_shares, tenants, users, invitations, platform, documents, integrations, llm_providers, chats, logs, operations, api_keys, v1):
         app.include_router(module.router, prefix="/api")
     return app
 

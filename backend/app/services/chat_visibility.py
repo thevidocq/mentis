@@ -19,8 +19,11 @@ REMOVED = "This answer was removed: documentation it used was deleted."  # = cha
 
 
 class Visibility:
-    def __init__(self, db: Session, user: User | None):
+    def __init__(self, db: Session, user: User | None, only: set[uuid.UUID] | None = None):
+        """`only`: the reader is an API key, which reaches these customers at most (since 0.11.0)."""
         self.visible = access.tenant_ids(db, user) if user is not None else set()
+        if only is not None:
+            self.visible &= only
         rows = list(db.scalars(select(Tenant)))
         self._by_name = {t.name: t.id for t in rows}
         self._general = next((t.id for t in rows if t.is_global), None)

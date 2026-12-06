@@ -22,6 +22,9 @@ class Chat(IdMixin, CreatedMixin, Base):
     # Integrations chosen with # (ids of the scope customer's integrations; empty = none).
     integration_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    # Asked through an API key (since 0.11.0): searched only in the key's customers, read only through
+    # the API, never listed in the app with the creator's own chats.
+    api_key_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("api_keys.id", ondelete="CASCADE"), index=True)
 
 
 class ChatMessage(IdMixin, CreatedMixin, Base):

@@ -547,6 +547,30 @@ def _routes(w: World) -> dict[tuple[str, str], list[Probe]]:
     for p in ["/logs", "/logs/actions", "/logs/export", "/logs/summary"]:
         add("GET", p, super_only("GET", A + p))
 
+    # API keys (0.11.0): Tenant Admins and Super Admins; Users none.
+    key_admins = {"sa"} | TAS
+    add("GET", "/api-keys", by_role("GET", A + "/api-keys", key_admins))
+    add("GET", "/api-keys/options", by_role("GET", A + "/api-keys/options", key_admins))
+    add("POST", "/api-keys", by_role("POST", A + "/api-keys", key_admins, {"json": {"name": "Probe", "scopes": ["chat:ask"], "days": 7}},
+                                     allowed_status=422))
+    add("POST", "/api-keys/{key_id}/revoke", by_role("POST", f"{A}/api-keys/{uuid.uuid4()}/revoke", key_admins, allowed_status=404))
+    # /api/v1 takes API keys only: no session cookie opens it, for anyone.
+    some = uuid.uuid4()
+    v1 = [("GET", "/v1/me", "/v1/me"), ("GET", "/v1/customers", "/v1/customers"),
+          ("GET", "/v1/chats", "/v1/chats"), ("POST", "/v1/chats", "/v1/chats"),
+          ("GET", "/v1/chats/{chat_id}", f"/v1/chats/{some}"), ("POST", "/v1/chats/{chat_id}/messages", f"/v1/chats/{some}/messages"),
+          ("GET", "/v1/chats/{chat_id}/messages/{message_id}", f"/v1/chats/{some}/messages/{some}"),
+          ("GET", "/v1/customers/{customer_id}/documents", f"/v1/customers/{w.t['A']}/documents"),
+          ("POST", "/v1/customers/{customer_id}/documents", f"/v1/customers/{w.t['A']}/documents"),
+          ("GET", "/v1/customers/{customer_id}/documents/{document_id}", f"/v1/customers/{w.t['A']}/documents/{w.doc['A']}"),
+          ("GET", "/v1/customers/{customer_id}/documents/versions/{version_id}/original",
+           f"/v1/customers/{w.t['A']}/documents/versions/{w.ver['A']}/original"),
+          ("GET", "/v1/platform/status", "/v1/platform/status"), ("GET", "/v1/platform/logs", "/v1/platform/logs"),
+          ("GET", "/v1/platform/customers", "/v1/platform/customers"), ("POST", "/v1/platform/customers", "/v1/platform/customers"),
+          ("PATCH", "/v1/platform/customers/{customer_id}", f"/v1/platform/customers/{w.t['A']}")]
+    for method, route, path in v1:
+        add(method, route, everyone(method, A + path, 401, {"json": {"question": "x", "name": "Probe"}} if method in ("POST", "PATCH") else {}))
+
     # LLM providers
     add("GET", "/llm/kinds", super_only("GET", A + "/llm/kinds"))
     add("POST", "/llm/models", super_only("POST", A + "/llm/models", kw={"json": {"kind": "anthropic", "base_url": "https://api.anthropic.com"}}))

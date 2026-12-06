@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-06
+
+### Added
+- **API keys and the public API (`/api/v1`).** Other products (SOAR, ticketing, document sync, monitoring) use Mentis with a key sent as `Authorization: Bearer`.
+  - **Tenant Admins** make keys on their customers from **API keys** in the menu (one page for all their customers): name, customers (ticked, or all also future when they have them all), permissions (*Ask questions*, *Read chats*, *Read documents*, *Upload documents*), lifetime (30 days to 1 year), optional allowed networks. The key is shown once; only its SHA-256 is kept.
+  - **A key never has more than its creator**: only customers the creator could give a person, checked again on every call (a customer the creator loses is lost by the key at once); a disabled creator or one who changes role suspends it.
+  - **Super Admins** make platform keys (*Read service status*, *Read logs*, *Read customers*, *Manage customers*), never customer content, and see and revoke every key.
+  - Questions through a key are answered as in the chat (sources, follow-ups, answer check; `Prefer: respond-async` and polling), only on the key's customers; their chats belong to the key, not to the creator's chat list.
+  - Refusals say only "Invalid API key."; the reason is logged as `api_key.denied`. Every event done through a key names it (`api_key` in its details). Per-key limits (`MENTIS_API_RATE_PER_MINUTE`, 120) and failed attempts on the sign-in limit.
+  - Migration 0024 (`api_keys`, `api_key_tenants`, `chats.api_key_id`). Help: *API keys and the API* (Tenant Admin, with the reference and examples), *API keys (platform)* (Super Admin), Log reference; DESIGN.md, INSTALL.md; tests in `test_release_0_11_0.py` and the authorization matrix (no session cookie opens /api/v1); release notes in `docs/releases/v0.11.0.md`.
+
 ## [0.10.6] - 2026-12-05
 
 ### Fixed
