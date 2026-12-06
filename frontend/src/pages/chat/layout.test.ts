@@ -17,9 +17,10 @@ describe("chat layout", () => {
 describe("answer scope", () => {
   const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
   const view = readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8");
-  it("is a rounded label on the tint of the source numbers, one per customer, with a dash between", () => {
+  it("is a rounded label on the tint of the source numbers, one per customer, with a small dot between", () => {
     expect(view).toMatch(/className="answer-scope"/);
-    expect(view).toMatch(/answer-scope-sep[^>]*>–</);
+    expect(view).toMatch(/className="answer-scope-sep" aria-hidden="true" \/>/);
+    expect(css).toMatch(/^\.answer-scope-sep \{[^}]*width: 4px; height: 4px; border-radius: 50%/m);
     expect(view).not.toMatch(/answer-dot/);
     expect(css).toMatch(/^\.answer-scope \{[^}]*border-radius: 999px[^}]*color-mix\(in srgb, var\(--accent-text\) 14%, transparent\)/m);
   });

@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Fixed
 - **"Not found" in the question's language also when it names customers.** In the test of 0.10.5, "La documentazione di Customer #3 non contiene i contatti di Customer #2" was replaced by the English standard text: "#3" and "#2" counted as unchecked numbers. The "not found" reply is now checked like the answer check does it: the customers' names are labels, not values (`answer_check.names_blank`), and values the question itself gives do not count (`answer._unchecked_values`). It may take up to 3 lines (a line per customer in an "All customers" chat). A phone number, address or other value of its own still falls back to the standard text.
 ### Changed
+- **A dot between customers:** above an answer about more than one customer, a small round dot (4 px, muted) now separates the customer labels instead of a dash.
 - **Sidebar scrollbar slimmer:** 9 px instead of 11 px in Chrome, Edge and Safari (the thumb 5 px wide inside its 2 px border); in Firefox the sidebars use "thin" like the rest of the app instead of "auto".
 - DESIGN.md; tests in `test_release_0_10_6.py`; release notes in `docs/releases/v0.10.6.md`.
 

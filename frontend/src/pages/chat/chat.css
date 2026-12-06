@@ -85,7 +85,7 @@
 /* The customers an answer is about: rounded labels on the tint of the source numbers (0.8.5). */
 .answer-scope { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent-text) 14%, transparent); color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
-.answer-scope-sep { color: var(--muted); }
+.answer-scope-sep { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); } /* a small dot between two customers (a dash before 0.10.6) */
 .answer-flag { color: var(--warn); }
 .answer-model-line { display: flex; justify-content: flex-end; margin-top: 12px; } /* inside the card, bottom right (0.9.15) */
 .answer-model { font-style: italic; text-align: right; }
