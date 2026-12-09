@@ -69,6 +69,9 @@ describe("titles", () => {
     expect(docs).not.toMatch(/^\.doc-head \{[^}]*background/m);
     expect(docs).not.toMatch(/^\.doc-tabs \{[^}]*background/m);
   });
+  it("the sidebar is 340 px, one token for administration and the chat (0.11.1)", () => {
+    expect(read("styles/base.css")).toMatch(/--sidebar-w: 340px;/);
+  });
   it("top and bottom bars share their height and line colour across columns (0.9.4)", () => {
     const base = read("styles/base.css"), docs = read("pages/documents/documents.css"), write = read("pages/documents/write/write.css");
     expect(base).toMatch(/--head-h: 72px; --foot-h: 64px;/);

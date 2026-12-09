@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-09
+
+### Changed
+- **Narrower sidebar**: 340 px instead of 370 px (`--sidebar-w`), in administration and in the chat; the fold button follows it.
+- `backend/pyproject.toml` carries the release number again (it said 0.10.6 in 0.11.0).
+- DESIGN.md; CSS test; release notes in `docs/releases/v0.11.1.md`.
+
 ## [0.11.0] - 2026-12-06
 
 ### Added
