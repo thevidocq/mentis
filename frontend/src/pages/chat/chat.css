@@ -54,7 +54,7 @@
 @media (prefers-reduced-motion: reduce) { .to-bottom, .to-bottom-fade { transition: none; } }
 /* Questions and answers are as wide as the question box below (--chat-col): the thread's side padding
    is added to the column, the box's sits outside it (.chat-bottom), so both are 860 px wide (0.8.5). */
-.chat-shell { --chat-col: 910px; } /* 860 px before 0.9.11 */
+.chat-shell { --chat-col: 960px; } /* 910 px before 0.11.2, 860 px before 0.9.11 */
 .chat-thread { max-width: calc(var(--chat-col) + 64px); margin: 0 auto; padding: 24px 32px 12px; display: flex; flex-direction: column; gap: 18px; }
 .chat-empty { margin: 8vh auto 0; max-width: 560px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .chat-empty p { margin: 0; }
@@ -122,9 +122,12 @@
 .answer-wrap { display: flex; flex-direction: column; gap: 2px; }
 .answer-foot { display: flex; align-items: center; gap: 2px; min-height: 30px; margin: 0 0 0 -6px; } /* under the card, outside it (0.9.11) */
 .answer-foot .icon-btn { width: 30px; height: 30px; color: var(--muted); }
-.answer-foot .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+/* No background on the row's icons, chosen or hovered: colour alone marks them (0.11.2). */
+.answer-foot .icon-btn, .answer-foot .icon-btn:hover, .answer-foot .icon-btn.on { background: transparent; }
+.answer-foot .icon-btn:hover { color: var(--text); }
+.answer-foot .icon-btn.on { color: var(--accent-text); }
 /* "Not helpful" chosen: red, not the accent (0.8.5). */
-.answer-foot .icon-btn.fb-down.on { color: var(--danger); background: color-mix(in srgb, var(--danger-strong) 16%, transparent); }
+.answer-foot .icon-btn.fb-down.on { color: var(--danger); }
 .answer-foot .muted { margin-left: 8px; }
 
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }

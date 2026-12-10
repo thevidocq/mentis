@@ -57,13 +57,17 @@ describe("feedback", () => {
     expect(view).toMatch(/icon-btn fb-down/);
     expect(css).toMatch(/\.icon-btn\.fb-down\.on \{[^}]*color: var\(--danger\)/);
   });
+  it("the thumbs have no background, chosen or hovered (0.11.2)", () => {
+    expect(css).toMatch(/\.answer-foot \.icon-btn, \.answer-foot \.icon-btn:hover, \.answer-foot \.icon-btn\.on \{ background: transparent; \}/);
+    expect(css).not.toMatch(/\.answer-foot[^{]*\{[^}]*background: (var\(--accent-soft\)|color-mix)/);
+  });
 });
 
 // The answers were 64 px narrower than the question box (the thread's padding was inside its 860 px).
 describe("column", () => {
   const css = readFileSync(new URL("./chat.css", import.meta.url), "utf8");
   it("answers and the question box share one width", () => {
-    expect(css).toMatch(/\.chat-shell \{ --chat-col: 910px; \}/); // 860 px before 0.9.11
+    expect(css).toMatch(/\.chat-shell \{ --chat-col: 960px; \}/); // 910 px before 0.11.2, 860 px before 0.9.11
     expect(css).toMatch(/\.chat-thread \{ max-width: calc\(var\(--chat-col\) \+ 64px\);[^}]*padding: 24px 32px 12px/);
     expect(css).toMatch(/\.composer-wrap \{[^}]*max-width: var\(--chat-col\)/);
     expect(css).toMatch(/\.chat-bottom \{ padding: 8px calc\(32px \+ var\(--gutter, 0px\)\) 14px 32px;/);
