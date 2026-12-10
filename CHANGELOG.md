@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-10
+
+### Changed
+- **Wider chat**: questions, answers and the question box are 960 px wide instead of 910 (`--chat-col`).
+- **Thumbs without background**: the icons under an answer (thumbs up/down, copy) have no background, chosen or hovered; a chosen thumb is marked by its colour (accent, or red for thumbs down).
+- DESIGN.md; CSS tests; release notes in `docs/releases/v0.11.2.md`.
+
+### Fixed
+- The v0.11.1 release notes gave the v0.11.0 rollback (an `alembic downgrade`); 0.11.1 has no migration, so going back is a checkout.
+
 ## [0.11.1] - 2026-12-09
 
 ### Changed
