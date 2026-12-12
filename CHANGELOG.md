@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-12
+
+### Added
+- **Download a table as CSV**: each table of an answer has a download icon at its top right (no background, like the icons under an answer). The file is made in the browser (`components/tableCsv.ts`): the table as shown, without source numbers, semicolons and UTF-8 with BOM so it opens as it is in Excel set to Italian, formulas defused with an apostrophe; named `mentis_<customer>_<date>.csv`. Help (Chat), DESIGN.md; tests in `tableCsv.test.tsx`; release notes in `docs/releases/v0.11.3.md`.
+
 ## [0.11.2] - 2026-12-10
 
 ### Changed

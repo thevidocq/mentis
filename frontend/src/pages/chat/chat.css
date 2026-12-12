@@ -85,6 +85,12 @@
 /* The customers an answer is about: rounded labels on the tint of the source numbers (0.8.5). */
 .answer-scope { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent-text) 14%, transparent); color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
+/* Download CSV on a table of an answer (0.11.3): top right of the table, no background, like the icons under an answer. */
+.answer .table-tools { position: relative; }
+.answer .table-tools th:last-child { padding-right: 40px; }
+.table-dl { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.table-dl:hover, .table-dl:focus-visible { color: var(--accent-text); }
 .answer-scope-sep { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); } /* a small dot between two customers (a dash before 0.10.6) */
 .answer-flag { color: var(--warn); }
 .answer-model-line { display: flex; justify-content: flex-end; margin-top: 12px; } /* inside the card, bottom right (0.9.15) */
