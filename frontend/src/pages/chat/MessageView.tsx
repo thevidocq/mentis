@@ -118,7 +118,8 @@ export function AssistantMessage({ m, onFollowup, onFeedback, onRetry, busy, onS
         {m.status === "declined" && <span className="answer-flag">Declined</span>}
       </div>
       <div className={(m.status === "not_found" && !m.guide) || m.status === "declined" ? "answer not-found" : "answer"}>
-        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} mark={mark} links={recordUrls(m.citations)} names={names} />
+        <Markdown source={m.content} cite={cite} marks={marks} flag={flag} mark={mark} links={recordUrls(m.citations)} names={names}
+          tables={{ label: m.tenants.length === 1 ? m.tenants[0] : "customers", when: new Date(m.created_at) }} />
       </div>
       {m.citations.length > 0 && (
         <SourcesBar citations={m.citations} active={sourcesOpen} onOpen={() => onSources(null)} />
