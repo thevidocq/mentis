@@ -16,9 +16,9 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from app.services.llm import adapters
+from app.services.llm import adapters, stream
 from app.services.llm import registry as llm_registry
-from app.services.llm.base import LLMError, status_error
+from app.services.llm.base import LLMError
 
 
 @dataclass
@@ -67,22 +67,9 @@ class ToolConversation:
     def step(self) -> ToolTurn:
         url, headers, body = self._request()
         name = self.cfg["name"]
+        data = stream.request(lambda: httpx.Client(timeout=self.timeout, transport=llm_registry._transport), self.kind,
+                              name, url, headers, body, self.cfg.get("api_key"))
         try:
-            with httpx.Client(timeout=self.timeout, transport=llm_registry._transport) as client:
-                r = client.post(url, json=body, headers=headers)
-                if r.status_code == 400 and "temperature" in body and "temperature" in r.text.lower():
-                    body.pop("temperature")
-                    r = client.post(url, json=body, headers=headers)
-        except httpx.TimeoutException:
-            raise LLMError(f"{name} timed out") from None
-        except httpx.HTTPError as e:
-            raise LLMError(f"{name} not reachable: {e.__class__.__name__}") from None
-        except (httpx.InvalidURL, ValueError):
-            raise LLMError(f"{name}: invalid address") from None
-        if r.status_code != 200:
-            raise status_error(name, r.status_code, r.text, self.cfg.get("api_key"))
-        try:
-            data = r.json()
             return self._parse(data)
         except LLMError:
             raise
