@@ -8,13 +8,14 @@
 
 ## Add a provider
 
-1. Click **Add provider**, choose **Use for**: *Answers*, *Answer check* or *Search planning*, and pick a preset in **Start from**: Anthropic, OpenAI, OpenAI (Responses API), vLLM, Ollama. A preset fills the API type and the address, never a model.
-2. Paste the **API key** (not needed for local Ollama or vLLM without authentication).
-3. Click **Load models**: Mentis asks the provider which models it offers and lists them, newest first. Pick one. If the provider has no list, choose **Other** and type the name.
-4. **Save**. What a model is used for is chosen in step 1 and stays: editing a provider shows it but does not change it. To use the same model for something else, add it again with the other **Use for**.
-5. **Test**. A model for answers must answer "ready". A checker gets a sample answer with a planted error (2 hours instead of 30 minutes) and must catch it, without rejecting the correct statement. A search planner gets a question its passage cannot answer alone (the EDR of host NTR-DC01, while the inventory gives only its operating system) and must search for the EDR of Windows servers.
+1. Click **Add provider** and choose what the model is for: *Answers*, *Answer check* or *Search planning*. The form opens for that use; **Change**, at its top, picks another use without losing what you typed.
+2. Pick a preset in **Start from**: Anthropic, OpenAI, OpenAI (Responses API), vLLM, Ollama. A preset fills the API type and the **API address (base URL)**, never a model. The address is among the main fields: change it for your own server (`http://ollama:11434`, a vLLM URL with `/v1`).
+3. Paste the **API key** (not needed for local Ollama or vLLM without authentication).
+4. Click **Load models**: Mentis asks the provider which models it offers and lists them, newest first. Pick one. If the provider has no list, choose **Other** and type the name.
+5. **Save**. What a model is used for is chosen in step 1 and stays: editing a provider shows it but does not change it. To use the same model for something else, add it again for the other use.
+6. **Test**. A model for answers must answer "ready". A checker gets a sample answer with a planted error (2 hours instead of 30 minutes) and must catch it, without rejecting the correct statement. A search planner gets a question its passage cannot answer alone (the EDR of host NTR-DC01, while the inventory gives only its operating system) and must search for the EDR of Windows servers.
 
-API type, address (Base URL), reasoning effort, token limit and prices are under **Advanced**; it opens by itself when no preset filled the address.
+API type, reasoning effort and prices are under **Advanced**; it opens by itself when no preset filled the address, so the API type can be chosen.
 
 When you edit a provider, the list is loaded with the stored key; **Reload** refreshes it, for example after the provider releases a new model.
 
@@ -26,7 +27,7 @@ When you edit a provider, the list is loaded with the stored key; **Reload** ref
 
 **Context window** and **Max answer tokens** sit under the model. When you load the models, Mentis reads what the provider says of the chosen one: Anthropic gives its context window and the most it writes, vLLM and SGLang give one window for reading and writing, Ollama gives it in its model details (`/api/show`). The field says *Read from the provider*; for Ollama, when the model has no `num_ctx` of its own, the value is the model's maximum and Ollama may serve it with less (`OLLAMA_CONTEXT_LENGTH`): set the value Ollama uses. Providers that do not say it (OpenAI's API, for instance) show **The provider does not say it: set it by hand**. A request the model refuses because it does not fit its window says so in the error, pointing to this field. **Max answer tokens** limits the answer length (100–128,000; empty: 16,000; reasoning models count their thinking in it); it must be lower than the context window. When a model reads and writes in one window (gpt-oss on vLLM, about 131,000 tokens), Mentis lowers the answer tokens of a call so the prompt still fits. **Reasoning effort** (under Advanced) applies to the Responses API. An answer cut at this limit ends with a note saying so. **Price input/output** (USD per million tokens, optional) feed the cost estimate in **LLM usage**.
 
-API keys are stored encrypted and never shown again; leave the field empty to keep the stored key. A stored key is only sent to the address it was saved for: when you change the **Base URL** to another server, enter the key again (a configuration import that moves a provider to another address drops its key).
+API keys are stored encrypted and never shown again; leave the field empty to keep the stored key. A stored key is only sent to the address it was saved for: when you change the **API address** to another server, enter the key again (a configuration import that moves a provider to another address drops its key).
 
 ## Default, tenant choice and fallback
 

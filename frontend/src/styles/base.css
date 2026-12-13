@@ -277,6 +277,17 @@ tr.clickable:hover td { background: var(--raised); }
 .provider-section { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .provider-section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .provider-section-head h2 { font-size: 15px; margin: 0; }
+/* Add provider: first what the model is for (0.11.3). */
+.add-provider { position: relative; }
+.use-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 340px; display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+.use-menu.use-inline { position: static; width: auto; box-shadow: none; }
+.use-item { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 0; border-radius: 8px; padding: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.use-item > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.use-item:hover, .use-item:focus-visible, .use-item.on { background: color-mix(in srgb, var(--accent) 9%, transparent); outline: none; }
+.use-icon { color: var(--accent-text); display: inline-flex; margin-top: 1px; }
+.use-line { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.use-line > span:nth-child(2) { flex: 1; }
 .role-choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .role-card { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .role-card > span:last-child { display: flex; flex-direction: column; gap: 2px; }

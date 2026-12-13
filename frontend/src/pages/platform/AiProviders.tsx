@@ -4,6 +4,7 @@ import type { LlmKind, LlmPreset, LlmProvider } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { Modal } from "../../components/Modal";
 import { PageHead } from "../../layouts/AdminShell";
+import { AddProviderMenu, USES, UseList, type Role } from "./AddProviderMenu";
 import { ModelPicker, type ModelOption } from "./ModelPicker";
 
 interface Form {
@@ -23,8 +24,6 @@ interface Form {
   is_default: boolean;
   role: Role;
 }
-
-type Role = "answers" | "checker" | "planner";
 
 // What each role is called where it appears: the default badge, the test, the default notice.
 const ROLE: Record<Role, { card: string; does: string; badge: string; defaultName: string; first: string; useDefault: string; test: string }> = {
@@ -68,6 +67,7 @@ export function AiProviders() {
   const [advanced, setAdvanced] = useState(false);
   const [limits, setLimits] = useState<ModelOption | null>(null); // the chosen model as the provider lists it (0.9.10)
   const [limitSource, setLimitSource] = useState<"provider" | "ollama_max" | null>(null); // where the window came from (0.9.12)
+  const [changingUse, setChangingUse] = useState(false); // the use of a new model, chosen again in its form (0.11.3)
 
   const load = () => api<LlmProvider[]>("/llm/providers").then(setItems).catch((e) => setMsg({ ok: false, text: errorText(e) }));
   useEffect(() => {
@@ -139,13 +139,14 @@ export function AiProviders() {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => form && setForm({ ...form, [k]: v });
   // The first model of a role is its default; adding another never changes the default by itself.
   const firstOfRole = (role: Role, id?: string) => !(items ?? []).some((i) => (i.role ?? "answers") === role && i.id !== id);
-  const open = (f: Form) => { setForm(f); setFormError(null); setAdvanced(!!f.id); setLimits(null); setLimitSource(null); }; // new: a preset fills the address
+  const open = (f: Form) => { setForm(f); setFormError(null); setAdvanced(!!f.id); setLimits(null); setLimitSource(null); setChangingUse(false); }; // new: a preset fills the address
 
   return (
     <>
       <PageHead title="AI providers">
         <span className="spacer" />
-        <button className="btn btn-primary" onClick={() => open({ ...EMPTY })}><Icon name="plus" />Add provider</button>
+        {/* First what the model is for, then its form for that use (0.11.3). */}
+        <AddProviderMenu onPick={(role) => open({ ...EMPTY, role })} />
       </PageHead>
       <div className="page-body">
         <p className="muted" style={{ margin: 0 }}>
@@ -195,27 +196,23 @@ export function AiProviders() {
       </div>
 
       {form && (
-        <Modal title={form.id ? `Edit ${form.name}` : "Add provider"} onClose={() => setForm(null)}
+        <Modal title={form.id ? `Edit ${form.name}` : `Add a model for ${ROLE[form.role].card.toLowerCase()}`} onClose={() => setForm(null)}
           footer={<>
             <button className="btn" onClick={() => setForm(null)}>Cancel</button>
             <button className="btn btn-primary" disabled={saving || !form.name.trim() || !form.base_url.trim() || !form.model.trim()} onClick={save}>Save</button>
           </>}>
-          {/* What a model is used for is chosen when it is added and never changes (0.9.9): editing shows it, read only. */}
-          {form.id ? (
-            <div className="field">Use for
-              <span><strong>{ROLE[form.role].card}</strong> <span className="muted small">· {ROLE[form.role].does}</span></span>
-              <span className="muted small">Set when the model was added. For another use, add the model again.</span>
+          {/* What a model is used for is chosen from Add provider and never changes once saved (0.9.9, 0.11.3):
+              a new one can still pick another use here without losing what was typed. */}
+          {changingUse && !form.id ? (
+            <div className="use-menu use-inline" role="menu" aria-label="What the model is for">
+              <UseList current={form.role} onPick={(r) => { set("role", r); setChangingUse(false); }} />
             </div>
           ) : (
-            <div className="field">Use for
-              <div className="role-choice" role="radiogroup" aria-label="Use for">
-                {(Object.keys(ROLE) as Role[]).map((r) => [r, ROLE[r].card, ROLE[r].does] as const).map(([r, t, d]) => (
-                  <button key={r} type="button" role="radio" aria-checked={form.role === r} className={`role-card${form.role === r ? " on" : ""}`}
-                    onClick={() => set("role", r)}>
-                    <span className="role-radio" aria-hidden="true" /><span><strong>{t}</strong><span className="muted small">{d}</span></span>
-                  </button>
-                ))}
-              </div>
+            <div className="use-line">
+              <span className="use-icon"><Icon name={USES.find((u) => u.role === form.role)!.icon} size={18} /></span>
+              <span><strong>{ROLE[form.role].card}</strong> <span className="muted small">· {ROLE[form.role].does}</span>
+                {form.id && <span className="muted small"><br />Set when the model was added. For another use, add the model again.</span>}</span>
+              {!form.id && <button type="button" className="link-btn" onClick={() => setChangingUse(true)}>Change</button>}
             </div>
           )}
           {!form.id && presets.length > 0 && (
@@ -232,6 +229,10 @@ export function AiProviders() {
             </label>
           )}
           <label className="field">Name<input className="input" maxLength={80} value={form.name} onChange={(e) => set("name", e.target.value)} /></label>
+          {/* The address of the API is a main setting (0.11.3): a preset fills it, it can always be changed here. */}
+          <label className="field">API address (base URL)<input className="input mono" value={form.base_url} onChange={(e) => set("base_url", e.target.value)} placeholder="https://api.anthropic.com" />
+            <span className="muted small">Where Mentis calls the model: the provider's API, or your own Ollama or vLLM server (e.g. http://ollama:11434).</span>
+          </label>
           <label className="field">API key
             <input className="input" type="password" autoComplete="new-password" value={form.api_key} onChange={(e) => set("api_key", e.target.value)}
               placeholder={form.api_key_set ? "Stored — leave empty to keep" : "Not needed for local Ollama / vLLM"} />
@@ -282,7 +283,7 @@ export function AiProviders() {
                 onChange={(e) => set("is_default", e.target.checked)} />{ROLE[form.role].useDefault}
                 <span className="muted small"> (replaces the current one)</span></label>}
           <button type="button" className="advanced-toggle" aria-expanded={advanced || !form.base_url.trim()} onClick={() => setAdvanced(!advanced)}>
-            <Icon name={advanced || !form.base_url.trim() ? "chevronDown" : "chevronRight"} size={14} />Advanced: API type, address, reasoning and prices
+            <Icon name={advanced || !form.base_url.trim() ? "chevronDown" : "chevronRight"} size={14} />Advanced: API type, reasoning and prices
           </button>
           {(advanced || !form.base_url.trim()) && <>
           <label className="field">API type
@@ -290,7 +291,6 @@ export function AiProviders() {
               {Object.entries(kinds).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
           </label>
-          <label className="field">Base URL<input className="input mono" value={form.base_url} onChange={(e) => set("base_url", e.target.value)} placeholder="https://api.anthropic.com" /></label>
           <div className="row" style={{ alignItems: "flex-end" }}>
             <label className="field" style={{ flex: 1 }}>Reasoning effort
               <select className="input" value={form.reasoning_effort} onChange={(e) => set("reasoning_effort", e.target.value)}>
