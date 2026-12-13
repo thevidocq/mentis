@@ -55,6 +55,10 @@ def build(kind: str, base_url: str, model: str, api_key: str | None, options: di
         body = {"model": model, "messages": [{"role": "system", "content": system}, *msgs], limit_key: max_tokens}
         if temperature is not None:
             body["temperature"] = temperature
+        # OpenAI, Ollama, llama.cpp and vLLM read it; "none" lets a local thinking model (Qwen3.5) answer at once.
+        effort = options.get("reasoning_effort")
+        if effort:
+            body["reasoning_effort"] = effort
         return f"{base}/chat/completions", headers, body
 
     if kind == "openai_responses":

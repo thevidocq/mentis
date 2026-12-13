@@ -294,11 +294,11 @@ export function AiProviders() {
           <div className="row" style={{ alignItems: "flex-end" }}>
             <label className="field" style={{ flex: 1 }}>Reasoning effort
               <select className="input" value={form.reasoning_effort} onChange={(e) => set("reasoning_effort", e.target.value)}>
-                <option value="">Model default</option><option value="minimal">Minimal</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+                <option value="">Model default</option><option value="none">Off</option><option value="minimal">Minimal</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
               </select>
             </label>
           </div>
-          <span className="muted small">Reasoning effort applies to the OpenAI Responses API.</span>
+          <span className="muted small">How much the model reasons before answering. For a local thinking model (Qwen3.5 on Ollama) choose Off: it answers at once instead of spending thousands of tokens thinking. Not sent to Anthropic.</span>
           <div className="row" style={{ alignItems: "flex-end" }}>
             <label className="field" style={{ flex: 1 }}>Price input (USD / 1M tokens)<input className="input" type="number" min={0} step="0.01" value={form.price_in} placeholder="optional" onChange={(e) => set("price_in", e.target.value)} /></label>
             <label className="field" style={{ flex: 1 }}>Price output (USD / 1M tokens)<input className="input" type="number" min={0} step="0.01" value={form.price_out} placeholder="optional" onChange={(e) => set("price_out", e.target.value)} /></label>

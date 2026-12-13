@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- **Reasoning effort Off, and on Chat Completions.** The provider's *Reasoning effort* (Advanced) gains **Off** (`none`) and is now sent on OpenAI Chat Completions too (`reasoning_effort`), which OpenAI, Ollama, llama.cpp and vLLM read. A local thinking model (Qwen3.5 on Ollama) set to Off answers at once instead of using up *Max answer tokens* in thinking ("empty answer (stop: length)").
+
 ## [0.11.4] - 2026-12-13
 
 ### Fixed
