@@ -57,9 +57,22 @@ def test_adapters_request_and_parse(fake_llm, kind, base, path):
         assert req["headers"]["x-api-key"] == "k" and b["system"] == "sys" and b["messages"] == [{"role": "user", "content": "hi"}]
     elif kind == "openai_chat":
         assert req["headers"]["authorization"] == "Bearer k" and b["messages"][0] == {"role": "system", "content": "sys"}
-        assert "max_completion_tokens" in b
+        assert "max_completion_tokens" in b and b["reasoning_effort"] == "low"
     else:
         assert b["instructions"] == "sys" and b["reasoning"] == {"effort": "low"} and "max_output_tokens" in b
+
+
+def test_reasoning_off_reaches_a_local_server(fake_llm):
+    """Off is sent as reasoning_effort "none" (Ollama answers without thinking); the default sends nothing."""
+    fake_llm.reply_override = "ok"
+    cfg = {"name": "o", "kind": "openai_chat", "base_url": "http://ollama:11434/v1", "model": "qwen3.5:4b", "api_key": None, "options": {"reasoning_effort": "none"}}
+    llm.call_provider(cfg, "s", [llm.Turn("user", "q")])
+    assert fake_llm.requests[-1]["body"]["reasoning_effort"] == "none"
+    llm.call_provider({**cfg, "options": {}}, "s", [llm.Turn("user", "q")])
+    assert "reasoning_effort" not in fake_llm.requests[-1]["body"]
+    from app.services.llm_config import provider_problem
+    assert provider_problem("openai_chat", "http://x/v1", {"reasoning_effort": "none"}) is None
+    assert provider_problem("openai_chat", "http://x/v1", {"reasoning_effort": "max"})
 
 
 def test_failover_and_errors(fake_llm):

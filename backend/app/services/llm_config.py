@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.models import LlmProvider, Tenant
 from app.services.llm import KINDS, provider_config
 
+# "none" turns thinking off (OpenAI gpt-5.1 and later, Ollama, llama.cpp, vLLM).
+REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high")
 OPTION_KEYS = {"reasoning_effort", "max_tokens", "context_window", "price_in", "price_out", "temperature"}
 MAX_TOKENS_RANGE = (100, 128000)        # Max answer tokens (16000 before 0.9.10); Claude Haiku 5.5 writes up to 128K
 CONTEXT_WINDOW_RANGE = (1000, 2000000)  # what the model reads and writes in one call
@@ -21,8 +23,8 @@ def provider_problem(kind, base_url, options) -> str | None:
         return "The URL must start with http:// or https://."
     if not isinstance(options, dict):
         return "Options must be an object."
-    if options.get("reasoning_effort") not in (None, "", "minimal", "low", "medium", "high"):
-        return "Reasoning effort must be minimal, low, medium or high."
+    if options.get("reasoning_effort") not in (None, "", *REASONING_EFFORTS):
+        return "Reasoning effort must be none, minimal, low, medium or high."
     for k in ("price_in", "price_out"):
         v = options.get(k)
         if v is not None and (not isinstance(v, int | float) or isinstance(v, bool) or not 0 <= v <= 1000):
