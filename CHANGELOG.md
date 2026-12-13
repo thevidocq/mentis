@@ -6,7 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-## [0.11.3] - 2026-12-12
+## [0.11.3] - 2026-12-13
+
+### Fixed
+- **Level 1 of the answer check broke on some documents**: a passage with two durations written as words ("un'ora … mezz'ora"), two business-day deadlines ("2 giorni lavorativi … 5 giorni lavorativi") or two "2h30" read the second one with the wrong pattern and stopped with an error. The whole level 1 of that answer was lost, with only a line in the server log ("answer check (level 1) failed"). `values.extract` no longer changes the pattern's kind while reading its matches (`found`). Tests in `test_release_0_11_3.py`, with 20,000 random texts that must all be read.
 
 ### Added
 - **Download a table as CSV**: each table of an answer has a download icon at its top right (no background, like the icons under an answer). The file is made in the browser (`components/tableCsv.ts`): the table as shown, without source numbers, semicolons and UTF-8 with BOM so it opens as it is in Excel set to Italian, formulas defused with an apostrophe; named `mentis_<customer>_<date>.csv`. Help (Chat), DESIGN.md; tests in `tableCsv.test.tsx`; release notes in `docs/releases/v0.11.3.md`.

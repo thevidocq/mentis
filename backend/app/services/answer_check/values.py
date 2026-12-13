@@ -278,6 +278,10 @@ def extract(text: str, passage: bool = False) -> list[Value]:
     for kind, rx in PATTERNS:
         for m in rx.finditer(text):
             a, b = m.span()
+            # The kind of the value found: some patterns give another one ("bdays", "wduration" and
+            # "hm" are durations). Never assigned to `kind`, the pattern's own, or the next match of
+            # the same pattern would be read as the wrong kind (0.11.3: "un'ora … mezz'ora" broke level 1).
+            found = kind
             if kind == "phone":
                 # A number written right before a time or a date ("0851112233 08:00-20:00") keeps
                 # the part before them.
@@ -333,7 +337,7 @@ def extract(text: str, passage: bool = False) -> list[Value]:
             elif kind == "bdays":
                 n = m.group(1) or m.group(2)
                 n = _WORDS[n.lower()] if n.lower() in _WORDS else float(n.replace(",", "."))
-                kind, key = "duration", f"B{n:g}"
+                found, key = "duration", f"B{n:g}"
             elif kind == "trange":  # "9-11 PM": two times, both with the half of the day
                 half = m.group(3).lower()
                 for h in (int(m.group(1)), int(m.group(2))):
@@ -341,7 +345,7 @@ def extract(text: str, passage: bool = False) -> list[Value]:
                 taken.append((a, b))
                 continue
             elif kind == "hm":
-                kind, key = "duration", f"{int(m.group(1)) * 3600 + int(m.group(2)) * 60:g}"
+                found, key = "duration", f"{int(m.group(1)) * 3600 + int(m.group(2)) * 60:g}"
             elif kind == "ip":
                 if ":" in raw and "." not in raw and (raw.count(":") < 2 or not re.search(r"[a-fA-F]|::|\d{4}:", raw)):
                     continue  # "12:30:45" is a time, not IPv6
@@ -362,10 +366,10 @@ def extract(text: str, passage: bool = False) -> list[Value]:
                     continue
             elif kind == "wduration":
                 secs = next(f for (_, f), g in zip(_WORD_DURATIONS, m.groups()) if g)
-                kind, key = "duration", f"{secs:g}"
+                found, key = "duration", f"{secs:g}"
             else:
                 key = raw.upper()
-            out.append(Value(kind, key, raw.strip(), a))
+            out.append(Value(found, key, raw.strip(), a))
             taken.append((a, b))
     out = _compound(text, out) + bounds
     if passage:  # a number written as a word in the passage ("five attempts") matches "5"
