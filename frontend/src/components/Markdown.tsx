@@ -5,8 +5,11 @@
 // passages of the source are underlined (answer check findings); with `mark`, each underline is
 // rendered by the caller (k = index in `marks`), with `flag`, a marker follows its citations. With `links`, [text](url) becomes
 // a link only when url is one of them (the pages of live records); any other address stays text.
+// With `tables` (answers), every table has a Download CSV button (components/tableCsv).
 
 import { ReactNode } from "react";
+import { Icon } from "./Icon";
+import { csvFileName, downloadCsv } from "./tableCsv";
 
 // A citation, or several written side by side ("[2][3][4]"), which show as one chip ("2–4").
 type Cite = (n: number | number[], key: string) => ReactNode;
@@ -307,15 +310,34 @@ function list(lines: string[], key: number, cite?: Cite, links?: Set<string>, fl
 }
 
 // `breaks`: keep single line breaks inside paragraphs (extracted document text, OCR lines).
-export function Markdown({ source, breaks = false, cite, marks, links, flag, mark, names }: { source: string; breaks?: boolean; cite?: Cite; marks?: Mark[]; links?: Set<string>; flag?: Flag; mark?: MarkRender; names?: string[] }) {
+/** `tables`: answers only (0.11.3): each table gets a Download CSV button, files named from it. */
+export function Markdown({ source, breaks = false, cite, marks, links, flag, mark, names, tables }: { source: string; breaks?: boolean; cite?: Cite; marks?: Mark[]; links?: Set<string>; flag?: Flag; mark?: MarkRender; names?: string[]; tables?: TableFiles }) {
   labelRx = names ? labelPattern(names) : null;
   markRender = mark ?? null;
+  tableFiles = tables ?? null;
   try {
     return render(source, breaks, cite, marks, links, flag);
   } finally {
     labelRx = null;
     markRender = null;
+    tableFiles = null;
   }
+}
+
+export interface TableFiles { label: string; when: Date }
+let tableFiles: TableFiles | null = null;
+
+function tableBlock(rows: string[][], key: number, index: number, table: ReactNode): ReactNode {
+  if (!tableFiles) return <div className="table-wrap" key={key}>{table}</div>;
+  const name = csvFileName(tableFiles.label, tableFiles.when, index);
+  return (
+    <div className="table-tools" key={key}>
+      <button type="button" className="table-dl" aria-label="Download CSV" title="Download CSV" onClick={() => downloadCsv(name, rows)}>
+        <Icon name="download" size={15} />
+      </button>
+      <div className="table-wrap">{table}</div>
+    </div>
+  );
 }
 
 function render(source: string, breaks: boolean, cite?: Cite, marks?: Mark[], links?: Set<string>, flag?: Flag) {
@@ -323,6 +345,7 @@ function render(source: string, breaks: boolean, cite?: Cite, marks?: Mark[], li
   const lines = (marks?.length ? withMarks(clean, marks, clean.length === source.length) : clean).replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
+  let tablesSeen = 0;
   let lead: Set<number> | undefined; // citations of the heading or lead line right above a list
   while (i < lines.length) {
     const line = lines[i];
@@ -360,14 +383,12 @@ function render(source: string, breaks: boolean, cite?: Cite, marks?: Mark[], li
       }
       if (!rows.length) continue; // only separator rows: nothing to show
       const [head, ...body] = rows;
-      blocks.push(
-        <div className="table-wrap" key={i}>
-          <table style={{ minWidth: 0 }}>
-            <thead><tr>{head.map((c, j) => <th key={j}>{inline(c, cite, links, flag)}</th>)}</tr></thead>
-            <tbody>{body.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j} style={{ height: "auto" }}>{inline(c, cite, links, flag)}</td>)}</tr>)}</tbody>
-          </table>
-        </div>,
-      );
+      blocks.push(tableBlock(rows, i, tablesSeen++, (
+        <table style={{ minWidth: 0 }}>
+          <thead><tr>{head.map((c, j) => <th key={j}>{inline(c, cite, links, flag)}</th>)}</tr></thead>
+          <tbody>{body.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j} style={{ height: "auto" }}>{inline(c, cite, links, flag)}</td>)}</tr>)}</tbody>
+        </table>
+      )));
       continue;
     }
     if (isListItem(line)) {
