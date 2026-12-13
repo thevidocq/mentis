@@ -84,3 +84,4 @@ Cloud providers (Anthropic, OpenAI) receive the passages. For customers whose do
 | wrong URL or model (404) | Check Base URL (with `/v1` for OpenAI-compatible servers) and model name |
 | rate limited (429) | Quota exceeded: wait or raise the limit |
 | not reachable / timed out | Network, DNS, or the model server is down |
+| answered 504: HTML page … Gateway time-out | A proxy in front of the model (nginx, Cloudflare) closed the request. Mentis streams replies, so this means the model sent nothing for too long: check that the model server is up and not busy, and that the proxy passes streamed replies through (nginx: `proxy_buffering off;`) |

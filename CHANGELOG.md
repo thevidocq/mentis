@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+- **A slow model behind a proxy failed with "504 Gateway time-out"**: a reply that took minutes (a local model on a small GPU, e.g. Ollama behind nginx or Cloudflare) kept the connection silent until it ended, and the proxy closed it; the answer, the check or Nexum's question failed. Replies are now **streamed** for the three API families (`services/llm/stream.py`: Chat Completions with `stream_options.include_usage`, Anthropic Messages, Responses), answers and tool steps alike: data flows while the model writes, and the timeout counts from the last data received. The events are joined into the provider's whole reply, so `adapters.parse` and the tool steps read them unchanged; a server that answers without streaming is read as before. A 5xx or a dropped connection is asked again once after 3 s, also with one provider only. A proxy's HTML error page is recorded as its title ("HTML page: … 504: Gateway time-out") instead of its first 200 characters of markup. Tests in `test_llm_stream.py`.
+
 ## [0.11.3] - 2026-12-13
 
 ### Fixed

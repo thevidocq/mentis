@@ -8,7 +8,7 @@ import httpx
 
 from app.core import crypto
 from app.models import LlmProvider
-from app.services.llm import adapters
+from app.services.llm import adapters, stream
 from app.services.llm.base import LLMError, LLMRefusal, LLMReply, Turn, status_error
 
 _log = logging.getLogger("mentis.llm")
@@ -47,25 +47,9 @@ def provider_config(p: LlmProvider) -> dict:
 
 def call_provider(cfg: dict, system: str, turns: list[Turn], timeout: float = 120) -> LLMReply:
     url, headers, body = adapters.build(cfg["kind"], cfg["base_url"], cfg["model"], cfg["api_key"], cfg["options"], system, turns)
-    try:
-        with httpx.Client(timeout=timeout, transport=_transport) as client:
-            r = client.post(url, json=body, headers=headers)
-            if r.status_code == 400 and "temperature" in body and "temperature" in r.text.lower():
-                # Some models (reasoning models) accept only their default temperature: ask again without it.
-                body.pop("temperature")
-                r = client.post(url, json=body, headers=headers)
-    except httpx.TimeoutException:
-        raise LLMError(f"{cfg['name']} timed out") from None
-    except httpx.HTTPError as e:
-        raise LLMError(f"{cfg['name']} not reachable: {e.__class__.__name__}") from None
-    except (httpx.InvalidURL, ValueError):  # e.g. UnicodeError: a host name IDNA cannot encode ("api..x.com")
-        raise LLMError(f"{cfg['name']}: invalid address") from None
-    if r.status_code != 200:
-        raise status_error(cfg["name"], r.status_code, r.text, cfg["api_key"])
-    try:
-        data = r.json()
-    except ValueError:
-        raise LLMError(f"{cfg['name']} returned non-JSON") from None
+    # Streamed (services/llm/stream): `timeout` is the longest wait for data, not for the whole reply.
+    data = stream.request(lambda: httpx.Client(timeout=timeout, transport=_transport), cfg["kind"], cfg["name"],
+                          url, headers, body, cfg["api_key"])
     reply = adapters.parse(cfg["kind"], data)
     if reply.stop in adapters.REFUSED:
         # Declined, with or without a start of text: the model's choice, not a failure (0.10.5).
@@ -140,8 +124,7 @@ def model_limits(cfg: dict, model: str, timeout: float = 10) -> dict:
     maximum: a num_ctx set on the model wins ("ollama"); else the model's maximum ("ollama_max"),
     which the page asks to check."""
     base = cfg["base_url"].rstrip("/")
-    if base.endswith("/v1"):
-        base = base[:-3]
+    base = base.removesuffix("/v1")
     try:
         with httpx.Client(timeout=timeout, transport=_transport) as client:
             r = client.post(f"{base}/api/show", json={"model": model})

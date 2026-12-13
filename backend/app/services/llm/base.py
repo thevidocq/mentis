@@ -45,14 +45,25 @@ import re as _re
 
 # How providers say that a request is longer than the model can read (Anthropic, OpenAI, vLLM, Ollama...).
 CONTEXT_FULL = _re.compile(r"context[ _-]?(length|window)|maximum context|prompt is too long|too many tokens|max_model_len|"
-                           r"input (is )?too long|exceeds? the (model'?s? )?(maximum|context)", _re.I)
+                           r"input (is )?too long|exceeds? the (model'?s? )?(maximum|context)", _re.IGNORECASE)
 
 
 def status_error(provider: str, status: int, body: str, secret: str | None = None) -> LLMError:
     # 400/401/403/404: our configuration is wrong; a fallback provider might still work, but say clearly why.
     body = redact(body, secret)  # before cutting, so no part of the key survives
+    body = _page_title(body) or body  # a proxy's HTML error page (Cloudflare, nginx): its title, not its markup
     hint = {401: "invalid API key", 403: "access denied", 404: "wrong URL or model", 429: "rate limited"}.get(status, "")
     if CONTEXT_FULL.search(body):  # 0.9.12: say what to check, whatever the provider's wording
         hint = "the request does not fit the model's context window: check Context window in AI providers"
     msg = f"{provider} answered {status}{f' ({hint})' if hint else ''}: {body[:200]}"
     return LLMError(msg, retryable=True)
+
+
+def _page_title(body: str) -> str | None:
+    """An HTML error page reduced to its title, e.g. "HTML page: example.com | 504: Gateway time-out"."""
+    if "<html" not in body[:2000].lower():
+        return None
+    found = _re.search(r"<title[^>]*>(.*?)</title>", body, _re.IGNORECASE | _re.DOTALL)
+    title = " ".join(found.group(1).split()) if found else ""
+    return f"HTML page: {title[:150]}" if title else "HTML page"
+
