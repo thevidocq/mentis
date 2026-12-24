@@ -3,7 +3,7 @@
 A `ToolConversation` keeps the provider's own message format between steps:
 - anthropic:        tools [{name, description, input_schema}]; reply blocks "tool_use";
                     results as a user turn of "tool_result" blocks
-- openai_chat:      tools [{type: function, function: {...}}]; reply message.tool_calls;
+- openai_chat, mistral: tools [{type: function, function: {...}}]; reply message.tool_calls;
                     results as role "tool" messages
 - openai_responses: tools [{type: function, name, ...}]; reply items "function_call";
                     the output items go back in the input, followed by "function_call_output" items
@@ -41,7 +41,7 @@ class ToolConversation:
         """tools: [{"name", "description", "parameters" (JSON Schema object)}]."""
         self.cfg, self.system, self.tools, self.timeout = cfg, system, tools, timeout
         self.kind = cfg["kind"]
-        if self.kind not in ("anthropic", "openai_chat", "openai_responses"):
+        if self.kind not in llm_registry.KINDS:
             raise LLMError(f"Unknown provider type: {self.kind}", retryable=False)
         self.messages: list = [{"role": "user", "content": user_text}]
         self._pending: list = []  # provider items of the last reply, to send back with the results
@@ -54,7 +54,7 @@ class ToolConversation:
         if self.kind == "anthropic":
             body["messages"] = self.messages
             body["tools"] = [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in self.tools]
-        elif self.kind == "openai_chat":
+        elif self.kind in adapters.CHAT_KINDS:
             body["messages"] = [{"role": "system", "content": self.system}, *self.messages]
             body["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
                                                                "parameters": t["parameters"]}} for t in self.tools]
@@ -85,14 +85,15 @@ class ToolConversation:
                      for b in blocks if b.get("type") == "tool_use"]
             self._pending = [{"role": "assistant", "content": blocks}]
             return ToolTurn(text, calls, u.get("input_tokens") or 0, u.get("output_tokens") or 0)
-        if self.kind == "openai_chat":
+        if self.kind in adapters.CHAT_KINDS:
             msg = data["choices"][0]["message"]
+            text = adapters.chat_text(msg.get("content"))
             calls = []
             for tc in msg.get("tool_calls") or []:
                 fn = tc.get("function") or {}
                 calls.append(ToolCall(str(tc.get("id") or fn.get("name")), str(fn.get("name")), _args(fn.get("arguments"))))
-            self._pending = [{"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": msg["tool_calls"]} if msg.get("tool_calls") else {})}]
-            return ToolTurn(msg.get("content") or "", calls, u.get("prompt_tokens") or 0, u.get("completion_tokens") or 0)
+            self._pending = [{"role": "assistant", "content": text, **({"tool_calls": msg["tool_calls"]} if msg.get("tool_calls") else {})}]
+            return ToolTurn(text, calls, u.get("prompt_tokens") or 0, u.get("completion_tokens") or 0)
         items = data.get("output") or []
         calls = [ToolCall(str(i.get("call_id") or i.get("id")), str(i.get("name")), _args(i.get("arguments")))
                  for i in items if isinstance(i, dict) and i.get("type") == "function_call"]
@@ -107,7 +108,7 @@ class ToolConversation:
         if self.kind == "anthropic":
             self.messages.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": cid, "content": text}
                                                               for cid, text in results]})
-        elif self.kind == "openai_chat":
+        elif self.kind in adapters.CHAT_KINDS:
             self.messages += [{"role": "tool", "tool_call_id": cid, "content": text} for cid, text in results]
         else:
             self.messages += [{"type": "function_call_output", "call_id": cid, "output": text} for cid, text in results]

@@ -328,7 +328,7 @@ export interface LookupRecord {
 
 // --- LLM providers -----------------------------------------------------------
 
-export type LlmKind = "anthropic" | "openai_chat" | "openai_responses";
+export type LlmKind = "anthropic" | "openai_chat" | "openai_responses" | "mistral";
 
 export interface LlmProvider {
   id: string;

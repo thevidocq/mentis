@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added
 
+- **Mistral** among the AI providers (preset and API type; `https://api.mistral.ai/v1`), for the answers, the answer check, the search planning and the integration lookups. The model list gives the context window and leaves out the models that do not chat. No migration.
+- A reasoning effort that a model refuses is left out and the request sent again, as already done for the temperature, also when the provider answers 422. An answer 402 says that the account has no credit or subscription for the API.
 - **Reasoning effort Off, and on Chat Completions.** The provider's *Reasoning effort* (Advanced) gains **Off** (`none`) and is now sent on OpenAI Chat Completions too (`reasoning_effort`), which OpenAI, Ollama, llama.cpp and vLLM read. A local thinking model (Qwen3.5 on Ollama) set to Off answers at once instead of using up *Max answer tokens* in thinking ("empty answer (stop: length)").
 
 ## [0.11.4] - 2026-12-13

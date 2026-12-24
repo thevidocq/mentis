@@ -132,8 +132,8 @@ def model_limits(body: LimitsIn, db: Session = Depends(get_db), _: User = Depend
     """A model's limits when the model list does not give them (Ollama: /api/show, 0.9.12). {} = the provider does not say."""
     if body.kind not in llm.KINDS or not body.base_url.startswith(("http://", "https://")) or not body.model.strip():
         raise HTTPException(422, "Type, URL and model are needed.")
-    if body.kind == "anthropic":
-        return {}  # Anthropic gives them in the model list
+    if body.kind in ("anthropic", "mistral"):
+        return {}  # they give them in the model list
     return llm.model_limits({"kind": body.kind, "base_url": body.base_url, "api_key": _form_key(db, body)}, body.model.strip())
 
 
