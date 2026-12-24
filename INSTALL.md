@@ -148,7 +148,7 @@ Tenant Admins can download one document, or every document in use of a customer 
 
 ## Chat and LLM
 
-The `api` container calls the LLM providers configured in **AI providers**. It needs outbound HTTPS to cloud providers (`api.anthropic.com`, `api.openai.com`). For a model server on the same host (Ollama, vLLM), use `http://host.docker.internal:<port>/v1` as Base URL; for one in another compose project, put it on a shared Docker network and use its service name.
+The `api` container calls the LLM providers configured in **AI providers**. It needs outbound HTTPS to cloud providers (`api.anthropic.com`, `api.openai.com`, `api.mistral.ai`). For a model server on the same host (Ollama, vLLM), use `http://host.docker.internal:<port>/v1` as Base URL; for one in another compose project, put it on a shared Docker network and use its service name.
 
 Retrieval tuning: **Passages read per answer** and **Reranker candidates** are set on the Embedding page, **Search** (since 0.9.9; `MENTIS_CHAT_PASSAGES`, default 8, and `MENTIS_RERANKER_CANDIDATES`, default 30, are only the values until one is saved there; each customer can override the passages in **Settings → Passages read per answer**, 3–50). In `.env`: `MENTIS_CHAT_MIN_SCORE` (default 0.3, applies to the search by meaning; passages found by their words are not filtered by it), then `docker compose up -d api`. `MENTIS_CHAT_LINKED_PASSAGES` (0.7.10–0.7.18) is no longer read: since 0.8.0 the search planner (AI providers → **Search planning**) finds the other documents a question needs; remove the line from `.env` if you set it.
 

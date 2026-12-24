@@ -11,29 +11,36 @@ read them unchanged. A server or proxy error (5xx) or a dropped connection is as
 """
 
 import json
+import logging
 import time
 
 import httpx
 
+from app.services.llm.adapters import CHAT_KINDS, chat_text
 from app.services.llm.base import LLMError, status_error
+
+_log = logging.getLogger("mentis.llm")
 
 RETRY_STATUSES = {500, 502, 503, 504}
 RETRY_AFTER_S = 3.0
+# Settings a model may not accept, with the word its refusal names them by: left out, the request is sent again.
+# Reasoning models accept only their default temperature; some models take no reasoning effort, or not every level.
+OPTIONAL = (("temperature", "temperature"), ("reasoning_effort", "reasoning"))
 
 
 def request(client_factory, kind: str, name: str, url: str, headers: dict, body: dict, api_key: str | None) -> dict:
     """POST `body` streamed; returns the whole reply as the provider's JSON. `client_factory()` gives an httpx.Client
     (its timeout is the longest wait for data). Raises LLMError as the callers did before."""
     body = {**body, "stream": True}
-    if kind == "openai_chat":
+    if kind == "openai_chat":  # Mistral reports the usage without being asked
         body["stream_options"] = {"include_usage": True}
     for attempt in range(2):
         try:
             with client_factory() as client:
                 status, data, text = _send(client, kind, url, headers, body)
-                if status == 400 and "temperature" in body and "temperature" in text.lower():
-                    # Some models (reasoning models) accept only their default temperature: ask again without it.
-                    body.pop("temperature")
+                while status in (400, 422) and (refused := _refused(body, text)):
+                    _log.info("%s: %s does not accept %s, asked again without it", name, body.get("model"), refused)
+                    body.pop(refused)
                     status, data, text = _send(client, kind, url, headers, body)
         except httpx.TimeoutException:
             raise LLMError(f"{name} timed out") from None
@@ -53,6 +60,11 @@ def request(client_factory, kind: str, name: str, url: str, headers: dict, body:
             raise LLMError(f"{name} returned non-JSON")
         return data
     raise LLMError(f"{name} not reachable")  # not reached: the second attempt returns or raises
+
+
+def _refused(body: dict, text: str) -> str | None:
+    """The optional setting of the request that the model's error is about, if any."""
+    return next((key for key, word in OPTIONAL if key in body and word in text.lower()), None)
 
 
 def _send(client: httpx.Client, kind: str, url: str, headers: dict, body: dict) -> tuple[int, dict | None, str]:
@@ -99,7 +111,7 @@ def join(kind: str, events: list[dict]) -> dict:
     """Streamed events joined into the provider's whole reply."""
     if kind == "anthropic":
         return _join_anthropic(events)
-    if kind == "openai_chat":
+    if kind in CHAT_KINDS:
         return _join_chat(events)
     return _join_responses(events)
 
@@ -113,8 +125,7 @@ def _join_chat(events: list[dict]) -> dict:
             usage = e["usage"]
         for ch in e.get("choices") or []:
             delta = ch.get("delta") or {}
-            if isinstance(delta.get("content"), str):
-                content.append(delta["content"])
+            content.append(chat_text(delta.get("content")))
             for c in delta.get("tool_calls") or []:
                 call = calls.setdefault(c.get("index", len(calls)),
                                         {"id": None, "type": "function", "function": {"name": "", "arguments": ""}})

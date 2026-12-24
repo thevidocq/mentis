@@ -2,6 +2,7 @@
 
 - anthropic:        POST {base}/v1/messages           (x-api-key, anthropic-version)
 - openai_chat:      POST {base}/chat/completions       (OpenAI, Ollama /v1, vLLM, compatible)
+- mistral:          POST {base}/chat/completions       (Mistral: the same format, with the differences noted below)
 - openai_responses: POST {base}/responses              (OpenAI Responses API: OpenAI, gpt-oss on vLLM)
 """
 
@@ -10,6 +11,7 @@ import re
 from app.services.llm.base import LLMError, LLMReply, Turn
 
 ANTHROPIC_VERSION = "2023-06-01"
+CHAT_KINDS = ("openai_chat", "mistral")  # the API families in the Chat Completions format
 DEFAULT_MAX_TOKENS = 16000  # when the provider sets none (4000 before 0.9.10): a recap of many documents needs room; reasoning models count their thinking too
 CONTEXT_MARGIN = 512        # tokens kept free in the context window besides the prompt and the answer
 
@@ -49,13 +51,13 @@ def build(kind: str, base_url: str, model: str, api_key: str | None, options: di
     if api_key:
         headers["authorization"] = f"Bearer {api_key}"
 
-    if kind == "openai_chat":
+    if kind in CHAT_KINDS:
         # api.openai.com wants max_completion_tokens for current models; compatible servers use max_tokens.
         limit_key = "max_completion_tokens" if "api.openai.com" in base else "max_tokens"
         body = {"model": model, "messages": [{"role": "system", "content": system}, *msgs], limit_key: max_tokens}
         if temperature is not None:
             body["temperature"] = temperature
-        # OpenAI, Ollama, llama.cpp and vLLM read it; "none" lets a local thinking model (Qwen3.5) answer at once.
+        # OpenAI, Mistral, Ollama, llama.cpp and vLLM read it; "none" lets a local thinking model (Qwen3.5) answer at once.
         effort = options.get("reasoning_effort")
         if effort:
             body["reasoning_effort"] = effort
@@ -90,9 +92,17 @@ def _stop(value) -> str | None:
 
 
 # Stop reasons that mean the answer was cut by the token limit, per API family.
-CUT = {"max_tokens", "length", "max_output_tokens"}
+CUT = {"max_tokens", "length", "max_output_tokens", "model_length"}
 # Stop reasons that mean the model declined to answer (0.10.5).
 REFUSED = {"refusal", "content_filter"}
+
+
+def chat_text(content) -> str:
+    """The text of a Chat Completions message. Given in parts (some compatible servers; Mistral when the model
+    reasons), only the text parts: the reasoning is not part of the answer."""
+    if isinstance(content, list):
+        return "".join(c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") in ("text", "output_text"))
+    return content or ""
 
 
 def parse(kind: str, data: dict) -> LLMReply:
@@ -102,10 +112,8 @@ def parse(kind: str, data: dict) -> LLMReply:
             u = data.get("usage") or {}
             return LLMReply(_text(text), u.get("input_tokens"), u.get("output_tokens"), _stop(data.get("stop_reason")))
 
-        if kind == "openai_chat":
-            text = data["choices"][0]["message"]["content"] or ""
-            if isinstance(text, list):  # some compatible servers send content as a list of parts
-                text = "".join(c.get("text") or "" for c in text if isinstance(c, dict) and c.get("type") in ("text", "output_text"))
+        if kind in CHAT_KINDS:
+            text = chat_text(data["choices"][0]["message"]["content"])
             u = data.get("usage") or {}
             return LLMReply(_text(text), u.get("prompt_tokens"), u.get("completion_tokens"), _stop(data["choices"][0].get("finish_reason")))
 

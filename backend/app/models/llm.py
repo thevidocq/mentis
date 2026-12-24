@@ -10,7 +10,7 @@ class LlmProvider(IdMixin, CreatedMixin, Base):
     __tablename__ = "llm_providers"
 
     name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)  # shown in the LLM badge
-    # anthropic | openai_chat | openai_responses
+    # anthropic | openai_chat | openai_responses | mistral
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     base_url: Mapped[str] = mapped_column(String(500), nullable=False)
     model: Mapped[str] = mapped_column(String(200), nullable=False)

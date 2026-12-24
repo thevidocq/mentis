@@ -17,6 +17,7 @@ KINDS = {
     "anthropic": "Anthropic Messages API",
     "openai_chat": "OpenAI Chat Completions (OpenAI, Ollama, vLLM)",
     "openai_responses": "OpenAI Responses API (OpenAI, vLLM)",
+    "mistral": "Mistral API",
 }
 
 # Starting points for the "Add provider" form: API type and address only. The model is chosen
@@ -25,6 +26,7 @@ PRESETS = [
     {"label": "Anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com", "model": "", "options": {}},
     {"label": "OpenAI", "kind": "openai_chat", "base_url": "https://api.openai.com/v1", "model": "", "options": {}},
     {"label": "OpenAI (Responses API)", "kind": "openai_responses", "base_url": "https://api.openai.com/v1", "model": "", "options": {}},
+    {"label": "Mistral", "kind": "mistral", "base_url": "https://api.mistral.ai/v1", "model": "", "options": {}},
     {"label": "vLLM (internal)", "kind": "openai_responses", "base_url": "http://vllm:8000/v1", "model": "", "options": {}},
     {"label": "Ollama (local)", "kind": "openai_chat", "base_url": "http://ollama:11434/v1", "model": "", "options": {}},
 ]
@@ -107,6 +109,8 @@ def list_models(cfg: dict, timeout: float = 15) -> list[dict]:
         if not isinstance(mid, str) or not mid or mid in seen:
             continue
         seen.add(mid)
+        if not _chats(m):
+            continue
         label = m.get("display_name") if isinstance(m.get("display_name"), str) else None
         out.append({"id": mid, "label": f"{label} ({mid})" if label and label != mid else mid, "created": m.get("created_at") or m.get("created"),
                     **_limits(m)})
@@ -114,6 +118,13 @@ def list_models(cfg: dict, timeout: float = 15) -> list[dict]:
     out.sort(key=lambda m: m["id"])
     out.sort(key=lambda m: str(m["created"] or ""), reverse=True)
     return [{k: m[k] for k in ("id", "label", "context_window", "max_output") if k in m} for m in out]
+
+
+def _chats(m: dict) -> bool:
+    """Whether a listed model answers in a chat. Mistral says it (its list has models for embeddings, reading documents
+    and speech too); a provider that does not say it: yes."""
+    can = m.get("capabilities")
+    return not isinstance(can, dict) or can.get("completion_chat", True) is not False
 
 
 def model_limits(cfg: dict, model: str, timeout: float = 10) -> dict:
@@ -150,9 +161,11 @@ def _int(v) -> int | None:
 def _limits(m: dict) -> dict:
     """What the provider says of a model's limits (0.9.10), when it says it:
     Anthropic: max_input_tokens (the context window) and max_tokens (the most it writes);
-    vLLM and SGLang: max_model_len (one window for reading and writing); some servers: context_length."""
+    vLLM and SGLang: max_model_len (one window for reading and writing); Mistral: max_context_length;
+    some servers: context_length."""
     out = {}
-    cw = _int(m.get("max_input_tokens")) or _int(m.get("max_model_len")) or _int(m.get("context_length"))
+    cw = _int(m.get("max_input_tokens")) or _int(m.get("max_model_len")) or _int(m.get("max_context_length")) \
+        or _int(m.get("context_length"))
     if cw:
         out["context_window"] = cw
     mo = _int(m.get("max_tokens"))
