@@ -31,11 +31,15 @@ DEADLINE = 30.0  # seconds for one plugin call, all its requests together
 
 # Mentis' own services on its Docker networks: never a destination, whatever the settings.
 INTERNAL_NAMES = ("postgres", "qdrant", "minio", "redis", "embeddings", "web", "api", "worker", "localhost")
+INTERNAL_TTL = 60.0  # seconds: a recreated container gets a new address
 _SHARED = ipaddress.ip_network("100.64.0.0/10")  # carrier-grade NAT, treated as private
+# Where clouds give a machine its credentials outside the link-local range: AWS over IPv6, Alibaba Cloud, Azure's host.
+_METADATA = frozenset(ipaddress.ip_address(x) for x in ("fd00:ec2::254", "100.100.100.200", "168.63.129.16"))
 
 _transport: httpx.BaseTransport | None = None
 _resolver = None          # tests: host -> list of IP strings
 _internal: set | None = None
+_internal_at = 0.0
 
 
 def set_transport(transport: httpx.BaseTransport | None) -> None:
@@ -66,8 +70,9 @@ def _resolve(host: str, port: int) -> list[str]:
 
 
 def _internal_ips() -> set:
-    global _internal
-    if _internal is None:
+    global _internal, _internal_at
+    if _internal is None or time.monotonic() - _internal_at > INTERNAL_TTL:
+        _internal_at = time.monotonic()
         ips = set()
         for name in INTERNAL_NAMES:
             for ip in _resolve(name, 80) if _resolver is None else []:
@@ -87,7 +92,7 @@ def destination_problem(ip_text: str, allow_private: bool) -> str | None:
         return "invalid address"
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
-    if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+    if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved or ip in _METADATA:
         return "a local, link-local (cloud metadata) or reserved address"
     if ip in _internal_ips():
         return "a Mentis internal service"

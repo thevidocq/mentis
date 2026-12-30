@@ -84,6 +84,14 @@ def test_risky_users_sorted(fake_http, ok):
     assert [r.id for r in entra.run(c, "risky_users", {})] == ["b@acme.com", "a@acme.com"]
 
 
+def test_a_cut_list_of_risky_users_says_so(fake_http, ok):
+    for n, more in ((10, False), (11, True)):
+        rows = [{"id": UID, "userPrincipalName": f"u{i}@acme.com", "riskLevel": "high"} for i in range(n)]
+        c = ctx(fake_http, [token(ok), ("GET", f"{G}/identityProtection/riskyUsers", ok(200, {"value": rows}))])
+        out = entra.run(c, "risky_users", {})
+        assert len(out) == 10 and bool(out[-1].more) is more
+
+
 def test_origins_and_patterns():
     cfg = {"tenant_id": TENANT}
     assert entra.origins(cfg) == ["https://login.microsoftonline.com", "https://graph.microsoft.com"]

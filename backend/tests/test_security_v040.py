@@ -36,7 +36,8 @@ def _client(allow_private=False, origin="https://desk.example.com", **kw):
 
 # --- SSRF (A-1, E-1, A-4, A-6, A-8) ----------------------------------------------------------------
 
-@pytest.mark.parametrize("ip", ["127.0.0.1", "169.254.169.254", "0.0.0.0", "::1", "fe80::1", "::ffff:169.254.169.254", "224.0.0.1"])
+@pytest.mark.parametrize("ip", ["127.0.0.1", "169.254.169.254", "0.0.0.0", "::1", "fe80::1", "::ffff:169.254.169.254", "224.0.0.1",
+                                "fd00:ec2::254", "100.100.100.200", "168.63.129.16"])
 def test_local_metadata_and_reserved_addresses_always_refused(http, ip):
     connector_http.set_resolver(lambda host: [ip])
     for private in (False, True):
@@ -120,6 +121,8 @@ def test_changing_an_identity_field_needs_the_secrets_again():
     assert not schema.rebinds(c, old, {**old, "queue": "l2"})
     assert schema.rebinds(c, old, {**old, "account": "beta"})
     assert schema.rebinds(c, old, {**old, "url": "https://other.example.com"})
+    assert schema.rebinds(c, old, {**old, "url": old["url"].rstrip("/") + "/other"})  # same host, another receiver
+    assert not schema.rebinds(c, old, {**old, "url": old["url"].rstrip("/") + "/"})
 
 
 def test_update_refuses_identity_change_without_secrets(super_admin, desk, fake_llm):  # noqa: F811
