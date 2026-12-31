@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+- **Integrations**, as in Nexum, which shares the plugins:
+  - Microsoft Defender: the open alerts are asked for as such, newest first; they were taken from the first 100 of the week, resolved ones included, so some could be missing.
+  - Microsoft Entra ID: a list of risky users longer than 10 says that it is cut.
+  - Changing the path of an integration's address asks for its secrets again, as changing its server does: on a shared host the path decides who receives them.
+  - The addresses where AWS (IPv6), Alibaba Cloud and Azure give a machine its credentials are refused, also with private networks allowed; the addresses of Mentis' own services are read again every minute, because a recreated container gets a new one.
+
 ### Added
 
 - **Mistral** among the AI providers (preset and API type; `https://api.mistral.ai/v1`), for the answers, the answer check, the search planning and the integration lookups. The model list gives the context window and leaves out the models that do not chat. No migration.

@@ -57,7 +57,9 @@ def test_open_alerts_min_severity(fake_http, ok):
     c = ctx(fake_http, [token(ok), ("GET", API + "/api/alerts", ok(200, {"value": [low, ALERT]}))])
     rows = md.run(c, "open_alerts", {"min_severity": "medium"})
     assert [r.id for r in rows] == [ALERT["id"]]
-    assert c.http.requests[1]["params"]["$filter"].startswith("alertCreationTime ge ")
+    params = c.http.requests[1]["params"]
+    assert params["$filter"].startswith("alertCreationTime ge ") and params["$filter"].endswith(" and status ne 'Resolved'")
+    assert params["$orderby"] == "alertCreationTime desc"
 
 
 def test_ip_info(fake_http, ok):
